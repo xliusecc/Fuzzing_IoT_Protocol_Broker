@@ -1,0 +1,18 @@
+digraph g {
+__start0 [label="" shape="none"];
+
+	s0 [shape="circle" label="0"];
+	s1 [shape="circle" label="1"];
+	s0 -> s1 [label="CONNECT / CONNACK"];
+	s0 -> s0 [label="SUBSCRIBE / ConnectionClosed"];
+	s0 -> s0 [label="DISCONNECT / ConnectionClosed"];
+	s0 -> s0 [label="UNSUBSCRIBE / ConnectionClosed"];
+	s0 -> s0 [label="PUBLISH / ConnectionClosed"];
+	s1 -> s0 [label="CONNECT / ConnectionClosed"];
+	s1 -> s1 [label="SUBSCRIBE / SUBACK"];
+	s1 -> s0 [label="DISCONNECT / ConnectionClosed"];
+	s1 -> s1 [label="UNSUBSCRIBE / UNSUBACK"];
+	s1 -> s1 [label="PUBLISH / PUBACK"];
+
+__start0 -> s0;
+}

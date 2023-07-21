@@ -1,0 +1,33 @@
+[
+    [
+        {
+            "pkt_name": "MQTTConnect",
+            "pkt_args": {
+                "length": 4,
+                "protoname": "4d515454",
+                "protolevel": 5,
+                "usernameflag": 1,
+                "passwordflag": 0,
+                "willretainflag": 0,
+                "willQOSflag": 0,
+                "willflag": 0,
+                "cleansess": 1,
+                "reserved": 0,
+                "klive": 60,
+                "clientIdlen": 1297,
+                "clientId": "00000000000e6d717474785f39363266613866330000"
+            },
+            "mqtt_args": {
+                "type": 1,
+                "DUP": 0,
+                "QOS": 0,
+                "RETAIN": 0,
+                "len": 34
+            },
+            "pkt_raw": "000000000000000000000000080045000058839d40004006b9007f0000017f000001c10e075ba908ee6da72d2dd980180200fe4c00000101080aaa30f470aa30f46b102200044d5154540582003c051100000000000e6d717474785f39363266613866330000"
+        },
+        {
+            "pkt_name": "MQTTSubscribe",
+            "pkt_args": {
+                "topics": [
+                    

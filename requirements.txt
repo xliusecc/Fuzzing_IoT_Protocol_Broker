@@ -1,0 +1,5 @@
+scapy~=2.5.0
+pyyaml~=6.0
+pydot~=1.4.2
+
+pamqp~=3.2.1

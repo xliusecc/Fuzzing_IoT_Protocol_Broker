@@ -1,0 +1,574 @@
+[
+    {
+        "to_broker": true,
+        "name": "MQTT",
+        "attributes": {
+            "fields": {
+                "type": {
+                    "values": [
+                        1,
+                        3,
+                        8,
+                        10,
+                        14
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "DUP": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "QOS": {
+                    "values": [
+                        0,
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "RETAIN": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "len": {
+                    "values": [
+                        0,
+                        38,
+                        47,
+                        49,
+                        22,
+                        23
+                    ],
+                    "type": "VariableFieldLenField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTConnect",
+        "attributes": {
+            "fields": {
+                "length": {
+                    "values": [
+                        4,
+                        25701
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                },
+                "protoname": {
+                    "values": [
+                        "76696365732f6d652f636f6e666967",
+                        "4d515454"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "protolevel": {
+                    "values": [
+                        4
+                    ],
+                    "type": "ByteField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "usernameflag": {
+                    "values": [
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "passwordflag": {
+                    "values": [
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "willretainflag": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "willQOSflag": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "willflag": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "cleansess": {
+                    "values": [
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "reserved": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "klive": {
+                    "values": [
+                        60
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "clientIdlen": {
+                    "values": [
+                        5
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "clientId": {
+                    "values": [
+                        "66616b6531"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "wtoplen": {
+                    "values": [
+                        null
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "willtopic": {
+                    "values": [
+                        null
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "wmsglen": {
+                    "values": [
+                        null
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "willmsg": {
+                    "values": [
+                        null
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "userlen": {
+                    "values": [
+                        5
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "username": {
+                    "values": [
+                        "7465737431"
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "passlen": {
+                    "values": [
+                        12
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "password": {
+                    "values": [
+                        "7465737470617373776f7264"
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTT",
+        "attributes": {
+            "fields": {
+                "type": {
+                    "values": [
+                        9,
+                        2,
+                        11,
+                        4
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "DUP": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "QOS": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "RETAIN": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "len": {
+                    "values": [
+                        2,
+                        3
+                    ],
+                    "type": "VariableFieldLenField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTTConnack",
+        "attributes": {
+            "fields": {
+                "sessPresentFlag": {
+                    "values": [
+                        0
+                    ],
+                    "type": "ByteField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                },
+                "retcode": {
+                    "values": [
+                        0
+                    ],
+                    "type": "ByteEnumField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTPublish",
+        "attributes": {
+            "fields": {
+                "length": {
+                    "values": [
+                        17
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                },
+                "topic": {
+                    "values": [
+                        "2f646576696365732f6d652f7374617465"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": {
+                        "fuzzer": "radamsa",
+                        "cases": "packet"
+                    }
+                },
+                "msgid": {
+                    "values": [
+                        39129,
+                        39126
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                },
+                "value": {
+                    "values": [
+                        "7b226d7367223a2022746869732069732061207061796c6f6164227d"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": {
+                        "fuzzer": "radamsa",
+                        "cases": "packet"
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTTPuback",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        39129,
+                        39126
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTSubscribe",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        39130,
+                        39127
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                },
+                "length": {
+                    "values": [
+                        18
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                },
+                "topic": {
+                    "values": [
+                        "2f646576696365732f6d652f636f6e666967"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": {
+                        "fuzzer": "radamsa",
+                        "cases": "packet"
+                    }
+                },
+                "QOS": {
+                    "values": [
+                        1
+                    ],
+                    "type": "ByteEnumField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTTSuback",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        39130,
+                        39127
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                },
+                "retcode": {
+                    "values": [
+                        1
+                    ],
+                    "type": "ByteEnumField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTUnsubscribe",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        39128,
+                        39131
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                },
+                "payload": {
+                    "values": [
+                        ""
+                    ],
+                    "type": "StrNullField",
+                    "fuzzing": {
+                        "fuzzer": null,
+                        "cases": null
+                    }
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTTUnsuback",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        39128,
+                        39131
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": {
+                        "fuzzer": "scapy",
+                        "cases": null
+                    }
+                }
+            }
+        }
+    }
+]

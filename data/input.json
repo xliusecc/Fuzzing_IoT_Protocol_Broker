@@ -1,0 +1,770 @@
+[
+    {
+        "to_broker": true,
+        "name": "MQTT",
+        "attributes": {
+            "fields": {
+                "type": {
+                    "values": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        6,
+                        7,
+                        8,
+                        14
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "DUP": {
+                    "values": [
+                        0,
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "QOS": {
+                    "values": [
+                        0,
+                        1,
+                        2,
+                        3
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "RETAIN": {
+                    "values": [
+                        0,
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "len": {
+                    "values": [
+                        0,
+                        2,
+                        11,
+                        12,
+                        13,
+                        14,
+                        16,
+                        17,
+                        27,
+                        28,
+                        30,
+                        33,
+                        34,
+                        35,
+                        38,
+                        167,
+                        47,
+                        50,
+                        66,
+                        68,
+                        101,
+                        111
+                    ],
+                    "type": "VariableFieldLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTConnect",
+        "attributes": {
+            "fields": {
+                "length": {
+                    "values": [
+                        4,
+                        6
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "protoname": {
+                    "values": [
+                        "4d5149736470",
+                        "4d515454"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "protolevel": {
+                    "values": [
+                        3,
+                        4,
+                        5
+                    ],
+                    "type": "ByteField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "usernameflag": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "passwordflag": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "willretainflag": {
+                    "values": [
+                        0,
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "willQOSflag": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "willflag": {
+                    "values": [
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "cleansess": {
+                    "values": [
+                        0,
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "reserved": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "klive": {
+                    "values": [
+                        100
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "clientIdlen": {
+                    "values": [
+                        16,
+                        9489,
+                        14
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "clientId": {
+                    "values": [
+                        "6d717474785f38326634643467726564",
+                        "6d717474785f3461363837336463"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "wtoplen": {
+                    "values": [
+                        17,
+                        18
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "willtopic": {
+                    "values": [
+                        "7465737477696c6c7061796c6f61643331",
+                        "7465737477696c6c7061796c6f6164333131"
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "wmsglen": {
+                    "values": [
+                        17,
+                        18
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "willmsg": {
+                    "values": [
+                        "7465737477696c6c7061796c6f61643331",
+                        "7465737477696c6c7061796c6f6164333131"
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "userlen": {
+                    "values": [],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "username": {
+                    "values": [],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "passlen": {
+                    "values": [],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                },
+                "password": {
+                    "values": [],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "random_connect_fuzz",
+                        "gen_connect_fuzz"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTT",
+        "attributes": {
+            "fields": {
+                "type": {
+                    "values": [
+                        0,
+                        9,
+                        2,
+                        3
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "DUP": {
+                    "values": [
+                        0
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "QOS": {
+                    "values": [
+                        0,
+                        3
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "RETAIN": {
+                    "values": [
+                        0,
+                        1
+                    ],
+                    "type": "BitEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "len": {
+                    "values": [
+                        34,
+                        2,
+                        4,
+                        3,
+                        38,
+                        37,
+                        9,
+                        25,
+                        28,
+                        30
+                    ],
+                    "type": "VariableFieldLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTTConnack",
+        "attributes": {
+            "fields": {
+                "sessPresentFlag": {
+                    "values": [
+                        0
+                    ],
+                    "type": "ByteField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "retcode": {
+                    "values": [
+                        0
+                    ],
+                    "type": "ByteEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "Raw",
+        "attributes": {
+            "fields": {
+                "load": {
+                    "values": [
+                        "000a210014"
+                    ],
+                    "type": "StrField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTSubscribe",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        14912,
+                        14913,
+                        14914,
+                        59129,
+                        58044,
+                        14909,
+                        14910,
+                        14911
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "length": {
+                    "values": [
+                        0,
+                        11,
+                        523
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "topic": {
+                    "values": [
+                        "",
+                        "010004746573740c",
+                        "74657374746f7069632f23"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "QOS": {
+                    "values": [
+                        0,
+                        5,
+                        7,
+                        8,
+                        11
+                    ],
+                    "type": "ByteEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTPubcomp",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        28777,
+                        29556
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTPubrel",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        8972,
+                        8964
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTTSuback",
+        "attributes": {
+            "fields": {
+                "msgid": {
+                    "values": [
+                        14912,
+                        14913,
+                        14914,
+                        59129,
+                        58044,
+                        14909,
+                        14910,
+                        14911
+                    ],
+                    "type": "ShortField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "retcode": {
+                    "values": [
+                        0
+                    ],
+                    "type": "ByteEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTPublish",
+        "attributes": {
+            "fields": {
+                "length": {
+                    "values": [
+                        13056,
+                        4,
+                        5,
+                        7,
+                        15
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "topic": {
+                    "values": [
+                        "74657374746f7069632f7465737433",
+                        "74657374746f7069632f7465737432",
+                        "74657374746f7069632f7465737434",
+                        "74657374",
+                        "74657374313233",
+                        "74657374746f7069632f7465737431",
+                        "7465737431"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "msgid": {
+                    "values": [
+                        null
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "value": {
+                    "values": [
+                        "007b2268656c6c6f223a22776f726c64227d",
+                        "003131313131313131313131313131313131313131",
+                        "7b2268656c6c6f223a22776f726c64227d",
+                        "007b0a2020226d7367223a202268656c6c6f220a7d",
+                        "7b2268656c6c6f223a2267657273227d",
+                        "7b2268656c6c6f223a227267667364227d"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": false,
+        "name": "MQTTPublish",
+        "attributes": {
+            "fields": {
+                "length": {
+                    "values": [
+                        15,
+                        4,
+                        5,
+                        7
+                    ],
+                    "type": "FieldLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "topic": {
+                    "values": [
+                        "74657374746f7069632f7465737433",
+                        "74657374",
+                        "74657374313233",
+                        "74657374746f7069632f7465737431",
+                        "7465737431"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "msgid": {
+                    "values": [
+                        null
+                    ],
+                    "type": "ConditionalField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "value": {
+                    "values": [
+                        "003131313131313131313131313131313131313131",
+                        "020b017b2768656c6c6f273a2732323232277d",
+                        "3131313131313131313131313131313131313131",
+                        "007b0a2020226d7367223a202268656c6c6f220a7d",
+                        "7b2268656c6c6f223a227267667364227d"
+                    ],
+                    "type": "StrLenField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "MQTTConnack",
+        "attributes": {
+            "fields": {
+                "sessPresentFlag": {
+                    "values": [
+                        47
+                    ],
+                    "type": "ByteField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                },
+                "retcode": {
+                    "values": [
+                        47
+                    ],
+                    "type": "ByteEnumField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "to_broker": true,
+        "name": "Raw",
+        "attributes": {
+            "fields": {
+                "load": {
+                    "values": [
+                        "0000"
+                    ],
+                    "type": "StrField",
+                    "fuzzing": [
+                        "radamsa_fuzz",
+                        "str_copy_fuzz",
+                        "gen_topic_critical_bytes"
+                    ]
+                }
+            }
+        }
+    }
+]

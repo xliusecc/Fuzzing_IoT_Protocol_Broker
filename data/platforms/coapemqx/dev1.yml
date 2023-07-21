@@ -1,0 +1,14 @@
+# server
+platform_name: emqx # used for js debug
+
+protocol: coap
+host: 127.0.0.1
+port: 5683
+url: mqtt
+
+# Connect
+clientId: fake1
+
+topic: /devices/me/config
+
+payload: '{"msg": "this is a payload"}'

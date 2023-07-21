@@ -1,0 +1,113 @@
+0:00:03.551405
+b'B\x03\xad\xab\xa8\x1f\xb4mqttt\x07devices\x02me\x06configGc=ffake1\xff{"msg": "this ic a payload"}'
+0:00:03.342959
+b"B\x01\xc2'\x1a\x1e`Tmqtt\x07devices\x02me\x06configGc=fake78910"
+0:00:06.686248
+b'Bevicevicevicevicevices\x02me\x06mes\x02me\x06ce1'
+0:00:10.327868
+b'B\x01\x82\xe2\xdf\xa6`Tmqtt\x07devices\x02me\x06configGc=fake255'
+0:00:03.643006
+b'B\x01\x13t\xf8G`Tmqtt\x07devices\x02me\x06configGc=fake256'
+0:00:07.075912
+b'B\x01\x95\xb9\xaf\x91`Tmqtt\x07devices\x02me\x06configGc=fake170141183460469231731687303715884105730'
+0:00:10.824026
+b'B\x01\xc2\x88\x1c*`Tmqtt\x07devices\x02me\x06confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0confs\x02me\x06configGc=fake0'
+0:00:14.578977
+b'B\x03\x1c\xafEk\xb4mqtt\x07devices\x02me\x06config\xc3\x9fGc=fake1\xff{"msg": "this is a payload\xe2\x80\x8a"}'
+0:00:18.337104
+b'B\x03;\xb8\xaa\xd8\xb4mqtt\x07devices\x02mevices\x02me\x06configGc=f\xb1ke4472916557148490908\xff{"m{"msgZ: "this is a payload"}'
+0:00:21.790596
+<ctypes.c_char_Array_1074 object at 0x7f7fc01c0ac0>
+0:00:25.228748
+b'B\x03\xf7\xb6\xca(\xb4mqtt\x07devices\x02me\x06configGc=fake--263501405665246756640536\xff{"msg": "thir )s a payload"}'
+0:00:28.575605
+b'B\x01\x03\xe8\xac\xd8`Tmqtt\x07devices\x02me\x06configGc=fake18032080377757930064'
+0:00:32.123216
+b'b\x03\xaa\x14\xcf<\xb4mqtt\x07dewices\x02me\x06coofignfigGc=fake-07769304938255\xff{"msg": "this is a payload"}'
+0:00:35.467462
+b'B\x01\xb7\xe6\xd4\xc4`Tmqtt\x07devices\x02me\x06configGc=fake1'
+0:00:39.012269
+b'B\x03\x17\xf8\xab-\xb4mqtt\x07devices\x02me\x06configGc=fake127\xff{"msg": "this is a payload"}'
+0:00:05.454375
+b'B\x01\x9egices\x02me\x06configGc=fake1'
+0:00:11.100078
+b'B\x03Sdfvices\x02me\x06cofvices\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06ces\x02me\x06configGc=gGc=fake1\xff{"msg": "this is a payload"}'
+0:00:16.744226
+b'B\x01>\xa6\xa1P`Tmqtt\x07devices\x02me\x06configGc=fake256'
+0:00:22.502320
+b'B\x01\xac\xae\x81\xb9`Tmqtt\x07deviceces\x02me\x07configGc=fake18446744073709551870'
+0:00:04.612018
+b'B\x03\x18A\x02o\xb4mqtt\x07devices\x02m]\x06configG\xe2\x80\xabc=fake1\xff{"msg": "this is a payload"}'
+0:00:08.625245
+<ctypes.c_char_Array_66 object at 0x7fb1981648c0>
+0:00:13.240311
+b'B\x01\xbf\xbf\xe6\xf8`Tmqtt\x07devices\x02me\x06confonfigGc=fake1'
+0:00:17.551924
+b'B\x03l\x01Wx\xb4mqtt\x07devices\x02me\x06configGc=fake2147483648\xff{"msg": "this is a payload"}'
+0:00:22.164663
+b'B\x01\x99\x8a\xe3~`Tmqtt\x07dev\xf3\xa0\x81\xa1ices\x02me\x06configGc=fake1'
+0:00:26.476144
+b'B\x03\xc87\x0cP\xb4mqtt\x07devices\x02me\x06configGc=fake1\xff{"msg": "this is a payload"\xe3\x85\xa4}'
+0:00:30.790923
+b'B\x01\x9f\\\xf3\xa0\x81\x80\xfb\xe4`Tmqtt\x07dev\xca\xb2ices\x02me\x06ces\x02me\x06configGc=fa\xca\xb4ke32768'
+0:00:35.403584
+b'B\x01y*\x87p`Tm\xe2\x81\xa9qtt\x07devices\x02me\x06configGc=fake1'
+0:00:40.016203
+b'B\x03\xa6\n\xf2\xd5\xb4mqtt\x07devices\x02me\x06configGc=fake-18446744073709551617\xff{"msg": "this is a payload"}'
+0:00:03.473067
+b'B\x01a\xac\xd4\xd0`Tmqtt\x07devices\x02me\x06configGc=fakes\x02me\x06configGc=fake\xe4-2147483647'
+0:00:03.677127
+b'B\x03|/\xfb\x8c\xb4mqtt\x07devices\x02me\x06configGc=fake0\xff{"msg": "this is a payload"}'
+0:00:04.182249
+b'B\x03\xec\x85\xd3\xc7\xb4m\xe2\x80\x89q\xf3\xa0\x81\xbftt\x07devices\x02me\x06\xa0onfigGc=fake202846\xf3\xa0\x81\xa53286\xff{"msg": "\xf3\xa0\x80\xbdt\xe2\x80\xadhis is a payload"}'
+0:00:04.686414
+b'B\x01\xf6%\x01\xdd`Tmqtt\x07devices\x02me\x06configGc=fake34\xf3\xa0\x80\x810282366920938463463374607431768211455'
+0:00:05.190572
+b'B\x01\x9f\xdd\xa0\x11`Tmqtt\x07devices\x02me\x06configGc=fgfake1'
+0:00:05.395613
+b'B\x03|\xa0R\xce\xb4mqtt\x07devices\x02me\x06configGc=fake1\xff{"msg": "thices\x02me\x06configGc=fake1\xff{"msg": "this is a pyl"a}doa'
+0:00:05.602549
+b'B\x03\x0e\xb3\xb1\xa6\xb4mqtt\x07devices\x02me\x06configGc=fake1\xff{"msg": "thigGc=fake1\xff{vices\x02me\x06ces\x02me\x06configGc=f'
+0:00:05.806673
+b'B\x03:\xc971\xb4mqtt\x07devices\x02me\x06configGc=fake0\xff{"msg": "this is a payload"}'
+0:00:06.012389
+<ctypes.c_char_Array_38 object at 0x7fccb89b4ac0>
+0:00:06.516703
+b'B\x03\xe0\xf8\xd2\x95\xb4mqtt\x07devices\x02me\x06configGc=fake1s a payload"}'
+0:00:07.020784
+b'B\x01T!\xc7\xf6`Tmqtt\x07devices\x02me\x06configGc=fakfake1'
+0:00:07.525032
+<ctypes.c_char_Array_59 object at 0x7fccb89b4ac0>
+0:00:07.728957
+b'B\x01;\xad4\x8c`Tmqtt\x07devices\x02me\x06configGc=fake1'
+0:00:07.933161
+b'B\x03\xfawyQ\xb4mqtt\x07devices\x02me\x06configGc=fake1\xff{"msg": "this is a payload"}'
+0:00:12.850889
+104400044d51545404d6fc27000566616b653100112f646576696365732f6d652f737461746500096920616d207465737400057465737431000c7465737470617373776f7264
+323100112f646576696365732f6d652f737461746513d87b226d7367223a2022746869732069732061207061796c6f6164227d
+a2163bd300122f646576696365732f6d652f636f6e666967
+a2169a9c00122f646576696365732f6d652f636f6e666967
+323100112f646576696365732f6d652f7374617465fbbc7b226d7367223a2022746869732069732061207061796c6f6164227d
+a2162bf400122f646576696365732f6d652f636f6e666967
+323100112f646576696365732f6d652f737461746537dd7b226d7367223a2022746869732069732061207061796c6f6164227d
+82176c3600122f646576696365732f6d652f636f6e66696701
+323100112f646576696365732f6d652f737461746527ac7b226d7367223a2022746869732069732061207061796c6f6164227d
+323100112f646576696365732f6d652f7374617465528f7b226d7367223a2022746869732069732061207061796c6f6164227d
+
+0:00:13.991264
+104400044d51545404d6a982000566616b653100112f646576696365732f6d652f737461746500096920616d207465737400057465737431000c7465737470617373776f7264
+323100112f646576696365732f6d652f73746174651c3a7b226d7367223a2022746869732069732061207061796c6f6164227d
+821796a400122f646576696365732f6d652f636f6e66696701
+323100112f646576696365732f6d652f7374617465034d7b226d7367223a2022746869732069732061207061796c6f6164227d
+7002edd0
+7002102e
+
+0:04:29.959902
+104400044d51545404d68fb6000566616b653100112f646576696365732f6d652f737461746500096920616d207465737400057465737431000c7465737470617373776f7264
+8217956000122f646576696365732f6d652f636f6e66696701
+a2168f6400122f646576696365732f6d652f636f6e666967
+a216e94e00122f646576696365732f6d652f636f6e666967
+a216f6b900122f646576696365732f6d652f636f6e666967
+e000
+e000
+
