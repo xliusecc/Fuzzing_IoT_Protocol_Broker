@@ -2,9 +2,10 @@ from subprocess import Popen, PIPE, STDOUT
 import traceback
 import random
 import copy
+import json
 from libs import state_var
 from libs.mutate_space_manager import CoAP_Mutate_Space, MQTT_Mutate_Space, Mutate_Space_Manager
-
+# from libs.mutate_space_manager import MQTT_Mutate_Space, Mutate_Space_Manager
 from mqtt_coder.connect import Connect
 # from mqtt_coder.connack import Connack
 from mqtt_coder.publish import Publish
@@ -297,6 +298,29 @@ class MQTT_Connect_Mutator:
         return fuzzed_num
 
 
+class MQTT_Parameter_Infer_Mutator:
+    @staticmethod
+    def radamsa_fuzz(original_str):
+        p = Popen(['./radamsa'], stdout=PIPE, stdin=PIPE, stderr=STDOUT)
+
+        try:
+            fuzzed_str = p.communicate(input=original_str.encode())[0].decode(errors='replace')
+        except UnicodeDecodeError:
+            fuzzed_str = original_str
+
+        return fuzzed_str
+
+    @staticmethod
+    def num_fuzz(original_num):
+        if original_num == 0:
+            fuzzed_num = random.choice((1, random.randint(0, 63355)))
+        elif original_num == 1:
+            fuzzed_num = random.choice((0, random.randint(0, 63355)))
+        else:
+            fuzzed_num = random.randint(1, 63355)
+        return fuzzed_num
+
+
 class CoAP_Mutator:
     def __init__(self, CoAP_Mutate_Space):
         self.mutate_space = CoAP_Mutate_Space
@@ -423,6 +447,22 @@ class Generate_Init_Input:
     def __init__(self, pkt_type):
         self.pkt_type = pkt_type
 
+    def generate_for_msg(self):
+        with open('data/generation_topic_and_msg.json', 'r') as file:
+            data = json.load(file)
+
+        # 提取所有的topic和message到列表中
+        topics = []
+        messages = []
+
+        for item in data['data']:
+            topics.append(item['topic'])
+            messages.append(item['message'])
+
+        return [topics, messages]
+
+    def generate_for_nums(self):
+        pass
 
 
 if __name__ == '__main__':

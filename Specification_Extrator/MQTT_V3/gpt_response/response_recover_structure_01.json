@@ -1,0 +1,25 @@
+{
+    "id": "chatcmpl-80hYVNlqaIkk3nvywNB2S2Fo6VE0j",
+    "object": "chat.completion",
+    "created": 1695178119,
+    "model": "gpt-3.5-turbo-16k-0613",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```{\n    \"RAW\": \"The Server MUST process a second CONNECT Packet sent from a Client as a protocol violation and disconnect the Client.\",\n    \"SSP\": {\n        \"CLIENT-SERVER\": {\n            \"M\": [\n                {\n                    \"Pre-Condition\": [\n                        {\n                            \"Packet\": [\"CONNECT\", \"CONNECT\"],\n                            \"Object\": \"Server\"\n                        }\n                    ],\n                    \"Specification\": [\n                        {\n                            \"Action\": \"CCASP\"\n                        }\n                    ]\n                }\n            ]\n        }\n    },\n    \"Confident\": 100\n}```"
+            },
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 2540,
+        "completion_tokens": 115,
+        "total_tokens": 2655,
+        "pre_token_count": 16384,
+        "pre_total": 379,
+        "adjust_total": 338,
+        "final_total": 41
+    }
+}

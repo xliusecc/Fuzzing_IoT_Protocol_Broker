@@ -4,8 +4,7 @@ from mqtt_coder.packet import packetTest
 from mqtt_coder.properties import Properties
 import random
 import binascii
-from libs import fuzzer_engine
-from generators import global_var
+from mqtt_coder import global_var
 
 class SubscribePayload(Packet):
     def __init__(self, fuzz_mode, packet_parameters, protocol_version):

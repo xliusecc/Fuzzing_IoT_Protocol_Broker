@@ -1,0 +1,41 @@
+Specifications:
+Topic Names and Topic Filters are UTF-8 encoded strings, they MUST NOT encode to more than 65535 bytes.
+The Topic Name in the PUBLISH Packet MUST NOT contain wildcard characters.
+After a Network Connection is established by a Client to a Server, the first Packet sent from the Client to the Server MUST be a CONNECT Packet.
+The Server MUST process a second CONNECT Packet sent from a Client as a protocol violation and disconnect the Client.
+The Server MUST respond to the CONNECT Packet with a CONNACK return code 0x01 (unacceptable protocol level) and then disconnect the Client if the Protocol Level is not supported by the Server.
+The Server MUST validate that the reserved flag in the CONNECT Control Packet is set to zero and disconnect the Client if it is not zero.
+If the Will Flag is set to 1, the Will QoS and Will Retain fields in the Connect Flags will be used by the Server, and the Will Topic and Will Message fields MUST be present in the payload.
+If the Will Flag is set to 0 the Will QoS and Will Retain fields in the Connect Flags MUST be set to zero and the Will Topic and Will Message fields MUST NOT be present in the payload.
+If the Will Flag is set to 0, then the Will QoS MUST be set to 0 (0x00).
+If the Will Flag is set to 1, the value of Will QoS can be 0 (0x00), 1 (0x01), or 2 (0x02). It MUST NOT be 3 (0x03).
+If the Will Flag is set to 0, then the Will Retain Flag MUST be set to 0.
+If the User Name Flag is set to 0, the Password Flag MUST be set to 0.
+If the Client supplies a zero-byte ClientId, the Client MUST also set CleanSession to 1.
+If the Client supplies a zero-byte ClientId with CleanSession set to 0, the Server MUST respond to the CONNECT Packet with a CONNACK return code 0x02 (Identifier rejected) and then close the Network Connection.
+If the Server rejects the ClientId it MUST respond to the CONNECT Packet with a CONNACK return code 0x02 (Identifier rejected) and then close the Network Connection.
+The Server MUST validate that the CONNECT Packet conforms to section 3.1 and close the Network Connection without sending a CONNACK if it does not conform.
+If the Server rejects the CONNECT, it MUST NOT process any data sent by the Client after the CONNECT Packet.
+The DUP flag MUST be set to 0 for all QoS 0 messages.
+A PUBLISH Packet MUST NOT have both QoS bits set to 1. If a Server or Client receives a PUBLISH Packet which has both QoS bits set to 1 it MUST close the Network Connection.
+Bits 3,2,1 and 0 of the fixed header in the PUBREL Control Packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection.
+Bits 3,2,1 and 0 of the fixed header of the SUBSCRIBE Control Packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection.
+The Server MUST treat a SUBSCRIBE packet as malformed and close the Network Connection if any of Reserved bits in the payload are non-zero, or QoS is not 0,1 or 2.
+Bits 3,2,1 and 0 of the fixed header of the UNSUBSCRIBE Control Packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection.
+The Server MUST validate that reserved bits are set to zero and disconnect the Client if they are not zero.
+After sending a DISCONNECT Packet the Client MUST NOT send any more Control Packets on that Network Connection.
+In the QoS 0 delivery protocol, the Sender · MUST send a PUBLISH packet with QoS=0, DUP=0.
+When it re-sends any PUBLISH packets, it MUST re-send them in the order in which the original PUBLISH packets were sent (this applies to QoS 1 and QoS 2 messages).
+Client MUST send PUBACK packets in the order in which the corresponding PUBLISH packets were received (QoS 1 messages).
+Client MUST send PUBREC packets in the order in which the corresponding PUBLISH packets were received (QoS 2 messages).
+Client MUST send PUBREL packets in the order in which the corresponding PUBREC packets were received (QoS 2 messages).
+The wildcard characters can be used in Topic Filters, but MUST NOT be used within a Topic Name.
+The multi-level wildcard character MUST be specified either on its own or following a topic level separator. In either case it MUST be the last character specified in the Topic Filter.
+The single-level wildcard can be used at any level in the Topic Filter, including first and last levels. Where it is used it MUST occupy an entire level of the filter.
+The Server MUST NOT match Topic Filters starting with a wildcard character (# or +) with Topic Names beginning with a $ character.
+All Topic Names and Topic Filters MUST be at least one character long.
+Topic Names and Topic Filters MUST NOT include the null character (Unicode U+0000).
+Unless stated otherwise, if either the Server or Client encounters a protocol violation, it MUST close the Network Connection on which it received that Control Packet which caused the protocol violation.
+If the Client or Server encounters a Transient Error while processing an inbound Control Packet it MUST close the Network Connection on which it received that Control Packet.
+MQTT Control Packets MUST be sent in WebSocket binary data frames. If any other type of data frame is received the recipient MUST close the Network Connection.
+The client MUST include “mqtt” in the list of WebSocket Sub Protocols it offers.

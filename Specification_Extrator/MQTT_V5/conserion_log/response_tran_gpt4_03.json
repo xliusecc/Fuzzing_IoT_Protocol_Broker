@@ -1,0 +1,449 @@
+```Conversion.
+[
+    {
+        "RAW": "The Will Topic MUST be a UTF-8 Encoded String.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "CONNECT", 
+                            "ParameterName": "WillTopic", 
+                            "Property": "Encoding", 
+                            "Constrain": "UTF-8"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "Byte 1 is the \"Connect Acknowledge Flags\". Bits 7-1 are reserved and MUST be set to 0.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "CONNACK", 
+                            "ParameterName": "Acknowledgement_Flags", 
+                            "Property": "Value", 
+                            "Constrain": ["Bits", [0,0,0,0,0,0,0]]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "If a Server receives a CONNECT packet containing a Will QoS that exceeds its capabilities, it MUST reject the connection. It SHOULD use a CONNACK packet with Reason Code 0x9B (QoS not supported) as described in section 4.13 Handling errors, and MUST close the Network Connection.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        { 
+                            "Object" : "Server",
+                            "OperatingPacket" : {
+                                "PacketName" : "CONNECT",
+                                "PacketIndex" : 0,
+                                "ParameterName" : "Willqos",
+                                "Property" : "Value",
+                                "Constrain" : ["Exceed", "Server_QoS"]
+                            },
+                            "Action" : "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        { 
+                            "Object" : "Server",
+                            "OperatingPacket" : {
+                                "PacketName" : "CONNACK",
+                                "PacketIndex" : 1,
+                                "ParameterName" : "ReturnCode",
+                                "Property" : "Value",
+                                "Constrain" : ["=", "0x9B"]
+                            },
+                            "Action" : "CCASP"
+                        }
+                    ]
+                    
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "A Client receiving Retain Available set to 0 from the Server MUST NOT send a PUBLISH packet with the RETAIN flag set to 1.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "Object" : "Server",
+                            "OperatingPacket" : {
+                                "PacketName" : "CONNACK", 
+                                "ParameterName" : "Retain_Available", 
+                                "Property" : "Value", 
+                                "Constrain" : ["=", 0]
+                            },
+                            "Action" : "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "Object" : "Client",
+                            "OperatingPacket" : {
+                                "PacketName" : "PUBLISH", 
+                                "ParameterName" : "Retain", 
+                                "Property" : "Value", 
+                                "Constrain" : ["=", 1]
+                            },
+                            "Action" : "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Client MUST NOT send packets exceeding Maximum Packet Size to the Server.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "OperatingPacket": {
+                                "PacketName": "ALL", 
+                                "ParameterName": "Size", 
+                                "Property": "Value", 
+                                "Constrain": [">", "Maximum_Packet_Size"]
+                            } ,
+                            "Object" : "Client",
+                            "Action" : "SendingPacket"
+                        }
+                    ],
+                    "Specification": []
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Client MUST NOT send a Topic Alias in a PUBLISH packet to the Server greater than this value.  Topic Alias Maximum is absent, the Client MUST NOT send any Topic Aliases on to the Server.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "CONNACK", 
+                            "ParameterName": "Topic_Alias_Maximum", 
+                            "Property": "Status", 
+                            "Constrain": "SET"
+                        },
+                        {
+                            "Object" : "Client",
+                            "OperatingPacket" : {
+                                "PacketName": "PUBLISH", 
+                                "ParameterName": "Topic_Alias", 
+                                "Property": "Value", 
+                                "Constrain": [">", "Topic_Alias_Maximum"]
+                            },
+                            "Action" : "SendingPacket"
+                        }
+                    ],
+                    "Specification": []
+                },
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "CONNACK", 
+                            "ParameterName": "Topic_Alias_Maximum", 
+                            "Property": "Status", 
+                            "Constrain": "Unset"
+                        },
+                        {
+                            "Object" : "Client",
+                            "OperatingPacket" : {
+                                "PacketName": "PUBLISH", 
+                                "ParameterName": "Topic_Alias", 
+                                "Property": "Status", 
+                                "Constrain": "SET"
+                            },
+                            "Action" : "SendingPacket"
+                        }
+                    ],
+                    "Specification": []
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The DUP flag MUST be set to 1 by the Client or Server when it attempts to re-deliver a PUBLISH packet.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "Object" : "Client",
+                            "OperatingPacket" : {
+                                "PacketName" : "PUBLISH",
+                                "PacketIndex" : 1,
+                                "ParameterName" : "Dup",
+                                "Property" : "Status",
+                                "Constrain" : "SET"
+                            },
+                            "Action" : "SendingPacket"
+                        }
+                    ],
+                    "Specification": []
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The DUP flag MUST be set to 0 for all QoS 0 messages.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "PUBLISH",
+                            "ParameterName": "Qos", 
+                            "Property": "Value", 
+                            "Constrain": ["=", 0]
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Dup", 
+                            "Property": "Value", 
+                            "Constrain": ["=", 0]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "A PUBLISH Packet MUST NOT have both QoS bits set to 1.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Qos", 
+                            "Property": "Value", 
+                            "Constrain": ["Bits", [1,1]]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Topic Name in the PUBLISH packet MUST NOT contain wildcard characters.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Topic", 
+                            "Property": "Value", 
+                            "Constrain": ["WC", ["#", "/", "+", "$"]]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "A sender MUST NOT send a PUBLISH packet containing a Topic Alias which has the value 0.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Topic_Alias", 
+                            "Property": "Value", 
+                            "Constrain": ["=", 0]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "A Client MUST NOT send a PUBLISH packet with a Topic Alias greater than the Topic Alias Maximum value returned by the Server in the CONNACK packet.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "CONNACK", 
+                            "ParameterName": "Topic_Alias_Maximum", 
+                            "Property": "Status", 
+                            "Constrain": "SET"
+                        },
+                        {
+                            "Object" : "Client",
+                            "OperatingPacket" : {
+                                "PacketName": "PUBLISH", 
+                                "ParameterName": "Topic_Alias", 
+                                "Property": "Value", 
+                                "Constrain": [">", "Topic_Alias_Maximum"]
+                            },
+                            "Action" : "SendingPacket"
+                        }
+                    ],
+                    "Specification": []
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "A Client MUST accept all Topic Alias values greater than 0 and less than or equal to the Topic Alias Maximum value that it sent in the CONNECT packet.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "CONNECT", 
+                            "ParameterName": "Topic_Alias_Maximum", 
+                            "Property": "Status", 
+                            "Constrain": "SET"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Topic_Alias", 
+                            "Property": "Value", 
+                            "Constrain": [">", 0]
+                        },
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Topic_Alias", 
+                            "Property": "Value", 
+                            "Constrain": ["<=", "Topic_Alias_Maximum"]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Response Topic MUST be a UTF-8 Encoded String.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Response_Topic", 
+                            "Property": "Encoding", 
+                            "Constrain": "UTF-8"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Response Topic MUST NOT contain wildcard characters.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Response_Topic", 
+                            "Property": "Value", 
+                            "Constrain": ["WC", ["#", "/", "+", "$"]]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Content Type MUST be a UTF-8 Encoded String.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH", 
+                            "ParameterName": "Content_Type", 
+                            "Property": "Encoding", 
+                            "Constrain": "UTF-8"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Client or Server sending the PUBACK packet MUST use one of the PUBACK Reason Codes.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "PUBACK", 
+                            "ParameterName": "Reason_Code", 
+                            "Property": "Status", 
+                            "Constrain": "SET"
+                        }
+                    ],
+                    "Specification": []
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Client or Server sending the PUBREC packet MUST use one of the PUBREC Reason Codes.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "PUBREC", 
+                            "ParameterName": "Reason_Code", 
+                            "Property": "Status", 
+                            "Constrain": "SET"
+                        }
+                    ],
+                    "Specification": []
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Client or Server sending the PUBREL packet MUST use one of the PUBREL Reason Codes.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "PUBREL", 
+                            "ParameterName": "Reason_Code", 
+                            "Property": "Status", 
+                            "Constrain": "SET"
+                        }
+                    ],
+                    "Specification": []
+                }
+            ]
+        }
+    }
+]
+```

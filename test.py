@@ -1,6 +1,11 @@
 import random
 import binascii
 from subprocess import Popen, PIPE, STDOUT
+from pprint import pprint
+from scapy.layers.inet import IP, TCP
+from scapy.layers.l2 import Ether
+# from src.scapy.scapy.contrib.mqtt import *
+from scapy.contrib.mqtt5 import *
 # import pyradamsa
 from libs.state_var import *
 from pprint import pprint
@@ -8,98 +13,65 @@ import socket
 import signal
 import select
 import eventlet
-eventlet.monkey_patch()  # 必须加这条代码
 from time import *
-import scapy.all as scapy
-# print(random.getrandbits(1))
+from scapy.all import *
 
-
-# nn=binascii.unhexlify('2003008c00').decode()
-# print(nn)
-
-# print(random.getrandbits(2))
-
-# print(~0)
-# print(~1)
-
-# def radamsa_fuzz(original_str):
-
-#     p = Popen(['radamsa'], stdout=PIPE, stdin=PIPE, stderr=STDOUT)
-
-#     try:
-#         fuzzed_str = p.communicate(input=original_str.encode())[0].decode()
-#     except UnicodeDecodeError:
-#         fuzzed_str = original_str
-
-#     return fuzzed_str
-def radamsa_fuzz(original_str):
-
-    p = Popen(['radamsa'], stdout=PIPE, stdin=PIPE, stderr=STDOUT)
-
-    fuzzed_str = p.communicate(input=original_str.encode())[0]
-    print(fuzzed_str)
-    fuzzed_str = fuzzed_str.decode()
-    return fuzzed_str
-
-def pyradamsa_fuzz(ori):
-    fuzzer = pyradamsa.Radamsa()
-    fuzzed = fuzzer.fuzz(ori.encode())
-    print(fuzzed)
-    return fuzzed.decode(errors='replace')
-# print(pyradamsa_fuzz('aaa'))
-
-# print(bytearray.fromhex('3118000474657374007b2268656c6c6f223a22776f726c64227d302c001874657374746f7069632f74657374343239343936373239327b2268656c6c6f223a221f4a9776f726c64227d3023000f74657374746f7069632f7465737434007b2268656c6c6f223a22776f726c64227d301e000f74657374746f7069632f74657374307b7d7b7d7c7b7d7b7c7b7d7b7c3118000574657374317b2268656c6c6f223a22776f726c64227d'))
-
-# p = './data/input.pcapng'
-# packets = scapy.rdpcap(p)
-
-# for i in packets:
-#     p.show()
-
-# global x
-# x = 6
-# def t(x):
-#     x = 5
-
-# t(x)
-# print(x)
-
-# print(list(range(10)))
-
-# print(type(tuple([1])))
-# def toBinaryData(identifier, byteLength, omitLength=False, maxBits=8, minValue=0):
+mqtt_data = "104400044d51545404d68fb6000566616b653100112f646576696365732f6d652f737461746500096920616d207465737400057465737431000c7465737470617373776f7264"
+# mqtt_data = "104400044d51545404d68fb6000566616b653100112f646576696365732f6d652f737461746500096920616d207465737400057465737431000c7465737470617373776f72648217956000122f646576696365732f6d652f636f6e66696701"
+# # 将十六进制字符串转换为二进制数据
+# mqtt_binary = bytes.fromhex(mqtt_data)
 #
-#     if identifier is None:
-#         fullData = ["%.4x" % byteLength,
-#                     ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
-#         if omitLength:
-#             return fullData[1]
-#         else:
-#             return fullData
-#     else:
-#         fullData = ["%.2x" % identifier, "%.4x" % byteLength,
-#                     ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
-#         if omitLength:
-#             return [fullData[0], fullData[2]]
-#         else:
-#             return fullData
+# # 创建pcap数据包
+# packet = Ether() / IP() / TCP(sport=1883, dport=12345, flags="P") / Raw(load=mqtt_binary)
 #
-# # print(toBinaryData(0x02, 4, True))
-# # print(random.getrandbits(8))
+# # 写入pcap文件
+# wrpcap("mqtt_data.pcap", packet, append=False)
 #
-# l = [1, 2]
-# for i in l:
-#     if i == 1:
-#         l.insert(l.index(1), 3)
+# print("MQTT数据包已写入mqtt_data.pcap文件")
 
+# mqtt_data = bytes.fromhex("101a00044d515454040200c8000a00086d79436c69656e746964000a4d51545420536572766572000300000a000800060000003c")
+mqtt_data = "10a00100044d51545405c63b4525119f9a064c213359228b1d26000938664e4a48374936320007484a775578754c27aad25ac100185a61513042615542576d51674c6756445039514b6a63734b210300023869080019766c416e374a6a33794c63336c38454c384744726c594a66620004624c734a00156a33647444316c6767484178547835494431724a3100094d4a653861694e3465000a5151506478594d434873"
 
+# 将十六进制字符串转换为二进制数据
+mqtt_binary = bytes.fromhex(mqtt_data)
 
-try:
-    # Dontla 20200421 超时将抛出异常
-    with eventlet.Timeout(1, True):  # 设置超时时间为5秒
-        sleep(4)
-    print('程序运行未超时！')
-except eventlet.timeout.Timeout:
-    # except:   # （或，两种都行，注意不嫩用except Exception，因为Exception是异常基类，我们这个超时异常未包含在它里面）
-    print('程序运行超时！')
+# 创建pcap数据包
+packet = Ether() / IP() / TCP(sport=1883, dport=12345, flags="P") / Raw(load=mqtt_binary)
 
+# 写入pcap文件
+wrpcap("mqtt_data.pcap", packet, append=False)
+
+mqtt_data = bytes.fromhex(mqtt_data)
+# 解析MQTT数据包
+packet = MQTT(mqtt_data)
+
+print(packet)
+if packet.type == 1:  # CONNECT
+    connect_packet = packet.payload
+    # pprint(connect_packet.fields)
+    for i in connect_packet.fields:
+        if i == "properties":
+            for j in connect_packet.fields[i]:
+                print('---------')
+                print(j.fields["propid"])
+                print(j.fields["propvalue"].value)
+                print('---------')
+        # print(i, ":", connect_packet.fields[i])
+        # print(type(i))
+        # print(i.value)
+
+    print("Client ID:", connect_packet.clientId)
+    print("Username:", connect_packet.username)
+    print("Password:", connect_packet.password)
+    # print("Propertys:", connect_packet.properties[0])
+elif packet.type == 3:  # PUBLISH
+    publish_packet = packet.payload
+    print(publish_packet)
+    print("Topic Name:", publish_packet.topic)
+    print("Message:", publish_packet.value)
+elif packet.type == 8:  # SUBSCRIBE
+    subscribe_packet = MQTTSubscribe(packet.payload)
+    print("Topics:", subscribe_packet.topics)
+elif packet.type == 10:  # UNSUBSCRIBE
+    unsubscribe_packet = MQTTUnsubscribe(packet.payload)
+    print("Topics:", unsubscribe_packet.topics)

@@ -1,0 +1,119 @@
+{
+  "data": [
+    {
+      "topic": "smart_home/living_room/lights",
+      "message": {
+        "status": "on",
+        "brightness": 80
+      }
+    },
+    {
+      "topic": "factory/production_line/status",
+      "message": {
+        "line_id": 3,
+        "status": "running",
+        "current_speed": 120
+      }
+    },
+    {
+      "topic": "vehicle/telemetry/12345",
+      "message": {
+        "speed": 65,
+        "fuel_level": 0.75,
+        "engine_temperature": 95
+      }
+    },
+    {
+      "topic": "weather/temperature/city1",
+      "message": {
+        "temperature": 28.5,
+        "humidity": 60
+      }
+    },
+    {
+      "topic": "healthcare/patient_data/7890",
+      "message": {
+        "heart_rate": 75,
+        "blood_pressure": "120/80",
+        "oxygen_level": 98
+      }
+    },
+    {
+      "topic": "smart_home/kitchen/lights",
+      "message": {
+        "status": "off",
+        "brightness": 0
+      }
+    },
+    {
+      "topic": "factory/production_line/status",
+      "message": {
+        "line_id": 2,
+        "status": "stopped",
+        "current_speed": 0
+      }
+    },
+    {
+      "topic": "vehicle/telemetry/56789",
+      "message": {
+        "speed": 35,
+        "fuel_level": 0.30,
+        "engine_temperature": 80
+      }
+    },
+    {
+      "topic": "weather/temperature/city2",
+      "message": {
+        "temperature": 22.0,
+        "humidity": 75
+      }
+    },
+    {
+      "topic": "healthcare/patient_data/1234",
+      "message": {
+        "heart_rate": 98,
+        "blood_pressure": "130/90",
+        "oxygen_level": 95
+      }
+    },
+    {
+      "topic": "home/security/alarm",
+      "message": {
+        "type": "intrusion",
+        "location": "front_door",
+        "timestamp": "2023-07-21 12:45:00"
+      }
+    },
+    {
+      "topic": "factory/maintenance/alert",
+      "message": {
+        "machine_id": "ABC123",
+        "issue": "overheating",
+        "timestamp": "2023-07-21 08:30:00"
+      }
+    },
+    {
+      "topic": "vehicle/telemetry/98765",
+      "message": {
+        "speed": 55,
+        "fuel_level": 0.60,
+        "engine_temperature": 90
+      }
+    },
+    {
+      "topic": "weather/temperature/city3",
+      "message": {
+        "temperature": 30.2,
+        "humidity": 55
+      }
+    },
+    {
+      "topic": "healthcare/patient_data/5678",
+      "message": {
+        "heart_rate": 82,
+        "blood_pressure": "115/75",
+        "oxygen_level": 99
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+[
+{
+    "RAW": "If the Will Flag is set to 0 the Will QoS and Will Retain fields in the Connect Flags MUST be set to zero and the Will Topic and Will Message fields MUST NOT be present in the payload.",
+    "SSP":{
+        "CONNECT": {
+            "M": [
+                {
+                    "Pre-Condition": [{"ParameterName": "WillFlag", "Property": "Value", "Constrain": ["=", 0]}],
+                    "Specification": [{"ParameterName": "Willqos", "Property": "Value", "Constrain": ["=", 0]}, {"ParameterName": "WillRetain", "Property": "Value", "Constrain": ["=", 0]}, {"ParameterName": "WillTopic", "Property": "Value", "Constrain": ["=", "Null"]}, {"ParameterName": "WillMessage", "Property": "Value", "Constrain": ["=", "Null"]}]
+                }
+            ]
+        }
+    },
+    "Confident": 100
+},
+{
+    "RAW": "If the Will Flag is set to 0, then the Will Retain Flag MUST be set to 0.",
+    "SSP":{
+        "CONNECT": {
+            "M": [
+                {
+                    "Pre-Condition": [{"ParameterName": "WillFlag", "Property": "Value", "Constrain": ["=", 0]}],
+                    "Specification": [{"ParameterName": "WillRetain", "Property": "Value", "Constrain": ["=", 0]}]
+                }
+            ]
+        }
+    },
+    "Confident": 100
+}
+]

@@ -3,7 +3,7 @@ import string
 import random
 import math
 import time
-from generators import global_var
+from mqtt_coder import global_var
 
 class Packet:
     def __init__(self):
@@ -146,3 +146,48 @@ def packetTest(packetTypes, runs = 10, verbose = False):
             print("Sending payload: ", payload)
         sendToBroker(host, port, payload)
         time.sleep(0.01)
+
+
+def encode_value(value):
+    # 将输入的整数值转换为十六进制字符串
+    hex_value = format(value, 'x')
+
+    # 确保十六进制字符串的长度是偶数，如果需要，可以在前面添加零
+    if len(hex_value) % 2 != 0:
+        hex_value = '0' + hex_value
+
+    # 将十六进制字符串分割为两个字符的子字符串，并将其添加到列表中
+    hex_list = [hex_value[i:i + 2] for i in range(0, len(hex_value), 2)]
+
+    return hex_list
+
+
+def decode_value(hex_list):
+    # 将十六进制字符串列表连接成一个字符串
+    hex_value = ''.join(hex_list)
+
+    # 将十六进制字符串转换为整数
+    value = int(hex_value, 16)
+
+    return value
+
+def toBinaryData(identifier, byteLength, omitLength=False, maxBits=8, minValue=0):
+
+    if identifier is None:
+        fullData = ["%.4x" % byteLength,
+                    ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
+        if omitLength:
+            return fullData[1]
+        else:
+            return fullData
+    else:
+        fullData = ["%.2x" % identifier, "%.4x" % byteLength,
+                    ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
+        if omitLength:
+            return [fullData[0], fullData[2]]
+        else:
+            return fullData
+
+# print(toBinaryData(0x02, 4, True))
+# print(encode_value(787336676))
+# print(decode_value(['2e', 'ed', 'cd', 'e4']))

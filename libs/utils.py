@@ -3,9 +3,12 @@ import binascii
 import socket
 import time
 import subprocess
+from scapy.layers.inet import IP, TCP
+from scapy.layers.l2 import Ether
 from scapy.contrib import mqtt
 import datetime
 import random
+import csv
 
 # from libs.config import config
 from libs import state_var
@@ -135,7 +138,7 @@ def handel_crash(crash_pkt):
         log_crash.close()
 
         state_var.total_crash += 1
-        state_var.dos_count = 0
+        # state_var.dos_count = 0
         if state_var.fuzz_mode == 'MQTT':
             state_var.current_proc = start_mqtt_broker(config['Fuzzer']['MQTT_Broker_CMD'])
         elif state_var.fuzz_mode == 'CoAP':
@@ -148,12 +151,26 @@ def handel_crash(crash_pkt):
         print("\033[31mDOS!!!FOLLOWING PACKETS CAUSED DOS!!!\033[0m")
         print(state_var.tmp_crash_pkts)
         print('\033[31mlogging dos packet\033[0m')
+        state_var.total_dos += 1
         log_crash = open(config['Fuzzer']['Crash_File'], 'a')
         now_time = datetime.datetime.now()
         # log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time).strftime('%Y-%m-%d %H:%M:%S'))
         log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time))
         log_crash.write('%s\n' % crash_pkt)
         log_crash.close()
+
+        state_var.dos_count = 0
+        state_var.current_proc.kill()
+        if state_var.fuzz_mode == 'MQTT':
+            state_var.current_proc = start_mqtt_broker(config['Fuzzer']['MQTT_Broker_CMD'])
+        elif state_var.fuzz_mode == 'CoAP':
+            state_var.current_proc = start_coap_broker(config['Fuzzer']['CoAP_Broker_CMD'])
+        elif state_var.fuzz_mode == 'AMQP':
+            pass
+        print('='*20)
+        print(state_var.current_proc.poll())
+        return 1
+
     return 0
 
 
@@ -169,6 +186,7 @@ def start_mqtt_broker(broker_exe):
         proc = subprocess.Popen(broker_exe.split(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         print(proc)
         print("Waiting for broker to start")
+        time.sleep(10)
         while True:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             try:
@@ -204,42 +222,6 @@ def start_coap_broker(broker_exe):
     except FileNotFoundError:
         print("The coap broker command/location you provided does not exist.")
         exit()
-
-
-# def state_mutation_pkt_gen(pkt_name, properties, pkt_version):
-#     if pkt_name == 'PUBLISH':
-#         while True:
-#             packet = Publish('state_fuzz', properties, pkt_version).toString()
-#             try:
-#                 pkt_bytearray = bytearray.fromhex(packet)
-#                 print('fuzz_mode: state', '   Publish Pkt:', pkt_bytearray)
-#                 break
-#             except:
-#                 packet = 'error'
-#                 print('publish packet generation fail...retrying')
-#     elif pkt_name == 'SUBSCRIBE':
-#         while True:
-#             packet = Subscribe('state_fuzz', properties, pkt_version).toString()
-#             try:
-#                 pkt_bytearray = bytearray.fromhex(packet)
-#                 print('fuzz_mode: state', '   Subscribe Pkt:', pkt_bytearray)
-#                 break
-#             except:
-#                 packet = 'error'
-#                 print('subscribe packet generation fail...retrying')
-#     elif pkt_name == 'UNSUBSCRIBE':
-#         while True:
-#             packet = Unsubscribe('state_fuzz', properties, pkt_version).toString()
-#             try:
-#                 pkt_bytearray = bytearray.fromhex(packet)
-#                 print('fuzz_mode: state', '   Unsubscribe Pkt:', pkt_bytearray)
-#                 break
-#             except:
-#                 packet = 'error'
-#                 print('unsubscribe packet generation fail...retrying')
-#     else:
-#         exit('\033[31mstate_machine found error state!\033[0m')
-#     return packet
 
 
 def socket_handle(sock, pakcet_string, delay_time=2):
@@ -278,6 +260,77 @@ def socket_handle(sock, pakcet_string, delay_time=2):
     else:
         print('\033[31mError:\t\t\tBroker was not ready for reading.Shutdown this sock\033[0m')
         return -1
+
+
+# ========以下代码为参数变异概率推断组件实现=========
+
+def response_to_csv(parameter_name, parameter_value, mutated_value, pkt_raw, response_raw):
+    # 将参数值分四列写入pkt_response.csv文件
+    with open(config['Fuzzer']['Response_CSV'], 'a') as f:
+        writer = csv.writer(f)
+        writer.writerow([parameter_name, repr(parameter_value), repr(mutated_value), repr(pkt_raw), response_raw])
+    f.close()
+
+
+def send_and_ret_response(sock, raw, delay_time=2):
+    time.sleep(0.2)
+    try:
+        sock.send(raw)
+    except OSError:
+        print('\033[31mOSError: [Errno 22] Invalid argument\033[0m')
+        print('\033[31mError packets:\033[0m', raw)
+        sock.close()
+        state_var.total_protocol_error += 1
+        return 'OSE'
+    except ConnectionRefusedError:
+        print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
+        print(raw)
+        state_var.total_protocol_error += 1
+        sock.close()
+        return 'CRASH'
+    except ConnectionResetError:
+        print('\033[31mConnection closed after sending the payload\033[0m')
+        state_var.total_protocol_error += 1
+        sock.close()
+        return 'CCASP'
+    except BrokenPipeError:
+        print('\033[31mBrokenPipeError: [Errno 32] Broken pipe\033[0m')
+        state_var.total_protocol_error += 1
+        sock.close()
+        return 'BPE'
+    # except ValueError:
+    #     print('\033[31mValueError: non-hexadecimal number found in fromhex() arg\033[0m')
+    #     print('\033[31mError packets:\033[0m', raw)
+    #     sock.close()
+
+    ready = select.select([sock], [], [], delay_time)
+
+    if ready[0]:
+        state_var.dos_count = 0
+        try:
+            recv = sock.recv(1024)
+            print('\033[32mresponse: %s\033[0m' % binascii.hexlify(recv))
+            return binascii.hexlify(recv)
+        except socket.timeout:
+            print('\033[31mtime out!\033[0m')  # 会发生吗？
+            state_var.total_protocol_error += 1
+            sock.close()
+            return 'TO'
+        except ConnectionResetError:
+            print('\033[31mConnection closed after sending the payload\033[0m')
+            state_var.total_protocol_error += 1
+            sock.close()
+            return 'CCASP'
+    else:
+        print('\033[31mError:\t\t\tBroker was not ready for reading.Shutdown this sock\033[0m')
+        state_var.total_protocol_error += 1
+        state_var.dos_count += 1
+        sock.close()
+        return 'BNR'
+
+
+def get_mutate_parameter(mutate_space):
+    pass
 
 
 # restart_mqtt_broker('mosquitto -c /etc/mosquitto/conf.d/mos.conf')

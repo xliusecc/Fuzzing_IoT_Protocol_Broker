@@ -1,0 +1,51 @@
+[
+{'RAW': 'The Topic Name in the PUBLISH Packet MUST NOT contain wildcard '
+        'characters.',
+ 'SSP': {'PUBLISH': {'M': [{'Pre-Condition': [],
+                            'Specification': [{'Constrain': ['WC',
+                                                             [],
+                                                             ['+', '#', '$']],
+                                               'ParameterName': 'Topic',
+                                               'Property': 'Value'}]}]}},
+ 'confident': 100},
+{'Confident': 100,
+ 'RAW': 'The wildcard characters can be used in Topic Filters, but MUST NOT be '
+        'used within a Topic Name.',
+ 'SSP': {'PUBLISH': {'M': [{'Pre-Condition': [],
+                            'Specification': [{'Constrain': ['WC',
+                                                             ['+', '#', '$'],
+                                                             []],
+                                               'ParameterName': 'Topic',
+                                               'Property': 'Value'}]}]}}},
+{'Confident': 100,
+ 'RAW': 'The multi-level wildcard character MUST be specified either on its '
+        'own or following a topic level separator. In either case it MUST be '
+        'the last character specified in the Topic Filter.',
+ 'SSP': {'SUBSCRIBE': {'M': [{'Pre-Condition': [],
+                              'Specification': [{'Constrain': ['WC',
+                                                               ['#'],
+                                                               [],
+                                                               ['/']],
+                                                 'ParameterName': 'Topic',
+                                                 'Property': 'Value'}]}]}}},
+{'Confident': 100,
+ 'RAW': 'The single-level wildcard can be used at any level in the Topic '
+        'Filter, including first and last levels. Where it is used it MUST '
+        'occupy an entire level of the filter.',
+ 'SSP': {'SUBSCRIBE': {'M': [{'Pre-Condition': [],
+                              'Specification': [{'Constrain': ['WC',
+                                                               ['+'],
+                                                               [],
+                                                               []],
+                                                 'ParameterName': 'Topic',
+                                                 'Property': 'Value'}]}]}}},
+{'Confident': 100,
+ 'RAW': 'The Server MUST NOT match Topic Filters starting with a wildcard '
+        'character (# or +) with Topic Names beginning with a $ character.',
+ 'SSP': {'SUBSCRIBE': {'M': [{'Pre-Condition': [{'Constrain': ['WC',
+                                                               ['#', '+'],
+                                                               ['$', '/']],
+                                                 'ParameterName': 'Topic',
+                                                 'Property': 'Value'}],
+                              'Specification': []}]}}}
+]

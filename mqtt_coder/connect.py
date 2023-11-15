@@ -5,7 +5,6 @@ import string
 from mqtt_coder.packet import Packet
 from mqtt_coder.packet import packetTest
 from mqtt_coder.properties import Properties
-from libs import fuzzer_engine
 
 class ConnectFlags(Packet):
     def __init__(self, packet_parameters, fuzz_mode):

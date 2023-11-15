@@ -1,0 +1,25 @@
+{
+    "id": "chatcmpl-80XJCKWnxUTLDCYpTgAEwFReduuCu",
+    "object": "chat.completion",
+    "created": 1695138730,
+    "model": "gpt-3.5-turbo-16k-0613",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```[\n{\n    \"RAW\": \"If the Will Flag is set to 0 the Will QoS and Will Retain fields in the Connect Flags MUST be set to zero and the Will Topic and Will Message fields MUST NOT be present in the payload.\",\n    \"SSP\":{\n        \"CONNECT\": {\n            \"M\": [\n                {\n                    \"Pre-Condition\": [{\"ParameterName\": \"WillFlag\", \"Property\": \"Value\", \"Constrain\": [\"=\", 0]}],\n                    \"Specification\": [\n                        {\"ParameterName\": \"Willqos\", \"Property\": \"Value\", \"Constrain\": [\"=\", 0]},\n                        {\"ParameterName\": \"WillRetain\", \"Property\": \"Value\", \"Constrain\": [\"=\", 0]},\n                        {\"ParameterName\": \"WillTopic\", \"Property\": \"Status\", \"Constrain\": \"UNSET\"},\n                        {\"ParameterName\": \"WillMessage\", \"Property\": \"Status\", \"Constrain\": \"UNSET\"}\n                    ]\n                }\n            ]\n        }\n    },\n    \"Confident\": 100\n},\n{\n    \"RAW\": \"If the Will Flag is set to 0, then the Will Retain Flag MUST be set to 0.\",\n    \"SSP\":{\n        \"CONNECT\": {\n            \"M\": [\n                {\n                    \"Pre-Condition\": [{\"ParameterName\": \"WillFlag\", \"Property\": \"Value\", \"Constrain\": [\"=\", 0]}],\n                    \"Specification\": [\n                        {\"ParameterName\": \"WillRetain\", \"Property\": \"Value\", \"Constrain\": [\"=\", 0]}\n                    ]\n                }\n            ]\n        }\n    },\n    \"Confident\": 100\n}\n]```"
+            },
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 2782,
+        "completion_tokens": 345,
+        "total_tokens": 3127,
+        "pre_token_count": 16384,
+        "pre_total": 384,
+        "adjust_total": 335,
+        "final_total": 49
+    }
+}

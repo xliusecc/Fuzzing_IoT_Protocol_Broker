@@ -1,0 +1,188 @@
+Instruction.
+- I need some preparation for Fuzzing MQTT Broker, you are now a professional MQTT Specification Natural Language Processing Engineer, provide me with the results of the formal transformation of the Specification to help me guide fuzzing and parameter mutation.
+- You already have sufficient background knowledge for the Specification of MQTT V3.1.1.
+- Your task is to analyze the sentences extracted from the MQTT Specification that I have provided you, and based on the semantics convert them into our defined data structure Specification Parse Structure (JSON).
+- The standard structure of Specification Parse Structure is:
+{
+    "RAW": "",
+    "SSP":{
+        Object: {
+            "M": [
+                {
+                    "Pre-Condition": [{"ParameterName": "", "Property": "", "Constrain": []}],
+                    "Specification": []
+                },
+                {}
+            ],
+            "MN": []
+        }
+    },
+    "Confident": 0~100
+}
+
+- The above Specification Parse Structure is an incomplete form. In general, "RAW" stands for the original specification string; "SSP" stands for the converted Specification Parse Structure; "Confident" stands for the conversion confidence score.
+    - The "SSP" is the core part of the conversion result and may contain one or more Objects. Object can be a packet (e.g. "CONNECT", "PUBLISH", etc.) or "CLIENT-SERVER"(related to the packet sequence or server-side response).
+    - "SSP" can contain two keys ("M" and "MN"), where "M" represents a protocol specification that must be adhered to, and "MN" represents a protocol specification that must not be adhered to. The value corresponding to each key is a JSON array, containing several JSON objects to represent specific protocol formal expressions.
+    - The JSON object that represents the final conversion result contains two keys "Pre-Condition" (optional) and "Specification", and the value corresponding to each key is an array that can contain one or several JSON objects. For the constraints related to the packet, each JSON object can contain the following keys: ParameterName (indicating the parameter name corresponding to the constraint in the packet), Property (expressing the type of the constraint), Constrain (the specific value of the constraint). For constraints related to packet sequences or server-side responses ("CLIENT-SERVER"), each JSON object can contain the following keys: Packet, Object, Action.
+        - Pre-Condition indicates the pre-condition required in the protocol assertion (optional), and Specification indicates the specific constraint requirements under the pre-condition (if a pre-condition exists).
+        - ParameterName denotes the name of the parameter corresponding to the constraint, and the optional value follows the conversion definition below(The Parameter Name and Packet Name Conversion Definition, which declares what strings should be used by the Specification Parse Structure to refer to a specific parameter when that parameter name is covered by the Specification during the conversion process. For cases where the parameter name is not covered by the following description, you can follow a similar rule to automatically create strings to refer to the parameters, but note that all parameters should be referred to with the same string.): 
+            - The parameter names contained in the "CONNECT" packet: "UsernameFlag", "PasswordFlag", "WillretainFlag", "WillFlag", "CleanStart", "Reserved", "ClientId", "WillTopic", "WillPayload", "Willqos", "Username", "Password"
+            - The parameter names contained in the "PUBLISH" packet: "Msg", "Topic", "Qos", "Index", "Retain", "Dup"
+            - The parameter names contained in the "SUBSCRIBE" packet: "Topic", "Qos", "Index", "TopicNums", "NoLocal", "RetainAsPublished", "RetainHandling"
+            - The parameter names contained in the "UNSUBSCRIBE" packet: "Topic", "Qos", "TopicNums", "Index"
+            - The parameter names contained in the "CONNACK" packet: "ReturnCode"
+        - Property indicates the type of constraint corresponding to the parameter, the available values are: Value (optional value or value constraint), Length (length-related constraint), Status (indicates whether the parameter should be set or not).
+        - Constrain denotes a specific value constraint. When the value of Property is Value, the value of Constrain is a binary array, the first element of the array is the constraint symbol (=, >, <, etc), the second element of the array is the constraint value, which is usually a number, and when there are multiple candidate values for the constraint, the constraint value can be represented as an array, which can contain multiple candidate values; when the value of When the value of Property is Length, the representation is similar to Value; when the value of Property is Status, the value of Constrain is constrained as "SET" or "UNSET", respectively. When the value of Property is Status, the value of Constrain is constrained to be "SET" or "UNSET", respectively, which indicates whether the corresponding parameter should exist.
+            - For some special cases, follow the conversion rules:
+                - if the constraints are wildcard characters, the conversion constraints should be converted to ["WC", ["#", "/", "+", "$"]], where "WC" means wildcard characters. "/" is Topic level separator, "+" is single-level wildcard, "#" is multi-level wildcard, Topics beginning with "$".
+                - in the case where the value constraint is null, the constraint can be converted to ["=", "Null"]
+                - ignore the part of Specifiction that requires utf-8 encoding.
+                - for Bits level requirements, the converted constraint values are expressed as: ["Bits", []], where the bit values required by the Specification are filled in within the second element of the array, respectively.
+        - Object indicates the object of constraint, if the value is "Client", it means that the object of constraint is client side (i.e. constraints related to sending or encoding packets); if the value is "Server", it means that the object of constraint is server side (i.e. constraints related to the response of server side).
+        - Packet represents the sequence of packets for the constraint, the value is an array with the order of the array representing the order in which the packets are constrained to be sent, and the value of the element within the array is the packet name. This key is usually found when the Object value is Client.
+        - Action represents client-side or server-side behaviour. For the server side, the value of this key is usually the packet or value of the response. If the protocol requires the server to close the connection, the value should be "CCASP".
+    - The Value of "Confident" is an integer from 0 to 100, and should be reduced when the converted Specification cannot be fully covered by the conversion rules and examples I provided. Please note that confidence score is a very serious metric. You have to take it seriously and not be overconfident!
+- Please note that Specification may contain a large number of implicit dependencies, so please complete the conversion in conjunction with the protocol semantics while following the conversion rules above.
+- The result of your conversion must be properly formatted JSON.
+
+- Here are some examples:
+Specifications:
+    All Topic Names and Topic Filters MUST be at least one character long.
+    If the Will Flag is set to 1, the value of Will QoS can be 0 (0x00), 1 (0x01), or 2 (0x02). It MUST NOT be 3 (0x03).
+    If the Password Flag is set to 1, a password MUST be present in the payload.
+    The Server MUST process a second CONNECT Packet sent from a Client as a protocol violation and disconnect the Client.
+    The Will Message MUST be removed from the stored Session state in the Server once it has been published or the Server has received a DISCONNECT packet from the Client.
+
+Conversion Result:
+[  
+{
+    "RAW": "All Topic Names and Topic Filters MUST be at least one character long.",
+    "SSP":{
+        "PUBLISH": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [{"ParameterName": "Topic", "Property": "Length", "Constrain": [">=", 1]}]
+                }
+            ]
+        },
+        "SUBSCRIBE": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [{"ParameterName": "Topic", "Property": "Length", "Constrain": [">=", 1]}]
+                }
+            ]
+        },
+        "UNSUBSCRIBE": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [{"ParameterName": "Topic", "Property": "Length", "Constrain": [">=", 1]}]
+                }
+            ]
+        }
+    },
+    "confident": 100
+},
+{
+    "RAW": "If the Will Flag is set to 1, the value of Will QoS can be 0 (0x00), 1 (0x01), or 2 (0x02). It MUST NOT be 3 (0x03).",
+    "SSP":{
+        "CONNECT": {
+            "M": [
+                {
+                    "Pre-Condition": [{"ParameterName": "WillFlag", "Property": "Value", "Constrain": ["=", 1]}],
+                    "Specification": [{"ParameterName": "Willqos", "Property": "Value", "Constrain": ["=", [0, 1, 2]]}]
+                }
+            ],
+            "MN": [
+                {
+                    "Pre-Condition": [{"ParameterName": "WillFlag", "Property": "Value", "Constrain": ["=", 1]}],
+                    "Specification": [{"ParameterName": "Willqos", "Property": "Value", "Constrain": ["=", 3]}]
+                }
+            ]
+        }
+    },
+    "confident": 100
+},
+{
+    "RAW": "If the Password Flag is set to 1, a password MUST be present in the payload.",
+    "SSP":{
+        "CONNECT": {
+            "M": [
+                {
+                    "Pre-Condition": [{"ParameterName": "PasswordFlag", "Property": "Value", "Constrain": ["=", 1]}],
+                    "Specification": [{"ParameterName": "Password", "Property": "Status", "Constrain": "SET"}]
+                }
+            ]
+        }
+    },
+    "confident": 100
+},
+{
+    "RAW": "The Server MUST process a second CONNECT Packet sent from a Client as a protocol violation and disconnect the Client.",
+    "SSP":{
+        "CLIENT-SERVER": {
+            "M": [
+                {
+                    "Pre-Condition": [{"Packet":["CONNECT", "CONNECT"]}],
+                    "Specification": [{"Object": "Server","Action": "CCASP"}]
+                },
+                {}
+            ]
+        }
+    },
+    "Confident": 100
+},
+{
+    "UnableConversionSpecification": ['The Will Message MUST be removed from the stored Session state in the Server once it has been published or the Server has received a DISCONNECT packet from the Client.'],
+    "TotalConversionNumber": 4,
+    "UnableConversionNumber": 1
+}
+]
+
+Output.
+- Please don't output anything other than the full JSON structure that I'm asking for. The output JSON structure does not need to contain line breaks, tabs, or any other extra information added to aid human reading. Please output it in a way that makes it as easy as possible for me to make subsequent program calls.
+
+
+Specifications:
+Topic Names and Topic Filters are UTF-8 encoded strings, they MUST NOT encode to more than 65535 bytes.
+The Topic Name in the PUBLISH Packet MUST NOT contain wildcard characters.
+After a Network Connection is established by a Client to a Server, the first Packet sent from the Client to the Server MUST be a CONNECT Packet.
+The Server MUST process a second CONNECT Packet sent from a Client as a protocol violation and disconnect the Client.
+The Server MUST respond to the CONNECT Packet with a CONNACK return code 0x01 (unacceptable protocol level) and then disconnect the Client if the Protocol Level is not supported by the Server.
+The Server MUST validate that the reserved flag in the CONNECT Control Packet is set to zero and disconnect the Client if it is not zero.
+If the Will Flag is set to 1, the Will QoS and Will Retain fields in the Connect Flags will be used by the Server, and the Will Topic and Will Message fields MUST be present in the payload.
+If the Will Flag is set to 0 the Will QoS and Will Retain fields in the Connect Flags MUST be set to zero and the Will Topic and Will Message fields MUST NOT be present in the payload.
+If the Will Flag is set to 0, then the Will QoS MUST be set to 0 (0x00).
+If the Will Flag is set to 1, the value of Will QoS can be 0 (0x00), 1 (0x01), or 2 (0x02). It MUST NOT be 3 (0x03).
+If the Will Flag is set to 0, then the Will Retain Flag MUST be set to 0.
+If the User Name Flag is set to 0, the Password Flag MUST be set to 0.
+If the Client supplies a zero-byte ClientId, the Client MUST also set CleanSession to 1.
+If the Client supplies a zero-byte ClientId with CleanSession set to 0, the Server MUST respond to the CONNECT Packet with a CONNACK return code 0x02 (Identifier rejected) and then close the Network Connection.
+If the Server rejects the ClientId it MUST respond to the CONNECT Packet with a CONNACK return code 0x02 (Identifier rejected) and then close the Network Connection.
+The Server MUST validate that the CONNECT Packet conforms to section 3.1 and close the Network Connection without sending a CONNACK if it does not conform.
+If the Server rejects the CONNECT, it MUST NOT process any data sent by the Client after the CONNECT Packet.
+The DUP flag MUST be set to 0 for all QoS 0 messages.
+A PUBLISH Packet MUST NOT have both QoS bits set to 1. If a Server or Client receives a PUBLISH Packet which has both QoS bits set to 1 it MUST close the Network Connection.
+Bits 3,2,1 and 0 of the fixed header in the PUBREL Control Packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection.
+Bits 3,2,1 and 0 of the fixed header of the SUBSCRIBE Control Packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection.
+The Server MUST treat a SUBSCRIBE packet as malformed and close the Network Connection if any of Reserved bits in the payload are non-zero, or QoS is not 0,1 or 2.
+Bits 3,2,1 and 0 of the fixed header of the UNSUBSCRIBE Control Packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection.
+The Server MUST validate that reserved bits are set to zero and disconnect the Client if they are not zero.
+After sending a DISCONNECT Packet the Client MUST NOT send any more Control Packets on that Network Connection.
+In the QoS 0 delivery protocol, the Sender · MUST send a PUBLISH packet with QoS=0, DUP=0.
+When it re-sends any PUBLISH packets, it MUST re-send them in the order in which the original PUBLISH packets were sent (this applies to QoS 1 and QoS 2 messages).
+Client MUST send PUBACK packets in the order in which the corresponding PUBLISH packets were received (QoS 1 messages).
+Client MUST send PUBREC packets in the order in which the corresponding PUBLISH packets were received (QoS 2 messages).
+Client MUST send PUBREL packets in the order in which the corresponding PUBREC packets were received (QoS 2 messages).
+The wildcard characters can be used in Topic Filters, but MUST NOT be used within a Topic Name.
+The multi-level wildcard character MUST be specified either on its own or following a topic level separator. In either case it MUST be the last character specified in the Topic Filter.
+The single-level wildcard can be used at any level in the Topic Filter, including first and last levels. Where it is used it MUST occupy an entire level of the filter.
+The Server MUST NOT match Topic Filters starting with a wildcard character (# or +) with Topic Names beginning with a $ character.
+All Topic Names and Topic Filters MUST be at least one character long.
+Topic Names and Topic Filters MUST NOT include the null character (Unicode U+0000).
+Unless stated otherwise, if either the Server or Client encounters a protocol violation, it MUST close the Network Connection on which it received that Control Packet which caused the protocol violation.
+If the Client or Server encounters a Transient Error while processing an inbound Control Packet it MUST close the Network Connection on which it received that Control Packet.
+MQTT Control Packets MUST be sent in WebSocket binary data frames. If any other type of data frame is received the recipient MUST close the Network Connection.
+The client MUST include “mqtt” in the list of WebSocket Sub Protocols it offers.

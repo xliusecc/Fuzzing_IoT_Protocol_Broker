@@ -13,6 +13,7 @@ coap_global_mutate_space = []
 
 total_crash = 0
 total_protocol_error = 0
+total_dos = 0
 
 current_proc = None
 

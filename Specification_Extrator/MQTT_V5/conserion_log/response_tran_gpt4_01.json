@@ -1,0 +1,572 @@
+```Conversion.
+[
+    {
+        "RAW": "The Server MUST process a second CONNECT packet sent from a Client as a Protocol Error and close the Network Connection.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketSequence": ["CONNECT", "CONNECT"],
+                            "Object": "Client"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "Object": "Server",
+                            "Action": "CCASP"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "A PUBACK, PUBREC, PUBREL, or PUBCOMP packet MUST contain the same Packet Identifier as the PUBLISH packet that was originally sent.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBACK",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Relation",
+                            "Constraint": ["PUBLISH", "Packet_Identifier"]
+                        },
+                        {
+                            "PacketName": "PUBREC",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Relation",
+                            "Constraint": ["PUBLISH", "Packet_Identifier"]
+                        },
+                        {
+                            "PacketName": "PUBREL",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Relation",
+                            "Constraint": ["PUBLISH", "Packet_Identifier"]
+                        },
+                        {
+                            "PacketName": "PUBCOMP",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Relation",
+                            "Constraint": ["PUBLISH", "Packet_Identifier"]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "A SUBACK and UNSUBACK MUST contain the Packet Identifier that was used in the corresponding SUBSCRIBE and UNSUBSCRIBE packet respectively.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "SUBACK",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Relation",
+                            "Constraint": ["SUBSCRIBE", "Packet_Identifier"]
+                        },
+                        {
+                            "PacketName": "UNSUBACK",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Relation",
+                            "Constraint": ["UNSUBSCRIBE", "Packet_Identifier"]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "Each time a Client sends a new SUBSCRIBE, UNSUBSCRIBE,or PUBLISH (where QoS > 0) MQTT Control Packet it MUST assign it a non-zero Packet Identifier that is currently unused.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "SUBSCRIBE",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Value",
+                            "Constraint": [">", 0]
+                        },
+                        {
+                            "PacketName": "PUBLISH",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Value",
+                            "Constraint": [">", 0]
+                        },
+                        {
+                            "PacketName": "UNSUBSCRIBE",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Value",
+                            "Constraint": [">", 0]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "After a Network Connection is established by a Client to a Server, the first packet sent from the Client to the Server MUST be a CONNECT packet.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "Object": "Client",
+                            "OperatingPacket": {
+                                "PacketName": "CONNECT",
+                                "PacketIndex": 0
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "If a Client sets an Authentication Method in the CONNECT, the Client MUST NOT send any packets other than AUTH or DISCONNECT packets until it has received a CONNACK packet.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "CONNECT",
+                            "ParameterName": "Authentication_Method",
+                            "Property": "Status",
+                            "Constraint": "SET"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "Object": "Client",
+                            "PacketSequence": ["AUTH", "DISCONNECT"],
+                            "PostPacket": {
+                                "PacketName": "CONNACK"
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The SUBACK packet MUST have the same Packet Identifier as the SUBSCRIBE packet that it is acknowledging.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "SUBACK",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Relation",
+                            "Constraint": ["SUBSCRIBE", "Packet_Identifier"]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Server MUST respond to an UNSUBSCRIBE request by sending an UNSUBACK packet.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "UNSUBSCRIBE",
+                            "Object": "Client",
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "UNSUBACK",
+                            "Object": "Server",
+                            "Action": "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The UNSUBACK packet MUST have the same Packet Identifier as the UNSUBSCRIBE packet. Even where no Topic Subscriptions are deleted, the Server MUST respond with an UNSUBACK.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "UNSUBACK",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Relation",
+                            "Constraint": ["UNSUBSCRIBE", "Packet_Identifier"]
+                        }
+                    ]
+                },
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "UNSUBSCRIBE",
+                            "Object": "Client",
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "UNSUBACK",
+                            "Object": "Server",
+                            "Action": "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "The Client or Server MUST validate that reserved bits are set to 0. If they are not zero it sends a DISCONNECT packet with a Reason code of 0x81 (Malformed Packet).",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [],
+                    "Specification": [
+                        {
+                            "PacketName": "ALL",
+                            "ParameterName": "Reserved_Bits",
+                            "Property": "Value",
+                            "Constraint": ["=", 0]
+                        }
+                    ]
+                },
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "ALL",
+                            "ParameterName": "Reserved_Bits",
+                            "Property": "Value",
+                            "Constraint": ["!=", 0]
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "Object": "Client",
+                            "OperatingPacket": {
+                                "PacketName": "DISCONNECT",
+                                "ParameterName": "Reason_Code",
+                                "Property": "Value",
+                                "Constraint": ["=", "0x81"]
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "After sending a DISCONNECT packet the sender MUST NOT send any more MQTT Control Packets on that Network Connection.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "DISCONNECT",
+                            "Object": "Client",
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "ALL",
+                            "Object": "Client",
+                            "Action": "StopSending"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "After sending a DISCONNECT packet the sender MUST close the Network Connection.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "DISCONNECT",
+                            "Object": "Client",
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "Object": "Client",
+                            "Action": "CCASP"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "In the QoS 1 delivery protocol, the sender MUST treat the PUBLISH packet as “unacknowledged” until it has received the corresponding PUBACK packet from the receiver.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "Object": "Client",
+                            "PrePacket": {
+                                "PacketName": "PUBLISH",
+                                "ParameterName": "Qos",
+                                "Property": "Value",
+                                "Constraint": ["=", 1]
+                            },
+                            "Action": "SendingPacket"
+                        },
+                        {
+                            "Object": "Server",
+                            "OperatingPacket": {
+                                "PacketName": "PUBACK"
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH",
+                            "Property": "Status",
+                            "Constraint": "Unacknowledged"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST treat the PUBLISH packet as “unacknowledged” until it has received the corresponding PUBREC packet from the receiver.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "PUBLISH",
+                            "ParameterName": "Qos",
+                            "Property": "Value",
+                            "Constraint": ["=", 2]
+                        },
+                        {
+                            "Object": "Server",
+                            "OperatingPacket": {
+                                "PacketName": "PUBREC"
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH",
+                            "Property": "Status",
+                            "Constraint": "Unacknowledged"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST send a PUBREL packet when it receives a PUBREC packet from the receiver with a Reason Code value less than 0x80. This PUBREL packet MUST contain the same Packet Identifier as the original PUBLISH packet.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "Object": "Client",
+                            "PrePacket": {
+                                "PacketName": "PUBLISH",
+                                "ParameterName": "Qos",
+                                "Property": "Value",
+                                "Constraint": ["=", 2]
+                            },
+                            "Action": "SendingPacket"
+                        },
+                        {
+                            "Object": "Server",
+                            "PrePacket": {
+                                "PacketName": "PUBREC",
+                                "ParameterName": "Reason_Code",
+                                "Property": "Value",
+                                "Constraint": ["<=", "0x80"]
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "Object": "Client",
+                            "OperatingPacket": {
+                                "PacketName": "PUBREL",
+                                "ParameterName": "Packet_Identifier",
+                                "Property": "Relation",
+                                "Constraint": ["PUBLISH", "Packet_Identifier"]
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST treat the PUBREL packet as “unacknowledged” until it has received the corresponding PUBCOMP packet from the receiver.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "PUBREL",
+                            "Object": "Client",
+                            "Action": "SendingPacket"
+                        },
+                        {
+                            "PacketName": "PUBCOMP",
+                            "Object": "Server",
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBREL",
+                            "Property": "Status",
+                            "Constraint": "Unacknowledged"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST NOT re-send the PUBLISH once it has sent the corresponding PUBREL packet.",
+        "SSP": {
+            "MN": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "PUBREL",
+                            "Object": "Client",
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH",
+                            "Object": "Client",
+                            "Action": "StopSending"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the receiver MUST respond with a PUBREC containing the Packet Identifier from the incoming PUBLISH packet, having accepted ownership of the Application Message.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "Object": "Client",
+                            "PrePacket": {
+                                "PacketName": "PUBLISH",
+                                "ParameterName": "Qos",
+                                "Property": "Value",
+                                "Constraint": ["=", 2]
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "Object": "Server",
+                            "OperatingPacket": {
+                                "PacketName": "PUBREC",
+                                "ParameterName": "Packet_Identifier",
+                                "Property": "Relation",
+                                "Constraint": ["PUBLISH", "Packet_Identifier"]
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the receiver if it has sent a PUBREC with a Reason Code of 0x80 or greater, the receiver MUST treat any subsequent PUBLISH packet that contains that Packet Identifier as being a new Application Message.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "Object": "Server",
+                            "PrePacket": {
+                                "PacketName": "PUBREC",
+                                "ParameterName": "Reason_Code",
+                                "Property": "Value",
+                                "Constraint": [">=", "0x80"]
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "PacketName": "PUBLISH",
+                            "ParameterName": "Packet_Identifier",
+                            "Property": "Status",
+                            "Constraint": "New"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the receiver until it has received the corresponding PUBREL packet, the receiver MUST acknowledge any subsequent PUBLISH packet with the same Packet Identifier by sending a PUBREC. It MUST NOT cause duplicate messages to be delivered to any onward recipients in this case.",
+        "SSP": {
+            "M": [
+                {
+                    "Pre-Condition": [
+                        {
+                            "PacketName": "PUBREL",
+                            "Object": "Client",
+                            "Action": "ReceivingPacket"
+                        }
+                    ],
+                    "Specification": [
+                        {
+                            "Object": "Server",
+                            "OperatingPacket": {
+                                "PacketName": "PUBREC",
+                                "ParameterName": "Packet_Identifier",
+                                "Property": "Relation",
+                                "Constraint": ["PUBLISH", "Packet_Identifier"]
+                            },
+                            "Action": "SendingPacket"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+]
+```

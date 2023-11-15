@@ -1,0 +1,25 @@
+{
+    "id": "chatcmpl-80hq9Ag7JSReRl7mcdHl58pH0rKQx",
+    "object": "chat.completion",
+    "created": 1695179213,
+    "model": "gpt-3.5-turbo-16k-0613",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "[\n  {\n    \"RAW\": \"The Topic Name in the PUBLISH Packet MUST NOT contain wildcard characters.\",\n    \"SSP\": {\n      \"PUBLISH\": {\n        \"M\": [\n          {\n            \"Pre-Condition\": [],\n            \"Specification\": [\n              {\n                \"ParameterName\": \"Topic\",\n                \"Property\": \"Value\",\n                \"Constrain\": [\n                  \"=\",\n                  [\n                    \"/\"\n                  ]\n                ]\n              }\n            ]\n          }\n        ]\n      }\n    },\n    \"confident\": 100\n  },\n  {\n    \"RAW\": \"The wildcard characters can be used in Topic Filters, but MUST NOT be used within a Topic Name.\",\n    \"SSP\": {\n      \"PUBLISH\": {\n        \"M\": [\n          {\n            \"Pre-Condition\": [],\n            \"Specification\": [\n              {\n                \"ParameterName\": \"Topic\",\n                \"Property\": \"Value\",\n                \"Constrain\": [\n                  \"=\",\n                  [\n                    \n                  ],\n                  [\n                    \"+\",\n                    \"#\",\n                    \"$\"\n                  ]\n                ]\n              }\n            ]\n          }\n        ]\n      }\n    },\n    \"confident\": 100\n  },\n  {\n    \"RAW\": \"The multi-level wildcard character MUST be specified either on its own or following a topic level separator. In either case it MUST be the last character specified in the Topic Filter.\",\n    \"SSP\": {\n      \"SUBSCRIBE\": {\n        \"M\": [\n          {\n            \"Pre-Condition\": [],\n            \"Specification\": [\n              {\n                \"ParameterName\": \"Topic\",\n                \"Property\": \"Value\",\n                \"Constrain\": [\n                  \"=\",\n                  [\n                    \"/\",\n                    \"+\"\n                  ],\n                  [\n                    \"#\"\n                  ]\n                ]\n              }\n            ]\n          }\n        ]\n      }\n    },\n    \"confident\": 100\n  },\n  {\n    \"RAW\": \"The single-level wildcard can be used at any level in the Topic Filter, including first and last levels. Where it is used it MUST occupy an entire level of the filter.\",\n    \"SSP\": {\n      \"SUBSCRIBE\": {\n        \"M\": [\n          {\n            \"Pre-Condition\": [],\n            \"Specification\": [\n              {\n                \"ParameterName\": \"Topic\",\n                \"Property\": \"Value\",\n                \"Constrain\": [\n                  \"=\",\n                  [\n                    \"#\"\n                  ],\n                  [\n                    \"+\"\n                  ]\n                ]\n              }\n            ]\n          }\n        ]\n      }\n    },\n    \"confident\": 100\n  },\n  {\n    \"RAW\": \"The Server MUST NOT match Topic Filters starting with a wildcard character (# or +) with Topic Names beginning with a $ character.\",\n    \"SSP\": {\n      \"SUBSCRIBE\": {\n        \"M\": [\n          {\n            \"Pre-Condition\": [\n              {\n                \"Packet\": [\n                  \n                ],\n                \"Object\": \"Client\"\n              }\n            ],\n            \"Specification\": [\n              \n            ]\n          }\n        ]\n      }\n    },\n    \"confident\": 100\n  }\n]"
+            },
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 2928,
+        "completion_tokens": 617,
+        "total_tokens": 3545,
+        "pre_token_count": 16384,
+        "pre_total": 387,
+        "adjust_total": 330,
+        "final_total": 57
+    }
+}

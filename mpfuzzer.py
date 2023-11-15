@@ -50,12 +50,20 @@ def mqtt_state_fuzzer(mqtt_state_machine, state_trans_rate, sequence_mutation_ra
                         break
                 else:
                     if random.random() > 0.5:
-                        current_pkt = mutate_space_pkt.transfor_to_packet()
+                        try:
+                            current_pkt = mutate_space_pkt.transfor_to_packet()
+                        except:
+                            break
                     else:
-                        current_pkt = MQTT_Mutator().pkt_mutate(bytearray.fromhex(mutate_space_pkt.transfor_to_packet()))
+                        try:
+                            current_pkt = MQTT_Mutator().pkt_mutate(bytearray.fromhex(mutate_space_pkt.transfor_to_packet()))
+                        except:
+                            break
             else:
-                current_pkt = mutate_space_pkt.transfor_to_packet()
-
+                try:
+                    current_pkt = mutate_space_pkt.transfor_to_packet()
+                except:
+                    break
             try:
                 if isinstance(current_pkt, bytearray):
                     pkt_bytearray = current_pkt
@@ -208,6 +216,7 @@ def mqtt_fuzz():
         print('\033[33mthis is the \033[0m', fuzz_round_num, '\033[33m fuzzing\033[0m')
         print('\033[33mtotal protocol error: \033[0m', state_var.total_protocol_error)
         print('\033[33mtotal crashes: \033[0m', state_var.total_crash)
+        print('\033[33mtotal dos: \033[0m', state_var.total_dos)
         print('\033[33mtotal mutate space: \033[0m', len(state_var.mqtt_global_mutate_space))
         fuzz_mode = random.choice(('connect', 'state', 'state', 'state', 'state'))
         if fuzz_mode == 'connect':

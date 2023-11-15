@@ -111,6 +111,7 @@ class MQTT_Mutate_Space(Mutate_Space):
         self.packet_parameters = dict()
 
         if ms_name == 'PUBLISH':
+            # [0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x0b, 0x03]
             self.ms_parameters['Msg'] = int(config['Mutator']['Publish_Msg'])
             self.ms_parameters['Topic'] = int(config['Mutator']['Publish_Topic'])
             self.ms_parameters['Qos'] = int(config['Mutator']['Publish_Qos'])
@@ -123,6 +124,16 @@ class MQTT_Mutate_Space(Mutate_Space):
             self.packet_parameters['Qos'] = int(packet_properties['pub_defaults']['qos'])
             self.packet_parameters['Retain'] = int(packet_properties['pub_defaults']['retain'])
             self.packet_parameters['Dup'] = 0
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["Payload_Format_Indicator"] = None
+            self.packet_parameters["Message_Expiry_Interval"] = None
+            self.packet_parameters["Topic_Alias"] = None
+            self.packet_parameters["Response_Topic"] = None
+            self.packet_parameters["Correlation_Data"] = None
+            self.packet_parameters["User_Property"] = None
+            self.packet_parameters["Subscription_Identifier"] = None
+            self.packet_parameters["Content_Type"] = None
+
         elif ms_name == 'SUBSCRIBE':
             self.ms_parameters['Topic'] = int(config['Mutator']['Subscribe_Topic'])
             self.ms_parameters['Qos'] = int(config['Mutator']['Subscribe_Qos'])
@@ -138,6 +149,10 @@ class MQTT_Mutate_Space(Mutate_Space):
             self.packet_parameters['RetainAsPublished'] = 0
             self.packet_parameters['RetainHandling'] = 0
             self.packet_parameters['TopicNums'] = 1
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["Subscription_Identifier"] = None
+            self.packet_parameters["User_Property"] = None
+
         elif ms_name == 'UNSUBSCRIBE':
             self.ms_parameters['Topic'] = int(config['Mutator']['Unsubscribe_Topic'])
             self.ms_parameters['Qos'] = int(config['Mutator']['Unsubscribe_Qos'])
@@ -147,7 +162,11 @@ class MQTT_Mutate_Space(Mutate_Space):
             self.packet_parameters['Topic'] = packet_properties['unsub_defaults']['topic']
             self.packet_parameters['Qos'] = packet_properties['unsub_defaults']['qos']
             self.packet_parameters['TopicNums'] = 1
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["User_Property"] = None
+
         elif ms_name == 'CONNECT':
+            # [0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16]
             self.packet_parameters['UsernameFlag'] = int('username' in packet_properties)
             self.packet_parameters['PasswordFlag'] = int('password' in packet_properties)
             self.packet_parameters['WillretainFlag'] = int('will_retian' in packet_properties)
@@ -162,26 +181,70 @@ class MQTT_Mutate_Space(Mutate_Space):
 
             self.packet_parameters['Username'] = packet_properties['username']
             self.packet_parameters['Password'] = packet_properties['password']['data']
+
+            self.packet_parameters["Session_Expiry_Interval"] = None
+            self.packet_parameters["Receive_Maximum"] = None
+            self.packet_parameters["Maximum_Packet_Size"] = None
+            self.packet_parameters["Topic_Alias_Maximum"] = None
+            self.packet_parameters["Request_Response_Information"] = None
+            self.packet_parameters["Request_Problem_Information"] = None
+            self.packet_parameters["User_Property"] = None
+            self.packet_parameters["Authentication_Method"] = None
+            self.packet_parameters["Authentication_Data"] = None
         elif ms_name == 'CONNACK':
-            pass
+            self.packet_parameters["ReturnCode"] = None
+            self.packet_parameters["Acknowledgement_Flags"] = None
+            self.packet_parameters["Session_Expiry_Interval"] = None
+            self.packet_parameters["Receive_Maximum"] = None
+            self.packet_parameters["Maximum_Qos"] = None
+            self.packet_parameters["Retain_Available"] = None
+            self.packet_parameters["Maximum_Packet_Size"] = None
+            self.packet_parameters["Assigned_Client_Identifier"] = None
+            self.packet_parameters["Topic_Alias_Maximum"] = None
+            self.packet_parameters["User_Property"] = None
+            self.packet_parameters["Wildcard_Subscription_Available"] = None
+            self.packet_parameters["Subscription_Identifiers_Available"] = None
+            self.packet_parameters["Server_Keepalive"] = None
+            self.packet_parameters["Response_Information"] = None
+            self.packet_parameters["Server_Reference"] = None
+            self.packet_parameters["Authentication_Method"] = None
+            self.packet_parameters["Authentication_Data"] = None
+            self.packet_parameters["Session_Present"] = None
         elif ms_name == 'PUBACK':
-            pass
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["Reason_Code"] = None
         elif ms_name == 'PUBREC':
-            pass
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["Reason_Code"] = None
         elif ms_name == 'PUBREL':
-            pass
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["Reason_Code"] = None
         elif ms_name == 'PUBCOMP':
-            pass
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["Reason_Code"] = None
         elif ms_name == 'SUBACK':
-            pass
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["Reason_Code"] = None
         elif ms_name == 'UNSUBACK':
-            pass
+            self.packet_parameters["Num_Reason_Code"] = None
+            self.packet_parameters["Packet_Identifier"] = None
+            self.packet_parameters["Reason_Code"] = None
         elif ms_name == 'PINGREQ':
             pass
         elif ms_name == 'PINGRESP':
             pass
         elif ms_name == 'DISCONNECT':
-            pass
+            self.packet_parameters["Reason_Code"] = None
+            self.packet_parameters["Session_Expiry_Interval"] = None
+            self.packet_parameters["Request_Problem_Information"] = None
+            self.packet_parameters["User_Property"] = None
+            self.packet_parameters["Server_Reference"] = None
+        elif ms_name == 'AUTH':
+            self.packet_parameters["Reason_Code"] = None
+            self.packet_parameters["Authentication_Method"] = None
+            self.packet_parameters["Authentication_Data"] = None
+            self.packet_parameters["Reason_String"] = None
+            self.packet_parameters["User_Property"] = None
 
     @func_set_timeout(0.5)
     def transfor_to_packet(self, modified_parameters=None):
@@ -272,14 +335,12 @@ class Info_Reader:
     def read_mqtt_mpinspector_yaml():
         with open(config['Fuzzer']['MQTT_MPInspector_yaml'], encoding='utf-8') as mp_yaml:
             data = yaml.load(mp_yaml, Loader=yaml.FullLoader)  # 读取yaml文件
-            # print(data)
             return data
 
     @staticmethod
     def read_coap_mpinspector_yaml():
         with open(config['Fuzzer']['CoAP_MPInspector_yaml'], encoding='utf-8') as mp_yaml:
             data = yaml.load(mp_yaml, Loader=yaml.FullLoader)  # 读取yaml文件
-            # print(data)
             return data
 
     @staticmethod

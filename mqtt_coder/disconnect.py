@@ -1,7 +1,7 @@
-from generators.packet import Packet
-from generators.packet import packetTest
-from generators.connect import Connect
-from generators.properties import Properties
+from mqtt_coder.packet import Packet
+from mqtt_coder.packet import packetTest
+from mqtt_coder.connect import Connect
+from mqtt_coder.properties import Properties
 import random
 
 class DisconnectVariableHeader(Packet):

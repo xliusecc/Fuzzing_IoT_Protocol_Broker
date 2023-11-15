@@ -1,0 +1,16 @@
+{
+    "RAW": "",
+    "SSP":{
+        "M": [
+            {
+                "Pre-Condition": [{"PacketName": "", "ParameterName": "", "Property": "", "Constrain": []}],
+                "Specification": [{"PacketName": "", "ParameterName": "", "Property": "", "Constrain": []}]
+            },
+            {
+                "Pre-Condition": [{"Object": "", "PacketSequence": [], "PrePacket": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "PostPacket": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "OperatingPacket": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "Action": ""}],
+                "Specification": [{"Object": "", "PacketSequence": [], "PrePacket": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "PostPacket": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "OperatingPacket": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "Action": ""}]
+            }
+        ],
+        "MN": []
+    }
+}
