@@ -1,0 +1,8 @@
+{
+    "error": {
+        "message": "max_tokens is too large: 60000. This model supports at most 4096 completion tokens, whereas you provided 60000.",
+        "type": "invalid_request_error",
+        "param": "max_tokens",
+        "code": null
+    }
+}

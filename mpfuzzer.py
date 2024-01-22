@@ -12,6 +12,33 @@ mqtt_broker_cmd = config['Fuzzer']['MQTT_Broker_CMD']
 coap_broker_cmd = config['Fuzzer']['CoAP_Broker_CMD']
 
 
+def interaction_compliance_fuzzer():
+
+    # query大模型，获得转换结果 -> PC/PSC
+    # 转换结果合规性判断 -> 正确PC/PSC
+    # 构建模型
+        # 基本模型构建
+            # 边：正常交互
+            # 节点：数据包。包含合规的数据包参数。以及每个参数的约束。
+        # 模型拓展
+            # Spec边：Spec强调的必须遵守的边。每一组Spec在模型上有唯一编号的边连接。
+                # C -> S 包含了Fuzzer必须的遵守的参数规则
+                # S -> C 包含了Broker预期返回结果
+            
+    # 读取模型，获取基本合规序列  -> 生成一个种子
+        # Auth阶段开始，Disconnect阶段结束，中间概率指导的填充 -> 生成模板组合
+        # 在阶段内部，选择是否进行序列变异，如果进行序列变异，则选择模型拓展阶段引入的边【规范引导的序列变异】
+        # 对于不序列变异的阶段，遍历生成的整个模型
+        # 生成数据包时，结合语料库和生成器
+
+    # 参数变异：选择被变异的参数，基于随机算子和规范引导的算子进行变异
+    
+    # 测试调度
+        # 对于规范引导的变异，每一次发送数据包后解析response，判断合规性。
+        # 对于随机变异，每一次发送数据包后记录response，通过优化算法评估参数价值
+    pass
+
+
 def mqtt_state_fuzzer(mqtt_state_machine, state_trans_rate, sequence_mutation_rate):
     new_mqtt_space_manager = generate_mqtt_sequence(mqtt_state_machine, state_trans_rate, sequence_mutation_rate)
     # print('new_mqtt_sequence', new_mqtt_sequence)

@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezbsZBIVf6n5VWNCP1cH5HviUgnk",
+    "object": "chat.completion",
+    "created": 1704780640,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"If the Password Flag is set to 1, a Password MUST be present in the Payload.\",\n        \"Parameter\": [\n            {\n                \"Pre-Condition\": [{\"PacketName\": \"CONNECT\", \"ParameterName\": \"PasswordFlag\", \"Property\": \"Value\", \"Constrain\": [\"=\", 1]}],\n                \"Specification\": [{\"PacketName\": \"CONNECT\", \"ParameterName\": \"Password\", \"Property\": \"Status\", \"Constrain\": \"SET\", \"RL\": \"MUST\"}]\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4494,
+        "completion_tokens": 121,
+        "total_tokens": 4615
+    },
+    "system_fingerprint": "fp_168383a679"
+}

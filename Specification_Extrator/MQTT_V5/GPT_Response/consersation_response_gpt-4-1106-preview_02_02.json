@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezaWRKOyN4vNt3Fv43ZXZdpdxu6g",
+    "object": "chat.completion",
+    "created": 1704780556,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"If there are no properties, this MUST be indicated by including a Property Length of zero.\",\n        \"Parameter\": [\n            {\n                \"Pre-Condition\": [],\n                \"Specification\": [{\"PacketName\": \"ALL\", \"ParameterName\": \"Property Length\", \"Property\": \"Value\", \"Constrain\": [\"=\", 0], \"RL\": \"MUST\"}]\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4493,
+        "completion_tokens": 93,
+        "total_tokens": 4586
+    },
+    "system_fingerprint": "fp_168383a679"
+}

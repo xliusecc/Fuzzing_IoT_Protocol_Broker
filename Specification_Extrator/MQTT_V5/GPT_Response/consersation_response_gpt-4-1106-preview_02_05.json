@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezb5cT0nAXivpLSbS1uqrMyTIZUQ",
+    "object": "chat.completion",
+    "created": 1704780591,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"If the User Name Flag is set to 0, a User Name MUST NOT be present in the Payload.\",\n        \"Parameter\": [\n            {\n                \"Pre-Condition\": [{\"PacketName\": \"CONNECT\", \"ParameterName\": \"UsernameFlag\", \"Property\": \"Value\", \"Constrain\": [\"=\", 0]}],\n                \"Specification\": [{\"PacketName\": \"CONNECT\", \"ParameterName\": \"Username\", \"Property\": \"Status\", \"Constrain\": \"UNSET\", \"RL\": \"MUST NOT\"}]\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4497,
+        "completion_tokens": 126,
+        "total_tokens": 4623
+    },
+    "system_fingerprint": "fp_168383a679"
+}

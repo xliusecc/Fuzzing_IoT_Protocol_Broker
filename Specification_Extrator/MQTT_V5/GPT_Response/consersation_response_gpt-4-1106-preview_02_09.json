@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezc2jXaId2NhWKjmd2cXi6ViOVdK",
+    "object": "chat.completion",
+    "created": 1704780650,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"The Payload of the CONNECT packet contains one or more length-prefixed fields, whose presence is determined by the flags in the Variable Header. These fields, if present, MUST appear in the order Client Identifier, Will Topic, Will Message, User Name, Password.\",\n        \"Parameter\": [\n            {\n                \"Pre-Condition\": [],\n                \"Specification\": [\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"ClientId\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    }\n                ]\n            },\n            {\n                \"Pre-Condition\": [],\n                \"Specification\": [\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"WillTopic\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    }\n                ]\n            },\n            {\n                \"Pre-Condition\": [],\n                \"Specification\": [\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"WillPayload\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    }\n                ]\n            },\n            {\n                \"Pre-Condition\": [],\n                \"Specification\": [\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"Username\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    }\n                ]\n            },\n            {\n                \"Pre-Condition\": [],\n                \"Specification\": [\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"Password\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    }\n                ]\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4528,
+        "completion_tokens": 382,
+        "total_tokens": 4910
+    },
+    "system_fingerprint": "fp_168383a679"
+}

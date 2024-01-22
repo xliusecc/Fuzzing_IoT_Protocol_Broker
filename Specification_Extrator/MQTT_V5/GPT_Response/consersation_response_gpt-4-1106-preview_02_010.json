@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezcKvUMrLu6lQSbNgksxI2JUU3O7",
+    "object": "chat.completion",
+    "created": 1704780668,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"The ClientID MUST be present and is the first field in the CONNECT packet Payload.\",\n        \"Parameter\": [\n            {\n                \"Pre-Condition\": [],\n                \"Specification\": [\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"ClientId\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    }\n                ]\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4492,
+        "completion_tokens": 100,
+        "total_tokens": 4592
+    },
+    "system_fingerprint": "fp_168383a679"
+}

@@ -5,7 +5,7 @@ import time
 import subprocess
 from scapy.layers.inet import IP, TCP
 from scapy.layers.l2 import Ether
-from scapy.contrib import mqtt
+from scapy.all import *
 import datetime
 import random
 import csv
@@ -22,16 +22,23 @@ def goc(dic, key):
     return dic[key]
 
 
+def save_as_pacp(raw):
+    # 获取当前Fuzzing的持续时间
+    current_time = datetime.datetime.now()
+    fuzzing_duration = current_time - state_var.start_fuzz_time
+    file_name = fuzzing_duration.strftime("%d%H%M%S")
+
+    # 创建pcap数据包
+    packet = Ether() / IP() / TCP(sport=1883, dport=12345, flags="P") / Raw(load=raw)
+
+    # 写入pcap文件
+    wrpcap("{}.pcap".format(file_name), packet, append=False)
+
+
 def send_and_recv(sock, raw, delay_time=2):
     time.sleep(0.2)
     try:
         sock.send(raw)
-    except OSError:
-        print('\033[31mOSError: [Errno 22] Invalid argument\033[0m')
-        print('\033[31mError packets:\033[0m', raw)
-        sock.close()
-        state_var.total_protocol_error += 1
-        return -1
     except ConnectionRefusedError:
         print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
         print(raw)
@@ -47,6 +54,12 @@ def send_and_recv(sock, raw, delay_time=2):
         print('\033[31mBrokenPipeError: [Errno 32] Broken pipe\033[0m')
         state_var.total_protocol_error += 1
         sock.close()
+        return -1
+    except OSError:
+        print('\033[31mOSError: [Errno 22] Invalid argument\033[0m')
+        print('\033[31mError packets:\033[0m', raw)
+        sock.close()
+        state_var.total_protocol_error += 1
         return -1
     # except ValueError:
     #     print('\033[31mValueError: non-hexadecimal number found in fromhex() arg\033[0m')

@@ -286,6 +286,9 @@ class MQTT_Mutate_Space(Mutate_Space):
             pass
 
         return pkt
+    
+    def read_packet_property(self):
+        pass
 
 
 class Mutate_Space_Manager:

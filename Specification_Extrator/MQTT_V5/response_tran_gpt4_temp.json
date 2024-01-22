@@ -1,0 +1,351 @@
+[
+    {
+        "RAW": "A PUBLISH packet MUST NOT contain a Packet Identifier if its QoS value is set to 0.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "PUBLISH", "ParameterName": "Qos", "Property": "Value", "Constrain": ["=", 0]}],
+                "Specification": [{"PacketName": "PUBLISH", "ParameterName": "Packet_Identifier", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "If there are no properties, this MUST be indicated by including a Property Length of zero.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "ALL", "ParameterName": "Property_Length", "Property": "Value", "Constrain": ["=", 0], "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "If the Protocol Version is not 5 and the Server does not want to accept the CONNECT packet, the Server MAY send a CONNACK packet with Reason Code 0x84 (Unsupported Protocol Version) and then MUST close the Network Connection",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "Protocol_Version", "Property": "Value", "Constrain": ["!=", 5]}],
+                "Specification": [{"PacketName": "CONNACK", "ParameterName": "Reason_Code", "Property": "Value", "Constrain": ["=", "0x84"], "RL": "MAY"}]
+            }
+        ],
+        "Sequence": [
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "If the Will Flag is set to 1, the Will QoS and Will Retain fields in the Connect Flags will be used by the Server, and the Will Properties, Will Topic and Will Message fields MUST be present in the Payload.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "WillFlag", "Property": "Value", "Constrain": ["=", 1]}],
+                "Specification": [
+                    {"PacketName": "CONNECT", "ParameterName": "Willqos", "Property": "Status", "Constrain": "SET", "RL": "MUST"},
+                    {"PacketName": "CONNECT", "ParameterName": "WillretainFlag", "Property": "Status", "Constrain": "SET", "RL": "MUST"},
+                    {"PacketName": "CONNECT", "ParameterName": "WillProperties", "Property": "Status", "Constrain": "SET", "RL": "MUST"},
+                    {"PacketName": "CONNECT", "ParameterName": "WillTopic", "Property": "Status", "Constrain": "SET", "RL": "MUST"},
+                    {"PacketName": "CONNECT", "ParameterName": "WillPayload", "Property": "Status", "Constrain": "SET", "RL": "MUST"}
+                ]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "If the User Name Flag is set to 0, a User Name MUST NOT be present in the Payload.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "UsernameFlag", "Property": "Value", "Constrain": ["=", 0]}],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "Username", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "If the User Name Flag is set to 1, a User Name MUST be present in the Payload.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "UsernameFlag", "Property": "Value", "Constrain": ["=", 1]}],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "Username", "Property": "Status", "Constrain": "SET", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "If the Password Flag is set to 0, a Password MUST NOT be present in the Payload.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "PasswordFlag", "Property": "Value", "Constrain": ["=", 0]}],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "Password", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "If the Password Flag is set to 1, a Password MUST be present in the Payload.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "PasswordFlag", "Property": "Value", "Constrain": ["=", 1]}],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "Password", "Property": "Status", "Constrain": "SET", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The Payload of the CONNECT packet contains one or more length-prefixed fields, whose presence is determined by the flags in the Variable Header. These fields, if present, MUST appear in the order Client Identifier, Will Topic, Will Message, User Name, Password.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "Payload_Order", "Property": "Value", "Constrain": ["=", ["ClientId", "WillTopic", "WillPayload", "Username", "Password"]], "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The ClientID MUST be present and is the first field in the CONNECT packet Payload.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "ClientId", "Property": "Status", "Constrain": "SET", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "If the User Name Flag is set to 1, the User Name is the next field in the Payload. The User Name MUST be a UTF-8 Encoded String.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "UsernameFlag", "Property": "Value", "Constrain": ["=", 1]}],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "Username", "Property": "Encoding", "Constrain": "UTF-8", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The Server MUST validate that the CONNECT packet matches the format described in section 3.1 and close the Network Connection if it does not match.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "Format_Validation", "Property": "Status", "Constrain": "SET", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": [
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "The Topic Name MUST be present as the first field in the PUBLISH packet Variable Header. It MUST be a UTF-8 Encoded String.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "PUBLISH", "ParameterName": "Topic", "Property": "Status", "Constrain": "SET", "RL": "MUST"}],
+                "Specification": [{"PacketName": "PUBLISH", "ParameterName": "Topic", "Property": "Encoding", "Constrain": "UTF-8", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "A PUBLISH packet sent from a Client to a Server MUST NOT contain a Subscription Identifier.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "PUBLISH", "ParameterName": "Subscription_Identifier", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The sender MUST NOT send this property if it would increase the size of the PUBACK packet beyond the Maximum Packet Size specified by the receiver.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "PUBACK", "ParameterName": "Maximum_Packet_Size", "Property": "Value", "Constrain": [">", "Packet_Size"]}],
+                "Specification": [{"PacketName": "PUBACK", "ParameterName": "Property", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The sender MUST NOT send this property if it would increase the size of the PUBREC packet beyond the Maximum Packet Size specified by the receiver.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "PUBREC", "ParameterName": "Maximum_Packet_Size", "Property": "Value", "Constrain": [">", "Packet_Size"]}],
+                "Specification": [{"PacketName": "PUBREC", "ParameterName": "Property", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The sender MUST NOT send this Property if it would increase the size of the PUBREL packet beyond the Maximum Packet Size specified by the receiver.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "PUBREL", "ParameterName": "Maximum_Packet_Size", "Property": "Value", "Constrain": [">", "Packet_Size"]}],
+                "Specification": [{"PacketName": "PUBREL", "ParameterName": "Property", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header in the PUBREL packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "PUBREL", "ParameterName": "Reserved_Bits", "Property": "Value", "Constrain": ["Bits", [0, 1]], "RL": "MUST"}]
+            }
+        ],
+        "Sequence": [
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "The sender MUST NOT use this Property if it would increase the size of the PUBCOMP packet beyond the Maximum Packet Size specified by the receiver.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "PUBCOMP", "ParameterName": "Maximum_Packet_Size", "Property": "Value", "Constrain": [">", "Packet_Size"]}],
+                "Specification": [{"PacketName": "PUBCOMP", "ParameterName": "Property", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header of the SUBSCRIBE packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "SUBSCRIBE", "ParameterName": "Reserved_Bits", "Property": "Value", "Constrain": ["Bits", [0, 1]], "RL": "MUST"}]
+            }
+        ],
+        "Sequence": [
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "Bit 2 of the Subscription Options represents the No Local option. If the value is 1, Application Messages MUST NOT be forwarded to a connection with a ClientID equal to the ClientID of the publishing connection.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "SUBSCRIBE", "ParameterName": "NoLocal", "Property": "Value", "Constrain": ["=", 1]}],
+                "Specification": [{"PacketName": "APPLICATION_MESSAGE", "ParameterName": "Forward", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header of the UNSUBSCRIBE packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "UNSUBSCRIBE", "ParameterName": "Reserved_Bits", "Property": "Value", "Constrain": ["Bits", [0, 1]], "RL": "MUST"}]
+            }
+        ],
+        "Sequence": [
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "The Payload of an UNSUBSCRIBE packet MUST contain at least one Topic Filter.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "UNSUBSCRIBE", "ParameterName": "Topic", "Property": "Status", "Constrain": "SET", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The sender MUST NOT use this Property if it would increase the size of the DISCONNECT packet beyond the Maximum Packet Size specified by the receiver.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "DISCONNECT", "ParameterName": "Maximum_Packet_Size", "Property": "Value", "Constrain": [">", "Packet_Size"]}],
+                "Specification": [{"PacketName": "DISCONNECT", "ParameterName": "Property", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The sender MUST NOT send this property if it would increase the size of the DISCONNECT packet beyond the Maximum Packet Size specified by the receiver.",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "DISCONNECT", "ParameterName": "Maximum_Packet_Size", "Property": "Value", "Constrain": [">", "Packet_Size"]}],
+                "Specification": [{"PacketName": "DISCONNECT", "ParameterName": "Property", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header of the AUTH packet are reserved and MUST all be set to 0. The Client or Server MUST treat any other value as malformed and close the Network Connection.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "AUTH", "ParameterName": "Reserved_Bits", "Property": "Value", "Constrain": ["Bits", [0]], "RL": "MUST"}]
+            }
+        ],
+        "Sequence": [
+            {
+                "Object": "Client",
+                "Action": "CCASP",
+                "RL": "MUST"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "The sender MUST NOT send this property if it would increase the size of the AUTH packet beyond the Maximum Packet Size specified by the receiver",
+        "Parameter": [
+            {
+                "Pre-Condition": [{"PacketName": "AUTH", "ParameterName": "Maximum_Packet_Size", "Property": "Value", "Constrain": [">", "Packet_Size"]}],
+                "Specification": [{"PacketName": "AUTH", "ParameterName": "Property", "Property": "Status", "Constrain": "UNSET", "RL": "MUST NOT"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The Payload MUST contain at least one Topic Filter and Subscription Options pair.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "SUBSCRIBE", "ParameterName": "Topic_Subscription", "Property": "Status", "Constrain": "SET", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The ClientID MUST be a UTF-8 Encoded String.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "ClientId", "Property": "Encoding", "Constrain": "UTF-8", "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "The Server MUST validate that the reserved flag in the CONNECT packet is set to 0.",
+        "Parameter": [
+            {
+                "Pre-Condition": [],
+                "Specification": [{"PacketName": "CONNECT", "ParameterName": "Reserved", "Property": "Value", "Constrain": ["=", 0], "RL": "MUST"}]
+            }
+        ],
+        "Sequence": []
+    },
+    {
+        "RAW": "If the Will Flag is set to 0, then the Will QoS MUST be set to 0 (0x

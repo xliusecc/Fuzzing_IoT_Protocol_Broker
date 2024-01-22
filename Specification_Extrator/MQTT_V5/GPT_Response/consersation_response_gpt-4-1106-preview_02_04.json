@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezaoDPnd4fbYc8aIJI7QF8qOGvj8",
+    "object": "chat.completion",
+    "created": 1704780574,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"If the Will Flag is set to 1, the Will QoS and Will Retain fields in the Connect Flags will be used by the Server, and the Will Properties, Will Topic and Will Message fields MUST be present in the Payload.\",\n        \"Parameter\": [\n            {\n                \"Pre-Condition\": [\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"WillFlag\",\n                        \"Property\": \"Value\",\n                        \"Constrain\": [\"=\", 1]\n                    }\n                ],\n                \"Specification\": [\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"Willqos\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    },\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"WillretainFlag\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    },\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"WillTopic\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    },\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"WillPayload\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    },\n                    {\n                        \"PacketName\": \"CONNECT\",\n                        \"ParameterName\": \"User_Property\",\n                        \"Property\": \"Status\",\n                        \"Constrain\": \"SET\",\n                        \"RL\": \"MUST\"\n                    }\n                ]\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4523,
+        "completion_tokens": 350,
+        "total_tokens": 4873
+    },
+    "system_fingerprint": "fp_168383a679"
+}

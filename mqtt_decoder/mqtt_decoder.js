@@ -21,6 +21,10 @@ process.stdin.on('end', () => {
             packet.will.payload = packet.will.payload.toString();
         }
 
+        if (packet.properties.authenticationData){
+            packet.properties.authenticationData = packet.properties.authenticationData.toString();
+        }
+
         if (packet.password) {
             packet.password = packet.password.toString();
         }

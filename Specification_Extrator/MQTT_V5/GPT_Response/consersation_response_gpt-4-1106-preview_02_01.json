@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezaJEW13vxZKQ5xWWfCZ3n13S4G0",
+    "object": "chat.completion",
+    "created": 1704780543,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"A PUBLISH packet MUST NOT contain a Packet Identifier if its QoS value is set to 0.\",\n        \"Parameter\": [\n            {\n                \"Pre-Condition\": [{\"PacketName\": \"PUBLISH\", \"ParameterName\": \"Qos\", \"Property\": \"Value\", \"Constrain\": [\"=\", 0]}],\n                \"Specification\": [{\"PacketName\": \"PUBLISH\", \"ParameterName\": \"Packet_Identifier\", \"Property\": \"Status\", \"Constrain\": \"UNSET\", \"RL\": \"MUST NOT\"}]\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4505,
+        "completion_tokens": 129,
+        "total_tokens": 4634
+    },
+    "system_fingerprint": "fp_168383a679"
+}

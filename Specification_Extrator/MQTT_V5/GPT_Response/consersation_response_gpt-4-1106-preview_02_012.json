@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezcZ1CJLtdvOeI63VxjmTx7OV8Su",
+    "object": "chat.completion",
+    "created": 1704780683,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"The Server MUST validate that the CONNECT packet matches the format described in section 3.1 and close the Network Connection if it does not match.\",\n        \"Sequence\": [\n            {\n                \"Object\": \"Server\",\n                \"PacketSequence\": [\"CONNECT\"],\n                \"Action\": \"CCASP\",\n                \"RL\": \"MUST\"\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4504,
+        "completion_tokens": 86,
+        "total_tokens": 4590
+    },
+    "system_fingerprint": "fp_168383a679"
+}

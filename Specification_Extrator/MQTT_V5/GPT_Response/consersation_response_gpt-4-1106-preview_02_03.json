@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8ezaecnL25MMH9apQXLEiVp9vhHn2",
+    "object": "chat.completion",
+    "created": 1704780564,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[\n    {\n        \"RAW\": \"If the Protocol Version is not 5 and the Server does not want to accept the CONNECT packet, the Server MAY send a CONNACK packet with Reason Code 0x84 (Unsupported Protocol Version) and then MUST close the Network Connection\",\n        \"Sequence\": [\n            {\n                \"Object\": \"Server\",\n                \"PacketInfo\": {\n                    \"PacketName\": \"CONNACK\",\n                    \"ParameterName\": \"ReturnCode\",\n                    \"Property\": \"Value\",\n                    \"Constrain\": [\"=\", \"0x84\"]\n                },\n                \"Action\": \"SendingPacket\"\n            },\n            {\n                \"Object\": \"Server\",\n                \"Action\": \"CCASP\",\n                \"RL\": \"MUST\"\n            }\n        ]\n    }\n]\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 4523,
+        "completion_tokens": 162,
+        "total_tokens": 4685
+    },
+    "system_fingerprint": "fp_168383a679"
+}
