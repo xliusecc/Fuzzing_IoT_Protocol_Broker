@@ -1,0 +1,210 @@
+[
+    {
+        "RAW": "The Server MUST validate that the CONNECT packet matches the format described in section 3.1 and close the Network Connection if it does not match.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constrain": "ERROR"
+                },
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header in the PUBREL packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBREL",
+                    "ParameterName": "Reserved_Bits",
+                    "Property": "Value",
+                    "Constrain": ["!=", [0, 0, 1, 0]]
+                },
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header of the SUBSCRIBE packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "SUBSCRIBE",
+                    "ParameterName": "Reserved_Bits",
+                    "Property": "Value",
+                    "Constrain": ["!=", [0, 0, 1, 0]]
+                },
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header of the UNSUBSCRIBE packet are reserved and MUST be set to 0,0,1 and 0 respectively. The Server MUST treat any other value as malformed and close the Network Connection",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "UNSUBSCRIBE",
+                    "ParameterName": "Reserved_Bits",
+                    "Property": "Value",
+                    "Constrain": ["!=", [0, 0, 1, 0]]
+                },
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header of the AUTH packet are reserved and MUST all be set to 0. The Client or Server MUST treat any other value as malformed and close the Network Connection.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "AUTH",
+                    "ParameterName": "Reserved_Bits",
+                    "Property": "Value",
+                    "Constrain": ["!=", [0, 0, 0, 0]]
+                },
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP",
+                "RL": "MUST"
+            }
+        ]
+    },
+    {
+        "RAW": "If a Server receives a CONNECT packet containing a Will QoS that exceeds its capabilities, it MUST reject the connection.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "Packet-Info": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "Willqos",
+                    "Property": "Value",
+                    "Constraint": [">", 2]
+                },
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP"
+            }
+        ]
+    },
+    {
+        "RAW": "A Client receiving Retain Available set to 0 from the Server MUST NOT send a PUBLISH packet with the RETAIN flag set to 1.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {"PacketName": "CONNACK", "ParameterName": "Retain_Available", "Property": "Value", "Constrain": ["=", 0]},
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Retain", "Property": "Value", "Constrain": ["=", 1]},
+                "Qos": "Any",
+                "Action": "SendingPacket",
+                "RL": "MUST NOT"
+            }
+        ]
+    },
+    {
+        "RAW": "The Client MUST NOT send a Topic Alias in a PUBLISH packet to the Server greater than this value.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "Packet-Info": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Topic_Alias_Maximum",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "Packet-Info": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Topic_Alias",
+                    "Property": "Relation",
+                    "Constrain": ["<=", "CONNACK", "Topic_Alias_Maximum"]
+                },
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "Topic Alias Maximum is absent, the Client MUST NOT send any Topic Aliases on to the Server.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "Packet-Info": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Topic_Alias_Maximum",
+                    "Property": "Status",
+                    "Constrain": "UNSET"
+                },
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "Packet-Info": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Topic_Alias",
+                    "Property": "Status",
+                    "Constrain": "UNSET"
+                },
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "A Client MUST NOT send a PUBLISH packet with a Topic Alias greater than the Topic Alias Maximum value returned by the Server in the CONNACK packet.",
+        "Parameter": [
+            {
+                "Object": "Server",
+                "Packet-Info": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Topic_Alias_Maximum",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "Packet-Info": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Topic_Alias",
+                    "Property": "Relation",
+                    "Constrain": ["<=", "CONNACK", "Topic_Alias_Maximum"]
+                },
+                "Action": "SendingPacket"
+            }
+        ]
+    }
+]

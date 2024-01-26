@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8lAWVpI79J7mcKeGDMW3KmUxQEEoP",
+    "object": "chat.completion",
+    "created": 1706252559,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "[{\"RAW\":\"A PUBLISH packet MUST NOT contain a Packet Identifier if its QoS value is set to 0.\",\"Parameter\":[{\"Pre-Condition\":[{\"PacketName\":\"PUBLISH\",\"ParameterName\":\"Qos\",\"Property\":\"Value\",\"Constrain\":[\"=\",0]}],\"Specification\":[{\"PacketName\":\"PUBLISH\",\"ParameterName\":\"Packet_Identifier\",\"Property\":\"Status\",\"Constrain\":\"UNSET\"}]}]},{\"RAW\":\"If there are no properties, this MUST be indicated by including a Property Length of zero.\",\"Parameter\":[{\"Pre-Condition\":[],\"Specification\":[{\"PacketName\":\"ALL\",\"ParameterName\":\"Properties\",\"Property\":\"Length\",\"Constrain\":[\"=\",0]}]}]},{\"RAW\":\"If the Protocol Version is not 5 and the S..."
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 5482,
+        "completion_tokens": 148,
+        "total_tokens": 5630
+    },
+    "system_fingerprint": "fp_156aa2d12a"
+}

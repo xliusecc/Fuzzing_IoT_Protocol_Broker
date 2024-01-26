@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-8lAJhB1kIXoStHdW1jbupIcw12KyT",
+    "object": "chat.completion",
+    "created": 1706251765,
+    "model": "gpt-4-1106-preview",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "```json\n[{\"RAW\":\"A PUBLISH packet MUST NOT contain a Packet Identifier if its QoS value is set to 0.\",\"Parameter\":[{\"Pre-Condition\":[],\"Specification\":[{\"PacketName\":\"PUBLISH\",\"ParameterName\":\"Packet_Identifier\",\"Property\":\"Status\",\"Constrain\":\"UNSET\"}]}]},{\"RAW\":\"If there are no properties, this MUST be indicated by including a Property Length of zero.\",\"Parameter\":[{\"Pre-Condition\":[],\"Specification\":[{\"PacketName\":\"ALL\",\"ParameterName\":\"Properties\",\"Property\":\"Length\",\"Constrain\":[\"=\",0]}]}]},{\"RAW\":\"If the Protocol Version is not 5 and the Server does not want to accept the CONNECT packet, the Server MAY send a CONNACK packet with Reason Code 0x84 (Unsupported Protocol Version) and then MUST close the Network Connection\",\"Parameter\":[{\"Pre-Condition\":[],\"Specification\":[]}],\"Sequence\":[{\"Object\":\"Server\",\"PacketInfo\":{\"PacketName\":\"CONNACK\",\"ParameterName\":\"Reason_Code\",\"Property\":\"Value\",\"Constrain\":[\"=\",132]},\"Action\":\"SendingPacket\",\"RL\":\"MUST\"},{\"Object\":\"Server\",\"Action\":\"CCASP\",\"RL\":\"MUST\"}]},{\"RAW\":\"If the Will Flag is set to 1, the Will QoS and Will Retain fields in the Connect Flags will be used by the Server, and the Will Properties, Will Topic and Will Message fields MUST be present in the Payload.\",\"Parameter\":[{\"Pre-Condition\":[{\"PacketName\":\"CONNECT\",\"ParameterName\":\"WillFlag\",\"Property\":\"Value\",\"Constrain\":[\"=\",1]}],\"Specification\":[{\"PacketName\":\"CONNECT\",\"ParameterName\":\"Willqos\",\"Property\":\"Status\",\"Constrain\":\"SET\"},{\"PacketName\":\"CONNECT\",\"ParameterName\":\"WillretainFlag\",\"Property\":\"Status\",\"Constrain\":\"SET\"},{\"PacketName\":\"CONNECT\",\"ParameterName\":\"WillProperties\",\"Property\":\"Status\",\"Constrain\":\"SET\"},{\"PacketName\":\"CONNECT\",\"ParameterName\":\"WillTopic\",\"Property\":\"Status\",\"Constrain\":\"SET\"},{\"PacketName\":\"CONNECT\",\"ParameterName\":\"WillPayload\",\"Property\":\"Status\",\"Constrain\":\"SET\"}]}]},{\"RAW\":\"If the User Name Flag is set to 0, a User Name MUST NOT be present in the Payload.\",\"Parameter\":[{\"Pre-Condition\":[{\"PacketName\":\"CONNECT\",\"ParameterName\":\"UsernameFlag\",\"Property\":\"Value\",\"Constrain\":[\"=\",0]}],\"Specification\":[{\"PacketName\":\"CONNECT\",\"ParameterName\":\"Username\",\"Property\":\"Status\",\"Constrain\":\"UNSET\"}]}]},{\"RAW\":\"If the User Name Flag is set to 1, a User Name MUST be present in the Payload.\",\"Parameter\":[{\"Pre-Condition\":[{\"PacketName\":\"CONNECT\",\"ParameterName\":\"UsernameFlag\",\"Property\":\"Value\",\"Constrain\":[\"=\",1]}],\"Specification\":[{\"PacketName\":\"CONNECT\",\"ParameterName\":\"Username\",\"Property...\n```"
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 10443,
+        "completion_tokens": 563,
+        "total_tokens": 11006
+    },
+    "system_fingerprint": "fp_156aa2d12a"
+}

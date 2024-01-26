@@ -22,7 +22,7 @@ from func_timeout import func_set_timeout
 import pydot
 import binascii
 
-def load_config(config_path='./config.json'):
+def load_config(config_path='../config.json'):
     with open(config_path) as f:
         config = json.load(f)
     return config
@@ -91,7 +91,7 @@ class MQTT_Triger(MQTT_PACKET):
         self.constraint = constraint
         self.triger_num = triger_num
         self.mode = mode   # compliance/mutated
- 
+
     def trigger_name(self):
         name = ''
         name += str(self.qos)
@@ -103,11 +103,31 @@ class MQTT_Triger(MQTT_PACKET):
 
         return name
 
+
+class Phase_Triger(MQTT_PACKET):
+    trigger_num = 0
+    def __init__(self, name='phase_to_phase', source_packet_constraint=None, dist_packet_constraint=None):  # or phase_to_packet
+        super().__init__()
+        if name == "phase_to_phase":
+            self.name = name + str(Phase_Triger.trigger_num)
+        else:
+            self.name = name + str(Phase_Triger.trigger_num)
+
+            for key, value in source_packet_constraint.items():
+                self.name += f'\n{key}:{value}'
+            for key, value in dist_packet_constraint.items():
+                self.name += f'\n{key}:{value}'
+
+    def trigger_name(self):
+        return self.name
+
+
 class MQTT_CONNECT(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="CLIENT"):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
 
 class MQTT_CONNACK(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="SERVER"):
@@ -121,6 +141,7 @@ class MQTT_AUTH(MQTT_PACKET):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
 
 class MQTT_PUBLISH(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="CLIENT"):
@@ -204,3 +225,16 @@ class MQTT_DISCONNECT(MQTT_PACKET):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
+
+class MQTT_PACKETS_PHASE(MQTT_PACKET):
+    def __init__(self, packet_phase_obj):
+        super().__init__()
+        self.packet_phase_obj = packet_phase_obj
+
+    def state_name(self):
+        # 获取对象所属的类
+        return type(self.packet_phase_obj).__name__
+
+    def get_phase(self):
+        return self.packet_phase_obj

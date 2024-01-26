@@ -29,8 +29,19 @@ def Access_OpenAI(server="api2d"):
         prompt = prompt_fd.read()
 
     with open('./Original_Specification/v5_filtered_specification.txt') as spec_fd:
-    # spec = spec_fd.read()
-        # 每次从spec_fd中读取25行，并将其加入列表，一直到spec_fd中没有行可读
+        # spec = spec_fd.read()
+    # user_specification = f'```{spec}```'
+    # system_prompt = f'```{prompt}```'
+    # print("")
+    # data = {
+    #     "model": model_name,
+    #     "messages": [
+    #         {"role": "system", "content": system_prompt},
+    #         {"role": "user", "content": user_specification}]
+    #     # "response_format": { "type": "json_object" }
+    # }
+    # index = 0
+    # 每次从spec_fd中读取25行，并将其加入列表，一直到spec_fd中没有行可读
         specs = []
         spec_index = 0
         spec_str = ""
@@ -44,16 +55,8 @@ def Access_OpenAI(server="api2d"):
             if spec_index % 25 == 0:
                 specs.append(spec_str)
                 spec_str = ""
-            # batch = [spec_fd.readline().strip() for _ in range(25)]
-            # if not batch:
-            #     break  # 文件读取完毕
-            # specs.append(batch)
-            # lines = spec_fd.readlines(25)
-            # if not lines:
-            #     break
-            # specs.append(lines)
 
-    # user_specification = f'```{spec}```'
+        # user_specification = f'```{spec}```'
     system_prompt = f'```{prompt}```'
 
     index = 1
@@ -69,26 +72,6 @@ def Access_OpenAI(server="api2d"):
             # "response_format": { "type": "json_object" }
         }
 
-        # function = [
-        #     {
-        #         "name": "convert_specification",
-        #         "describe": "",
-        #         "parameters": {
-        #             "type": "object",
-        #             "properties": {
-        #                 "RAW": {
-        #                     "type": "string",
-        #                     "describe": ""
-        #                 },
-        #                 "SSP": {
-        #                     "type": "object",
-        #                     "describe": "",
-        #
-        #                 }
-        #             }
-        #         }
-        #     }
-        # ]
         # client = OpenAI(
         #     api_key = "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"
         # )
@@ -99,11 +82,25 @@ def Access_OpenAI(server="api2d"):
         #         {"role": "user", "content": user_specification}]
         # )
 
-        response = requests.post(url, headers=headers, json=data)
+        # if index == 7:
+        #     response = requests.post(url, headers=headers, json=data)
+        # else:
+        #     index += 1
+        #     continue
+        response_num = 0
+        while True:
+            response = requests.post(url, headers=headers, json=data)
+            print("Status Code", response.status_code, "conversion_index", index)
+            if response_num > 5:
+                exit("sth is wrong!")
 
-        print("Status Code", response.status_code)
-        # print("JSON Response ", response.json())
-        # print("Status Code", "Round....")
+            if response.status_code == 200:
+                break
+            else:
+                response_num += 1
+
+            # print("JSON Response ", response.json())
+            # print("Status Code", "Round....")
 
         # 将JSON响应内容写入文件
         with open(f"{response_file_name}_0{index}.json", 'w', encoding='utf-8', errors='ignore') as file:
@@ -113,7 +110,7 @@ def Access_OpenAI(server="api2d"):
             # response.json()
         print("JSON内容已写入文件...")
         index += 1
-    
+
     print("conversion done!")
 
 if __name__ == "__main__":
