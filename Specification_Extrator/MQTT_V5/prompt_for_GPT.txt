@@ -236,9 +236,9 @@ Conversion Result:
         {
             "Object": "Client",
             "PacketInfo":{
-                "PacketName": "PUBLISH"
+                "PacketName": "PUBLISH",
                 "ParameterName": "Packet_Identifier",
-                "Property": "Relation"
+                "Property": "Relation",
                 "Constraint": ["=", ["PUBREC", "Packet_Identifier"]]
             },
             "Qos": 2,

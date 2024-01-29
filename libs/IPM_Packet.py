@@ -29,12 +29,12 @@ except ModuleNotFoundError:
 
 
 MQTT_Phases = {
-    "Connect": ["CONNECT", "CONNACK", "AUTH"],
-    "Publish": ["PUBLISH", "PUBACK", "PUBRECL", "PUBREL", "PUBCOMP"],
-    "Subscribe": ["SUBSCRIBE", "SUBACK"],
-    "Unsubscribe": ["UNSUBSCRIBE", "UNSUBACK"],
-    "Disconnect": ["DISCONNECT"],
-    "Ping": ["PINGREQ", "PINGRESP"]
+    "Connect": ["MQTT_CONNECT", "MQTT_CONNACK", "MQTT_AUTH"],
+    "Publish": ["MQTT_PUBLISH", "MQTT_PUBACK", "MQTT_PUBREC", "MQTT_PUBREL", "MQTT_PUBCOMP"],
+    "Subscribe": ["MQTT_SUBSCRIBE", "MQTT_SUBACK"],
+    "Unsubscribe": ["MQTT_UNSUBSCRIBE", "MQTT_UNSUBACK"],
+    "Disconnect": ["MQTT_DISCONNECT"],
+    "Ping": ["MQTT_PINGREQ", "MQTT_PINGRESP"]
 }
 
 def get_mqtt_phase(message_type):
@@ -113,7 +113,10 @@ class Basic_Phase_Model:
         # Add transitions
         for from_state, triggers in self.transitions.items():
             for trigger, to_state in triggers.items():
-                dot.edge(from_state.state_name(), to_state.state_name(), label=trigger, color='green')
+                if "Object" in trigger:
+                    dot.edge(from_state.state_name(), to_state.state_name(), label=trigger, color='red')
+                else:
+                    dot.edge(from_state.state_name(), to_state.state_name(), label=trigger, color='green')
 
         # Save to file
         dot.render(filename, format='png', cleanup=True)
@@ -124,10 +127,18 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
         super().__init__()
 
         self.Init_Phase = Phase_Init()
-        self.Exist_Phase = Phase_Exit()
+        self.Exit_Phase = Phase_Exit()
         self.CONNECT = MQTT_CONNECT()
         self.CONNACK = MQTT_CONNACK()
+        self.AUTH = MQTT_AUTH()
         self.CCASP = Phase_CCASP()
+
+        self.add_state(self.Init_Phase)
+        self.add_state(self.CONNECT)
+        self.add_state(self.CONNACK)
+        self.add_state(self.Exit_Phase)
+        self.add_state(self.AUTH)
+        self.add_state(self.CCASP)
 
     def get_packet(self, packet_name):
         if packet_name == "CONNECT":
@@ -136,6 +147,8 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
             return self.CONNACK
         elif packet_name == "CCASP":
             return self.CCASP
+        elif packet_name == "AUTH":
+            return self.AUTH
         else:
             return -1
 
@@ -145,7 +158,7 @@ class MQTT_PING_Phase(Basic_Phase_Model):
         super().__init__()
 
         self.Init_Phase = Phase_Init()
-        self.Exist_Phase = Phase_Exit()
+        self.Exit_Phase = Phase_Exit()
         self.PINGREQ = MQTT_PINGREQ()
         self.PINGRESP = MQTT_PINGRESP()
         self.CCASP = Phase_CCASP()
@@ -153,10 +166,11 @@ class MQTT_PING_Phase(Basic_Phase_Model):
         self.add_state(self.Init_Phase)
         self.add_state(self.PINGREQ)
         self.add_state(self.PINGRESP)
-        self.add_state(self.Exist_Phase)
+        self.add_state(self.Exit_Phase)
+        self.add_state(self.CCASP)
         self.add_transition(self.Init_Phase, self.PINGREQ)
         self.add_transition(self.PINGREQ, self.PINGRESP)
-        self.add_transition(self.PINGRESP, self.Exist_Phase)
+        self.add_transition(self.PINGRESP, self.Exit_Phase)
 
     def get_packet(self, packet_name):
         if packet_name == "PINGREQ":
@@ -175,7 +189,7 @@ class MQTT_Publish_Phase(Basic_Phase_Model):
         # self.qos = qos
 
         self.Init_Phase = Phase_Init()
-        self.Exist_Phase = Phase_Exit()
+        self.Exit_Phase = Phase_Exit()
         self.PUBLISH = MQTT_PUBLISH()
         self.PUBACK = MQTT_PUBACK()
         self.PUBREC = MQTT_PUBREC()
@@ -184,17 +198,16 @@ class MQTT_Publish_Phase(Basic_Phase_Model):
         self.CCASP = Phase_CCASP()
 
         self.add_state(self.Init_Phase)
-        # if qos == 0:
+        self.add_state(self.CCASP)
         self.add_state(self.PUBLISH)
-        self.add_state(self.Exist_Phase)
+        self.add_state(self.Exit_Phase)
         self.add_transition(self.Init_Phase, self.PUBLISH, qos=0)
-        self.add_transition(self.PUBLISH, self.Exist_Phase, qos=0)
-        # elif qos == 1:
+        self.add_transition(self.PUBLISH, self.Exit_Phase, qos=0)
         self.add_state(self.PUBACK)
   
         self.add_transition(self.Init_Phase, self.PUBLISH, qos=1)
         self.add_transition(self.PUBLISH, self.PUBACK, qos=1)
-        self.add_transition(self.PUBACK, self.Exist_Phase, qos=1)
+        self.add_transition(self.PUBACK, self.Exit_Phase, qos=1)
         # elif qos == 2:
         self.add_state(self.PUBREC)
         self.add_state(self.PUBREL)
@@ -204,7 +217,7 @@ class MQTT_Publish_Phase(Basic_Phase_Model):
         self.add_transition(self.PUBLISH, self.PUBREC, qos=2)
         self.add_transition(self.PUBREC, self.PUBREL, qos=2)
         self.add_transition(self.PUBREL, self.PUBCOMP, qos=2)
-        self.add_transition(self.PUBCOMP, self.Exist_Phase, qos=2)
+        self.add_transition(self.PUBCOMP, self.Exit_Phase, qos=2)
 
     def get_packet(self, packet_name):
         if packet_name == "PUBLISH":
@@ -228,7 +241,7 @@ class MQTT_Subscribe_Phase(Basic_Phase_Model):
         super().__init__()
 
         self.Init_Phase = Phase_Init()
-        self.Exist_Phase = Phase_Exit()
+        self.Exit_Phase = Phase_Exit()
         self.SUBSCRIBE = MQTT_SUBSCRIBE()
         self.SUBACK = MQTT_SUBACK()
         self.CCASP = Phase_CCASP()
@@ -236,17 +249,19 @@ class MQTT_Subscribe_Phase(Basic_Phase_Model):
         self.add_state(self.Init_Phase)
         self.add_state(self.SUBSCRIBE)
         self.add_state(self.SUBACK)
-        self.add_state(self.Exist_Phase)
+        self.add_state(self.Exit_Phase)
+        self.add_state(self.CCASP)
+
         self.add_transition(self.Init_Phase, self.SUBSCRIBE, qos=0)
-        self.add_transition(self.SUBSCRIBE, self.Exist_Phase, qos=0)
+        self.add_transition(self.SUBSCRIBE, self.Exit_Phase, qos=0)
 
         self.add_transition(self.Init_Phase, self.SUBSCRIBE, qos=1)
         self.add_transition(self.SUBSCRIBE, self.SUBACK, qos=1)
-        self.add_transition(self.SUBACK, self.Exist_Phase, qos=1)
+        self.add_transition(self.SUBACK, self.Exit_Phase, qos=1)
 
         self.add_transition(self.Init_Phase, self.SUBSCRIBE, qos=2)
         self.add_transition(self.SUBSCRIBE, self.SUBACK, qos=2)
-        self.add_transition(self.SUBACK, self.Exist_Phase, qos=2)
+        self.add_transition(self.SUBACK, self.Exit_Phase, qos=2)
 
     def get_packet(self, packet_name):
         if packet_name == "SUBSCRIBE":
@@ -264,25 +279,28 @@ class MQTT_Unsubscribe_Phase(Basic_Phase_Model):
         super().__init__()
 
         self.Init_Phase = Phase_Init()
-        self.Exist_Phase = Phase_Exit()
+        self.Exit_Phase = Phase_Exit()
         self.UNSUBSCRIBE = MQTT_UNSUBSCRIBE()
         self.UNSUBACK = MQTT_UNSUBACK()
         self.CCASP = Phase_CCASP()
 
         self.add_state(self.Init_Phase)
         self.add_state(self.UNSUBSCRIBE)
-        self.add_state(self.Exist_Phase)
+        self.add_state(self.UNSUBACK)
+        self.add_state(self.Exit_Phase)
+        self.add_state(self.CCASP)
+
         self.add_transition(self.Init_Phase, self.UNSUBSCRIBE, qos=0)
         self.add_transition(self.UNSUBSCRIBE, self.UNSUBACK, qos=0)
-        self.add_transition(self.UNSUBACK, self.Exist_Phase, qos=0)
+        self.add_transition(self.UNSUBACK, self.Exit_Phase, qos=0)
 
         self.add_transition(self.Init_Phase, self.UNSUBSCRIBE, qos=1)
         self.add_transition(self.UNSUBSCRIBE, self.UNSUBACK, qos=1)
-        self.add_transition(self.UNSUBACK, self.Exist_Phase, qos=1)
+        self.add_transition(self.UNSUBACK, self.Exit_Phase, qos=1)
 
         self.add_transition(self.Init_Phase, self.UNSUBSCRIBE, qos=2)
         self.add_transition(self.UNSUBSCRIBE, self.UNSUBACK, qos=2)
-        self.add_transition(self.UNSUBACK, self.Exist_Phase, qos=2)
+        self.add_transition(self.UNSUBACK, self.Exit_Phase, qos=2)
 
     def get_packet(self, packet_name):
         if packet_name == "UNSUBSCRIBE":
@@ -296,7 +314,23 @@ class MQTT_Unsubscribe_Phase(Basic_Phase_Model):
 
 
 class MQTT_Disconnect_Phase(Basic_Phase_Model):
-    pass
+    def __init__(self):
+        super().__init__()
+        self.Init_Phase = Phase_Init()
+        self.Exit_Phase = Phase_Exit()
+        self.DISCONNECT = MQTT_DISCONNECT()
+        self.CCASP = Phase_CCASP()
+
+        self.add_state(self.Init_Phase)
+        self.add_state(self.DISCONNECT)
+        self.add_state(self.CCASP)
+        self.add_state(self.Exit_Phase)
+
+    def get_packet(self, packet_name):
+        if packet_name == "DISCONNECT":
+            return self.DISCONNECT
+        else:
+            return -1
 
 
 class MQTT_Interprocedual(Basic_Phase_Model):
@@ -364,16 +398,20 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 "Ping": self.Ping_Phase
             }
 
-            from_state_phase = get_mqtt_phase(from_state)
-            to_state_phase = get_mqtt_phase(to_state)
+            from_state_phase_key = get_mqtt_phase(type(from_state).__name__)
+            to_state_phase_key = get_mqtt_phase(type(to_state).__name__)
 
-            if from_state_phase == to_state_phase:
-                current_phase = phase_mapping.get(from_state_phase, None)
+            if from_state_phase_key == to_state_phase_key or type(to_state).__name__ == "Phase_CCASP":
+                current_phase = phase_mapping.get(from_state_phase_key, None)
+                if current_phase is None:
+                    print(from_state_phase_key)
+                    exit("1111111111111")
                 current_phase.packet_phase_obj.add_transition(from_state, to_state, qos=qos, constraint=constraint)
             else:
-                from_state_phase = phase_mapping.get(from_state_phase, None)
-                to_state_phase = phase_mapping.get(to_state_phase, None)
-
+                from_state_phase = phase_mapping.get(from_state_phase_key, None)
+                to_state_phase = phase_mapping.get(to_state_phase_key, None)
+                if from_state_phase is None or to_state_phase is None:
+                    exit("2222222222")
                 src_pkt_constraint = constraint[0]
                 dist_pkt_constraint = constraint[1]
 
@@ -418,15 +456,15 @@ class MQTT_Interprocedual(Basic_Phase_Model):
     def extract_constraint(self, spec):
         constraint = {}
         constraint.update({"Object": spec["Object"]})
-        constraint.update(spec["Packet-Info"])
+        constraint.update(spec["PacketInfo"])
         return constraint
 
     def trigger_parser(self, spec):
-        for index in range(len(spec) - 1):
-            if spec[index]["Action"] == "SendingPacket" and spec[index + 1]["Action"] == "SendingPacket":
-                from_state = spec[index]["PacketInfo"]["PacketName"]
-                to_state = spec[index + 1]["PacketInfo"]["PacketName"]
-                qos = spec[index]["Qos"]
+        for index in range(len(spec["Sequence"]) - 1):
+            if spec["Sequence"][index]["Action"] == "SendingPacket" and spec["Sequence"][index + 1]["Action"] == "SendingPacket":
+                from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
+                to_state = spec["Sequence"][index + 1]["PacketInfo"]["PacketName"]
+                qos = spec["Sequence"][index]["Qos"]
                 # constraint = {}
                 # if "ParameterName" in spec[index]["PacketInfo"]:
                 #     constraint["ParameterName"] = spec[index]["PacketInfo"]["ParameterName"]
@@ -434,51 +472,54 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 #     constraint["Property"] = spec[index]["PacketInfo"]["Property"]
                 # if "Constraint" in spec[index]["PacketInfo"]:
                 #     constraint["Constraint"] = spec[index]["Packet-Info"]["Constraint"]
-                if spec[index]["Packet-Info"]["PacketName"] == spec[index+1]["Packet-Info"]["PacketName"]:
-                    constraint = self.extract_constraint(spec[index+1])
+                if spec["Sequence"][index]["PacketInfo"]["PacketName"] == spec["Sequence"][index+1]["PacketInfo"]["PacketName"]:
+                    constraint = self.extract_constraint(spec["Sequence"][index])
                 else:
                     constraint = []
-                    constraint.append(self.extract_constraint(spec[index]))
-                    constraint.append(self.extract_constraint(spec[index+1]))
+                    constraint.append(self.extract_constraint(spec["Sequence"][index]))
+                    constraint.append(self.extract_constraint(spec["Sequence"][index+1]))
 
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
                 self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
 
-            elif spec[index]["Action"] == "SendingPacket" and spec[index + 1]["Action"] == "CCASP":
-                from_state = spec[index]["PacketInfo"]["PacketName"]
+            elif spec["Sequence"][index]["Action"] == "SendingPacket" and spec["Sequence"][index+1]["Action"] == "CCASP":
+                from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
                 to_state = "CCASP"
-                qos = spec[index]["Qos"]
-                constraint = {}
-                if "ParameterName" in spec[index]["PacketInfo"]:
-                    constraint["ParameterName"] = spec[index]["PacketInfo"]["ParameterName"]
-                if "Property" in spec[index]["PacketInfo"]:
-                    constraint["Preperty"] = spec[index]["PacketInfo"]["Property"]
-                if "Constraint" in spec[index]["PacketInfo"]:
-                    constraint["Constraint"] = spec[index]["PacketInfo"]["Constraint"]
+                qos = spec["Sequence"][index]["Qos"]
+                # constraint = {}
+                # if "ParameterName" in spec[index]["PacketInfo"]:
+                #     constraint["ParameterName"] = spec[index]["PacketInfo"]["ParameterName"]
+                # if "Property" in spec[index]["PacketInfo"]:
+                #     constraint["Preperty"] = spec[index]["PacketInfo"]["Property"]
+                # if "Constraint" in spec[index]["PacketInfo"]:
+                #     constraint["Constraint"] = spec[index]["PacketInfo"]["Constraint"]
+                constraint = self.extract_constraint(spec["Sequence"][index])
+                state_list = self.constraint_key_to_packet_obj(from_state, to_state)
 
-                if constraint == {}:
-                    self.add_transition(self.constraint_key_to_packet_obj(from_state), self.constraint_key_to_packet_obj(to_state), qos=qos)
-                else:
-                    self.add_transition(self.constraint_key_to_packet_obj(from_state), self.constraint_key_to_packet_obj(to_state), qos=qos,
-                                             constraint=constraint)
+                self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
 
-            elif spec[index]["Action"] == "SendingPacket" and spec[index + 1]["Action"] == "NewProcess":
-                from_state = spec[index]["PacketInfo"]["PacketName"]
-                to_state = spec[index + 1]["PacketInfo"]["PacketName"]
-                qos = spec[index]["Qos"]
-                constraint = {}
-                if "ParameterName" in spec[index]["PacketInfo"]:
-                    constraint["ParameterName"] = spec[index]["PacketInfo"]["ParameterName"]
-                if "Property" in spec[index]["PacketInfo"]:
-                    constraint["Property"] = spec[index]["PacketInfo"]["Property"]
-                if "Constraint" in spec[index]["PacketInfo"]:
-                    constraint["Constraint"] = spec[index]["PacketInfo"]["Constraint"]
+            elif spec["Sequence"][index]["Action"] == "SendingPacket" and spec["Sequence"][index + 1]["Action"] == "NewProcess":
+                from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
+                to_state = spec["Sequence"][index + 1]["PacketInfo"]["PacketName"]
+                qos = spec["Sequence"][index]["Qos"]
+                # constraint = {}
+                # if "ParameterName" in spec[index]["PacketInfo"]:
+                #     constraint["ParameterName"] = spec[index]["PacketInfo"]["ParameterName"]
+                # if "Property" in spec[index]["PacketInfo"]:
+                #     constraint["Property"] = spec[index]["PacketInfo"]["Property"]
+                # if "Constraint" in spec[index]["PacketInfo"]:
+                #     constraint["Constraint"] = spec[index]["PacketInfo"]["Constraint"]
+                constraint = []
+                constraint.append(self.extract_constraint(spec["Sequence"][index]))
+                constraint.append(self.extract_constraint(spec["Sequence"][index+1]))
 
-                if constraint == {}:
-                    self.add_transition(self.constraint_key_to_packet_obj(from_state), self.constraint_key_to_packet_obj(to_state), qos=qos)
-                else:
-                    self.add_transition(self.constraint_key_to_packet_obj(from_state), self.constraint_key_to_packet_obj(to_state), qos=qos,
-                                             constraint=constraint)
+                state_list = self.constraint_key_to_packet_obj(from_state, to_state)
+                self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
+                # if constraint == {}:
+                #     self.add_transition(self.constraint_key_to_packet_obj(from_state), self.constraint_key_to_packet_obj(to_state), qos=qos)
+                # else:
+                #     self.add_transition(self.constraint_key_to_packet_obj(from_state), self.constraint_key_to_packet_obj(to_state), qos=qos,
+                #                              constraint=constraint)
         # else:
         #     phase_name = phase
 
@@ -501,7 +542,17 @@ if __name__ == "__main__":
     }
 
     m = MQTT_Interprocedual()
-    m.generate_dot_file("test_image")
+    specs = load_sequence_constraint('../sequence_constraint.json')
+    for spec in specs:
+        print(spec["RAW"])
+        m.trigger_parser(spec)
+    m.generate_dot_file("../imgs/phase_test_image")
+    m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img")
+    m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img")
+    m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img")
+    m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img")
+    m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img")
+    m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img")
     # # 创建状态机
     # my_state_machine1 = MQTT_Publish_Phase()
 

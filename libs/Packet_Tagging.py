@@ -53,9 +53,9 @@ class MQTT_PACKET:
     def state_name(self):
         name = ''
         if self.action_obj is not None:
-            name += f'\n{self.action_obj}'
-        name = self.__class__.__name__
-        name += str(self.qos)
+            name += f'{self.action_obj}\n'
+        name += self.__class__.__name__
+        # name += str(self.qos)
         # if self.mutated_parameters is not None:
         #     for key, value in self.mutated_parameters.items():
         #         name += f'\n{key}:{value}'
@@ -96,8 +96,14 @@ class MQTT_Triger(MQTT_PACKET):
         name = ''
         name += str(self.qos)
         if self.constraint is not None:
-            for key, value in self.constraint.items():
-                name += f'\n{key}:{value}'
+            if isinstance(self.constraint, dict):
+                for key, value in self.constraint.items():
+                    name += f'\n{key}:{value}'
+            elif isinstance(self.constraint, list):
+                for con in self.constraint:
+                    for key, value in con.items():
+                        name += f'\n{key}:{value}'
+                    name += '\n'
         else:
             name += ('\n' + (self.mode))
 

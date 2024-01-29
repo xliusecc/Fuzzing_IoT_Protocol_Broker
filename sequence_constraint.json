@@ -3,13 +3,18 @@
         "RAW": "The Server MUST validate that the CONNECT packet matches the format described in section 3.1 and close the Network Connection if it does not match.",
         "Sequence": [
             {
-                "Object": "Server",
+                "Object": "Client",
                 "PacketInfo": {
                     "PacketName": "CONNECT",
                     "ParameterName": "ALL",
                     "Property": "Status",
                     "Constrain": "ERROR"
                 },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
                 "Action": "CCASP",
                 "RL": "MUST"
             }
@@ -26,6 +31,7 @@
                     "Property": "Value",
                     "Constrain": ["!=", [0, 0, 1, 0]]
                 },
+                "Qos": 2,
                 "Action": "SendingPacket"
             },
             {
@@ -46,6 +52,7 @@
                     "Property": "Value",
                     "Constrain": ["!=", [0, 0, 1, 0]]
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
@@ -66,6 +73,7 @@
                     "Property": "Value",
                     "Constrain": ["!=", [0, 0, 1, 0]]
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
@@ -86,6 +94,7 @@
                     "Property": "Value",
                     "Constrain": ["!=", [0, 0, 0, 0]]
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
@@ -100,12 +109,13 @@
         "Sequence": [
             {
                 "Object": "Client",
-                "Packet-Info": {
+                "PacketInfo": {
                     "PacketName": "CONNECT",
                     "ParameterName": "Willqos",
                     "Property": "Value",
                     "Constraint": [">", 2]
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
@@ -137,22 +147,24 @@
         "Sequence": [
             {
                 "Object": "Server",
-                "Packet-Info": {
+                "PacketInfo": {
                     "PacketName": "CONNACK",
                     "ParameterName": "Topic_Alias_Maximum",
                     "Property": "Status",
                     "Constrain": "SET"
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
                 "Object": "Client",
-                "Packet-Info": {
+                "PacketInfo": {
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Relation",
                     "Constrain": ["<=", "CONNACK", "Topic_Alias_Maximum"]
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             }
         ]
@@ -162,48 +174,80 @@
         "Sequence": [
             {
                 "Object": "Server",
-                "Packet-Info": {
+                "PacketInfo": {
                     "PacketName": "CONNACK",
                     "ParameterName": "Topic_Alias_Maximum",
                     "Property": "Status",
                     "Constrain": "UNSET"
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
                 "Object": "Client",
-                "Packet-Info": {
+                "PacketInfo": {
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Status",
                     "Constrain": "UNSET"
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             }
         ]
     },
     {
         "RAW": "A Client MUST NOT send a PUBLISH packet with a Topic Alias greater than the Topic Alias Maximum value returned by the Server in the CONNACK packet.",
-        "Parameter": [
+        "Sequence": [
             {
                 "Object": "Server",
-                "Packet-Info": {
+                "PacketInfo": {
                     "PacketName": "CONNACK",
                     "ParameterName": "Topic_Alias_Maximum",
                     "Property": "Status",
                     "Constrain": "SET"
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
                 "Object": "Client",
-                "Packet-Info": {
+                "PacketInfo": {
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Relation",
                     "Constrain": ["<=", "CONNACK", "Topic_Alias_Maximum"]
                 },
+                "Qos": "Any",
                 "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+    "RAW": "In the QoS 2 delivery protocol, the receiver if it has sent a PUBREC with a Reason Code of 0x80 or greater, the receiver MUST treat any subsequent PUBLISH packet that contains that Packet Identifier as being a new Application Message.",
+    "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constraint": [">=", "0x80"]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo":{
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constraint": ["=", ["PUBREC", "Packet_Identifier"]]
+                },
+                "Qos": 2,
+                "Action": "NewProcess",
+                "RL": "MUST"
             }
         ]
     }
