@@ -1,26 +1,26 @@
-from mqtt_coder.connect import Connect
-from mqtt_coder.connack import Connack
-from mqtt_coder.publish import Publish
-from mqtt_coder.puback import Puback
-from mqtt_coder.pubrec import Pubrec
-from mqtt_coder.pubrel import Pubrel
-from mqtt_coder.pubcomp import Pubcomp
-from mqtt_coder.subscribe import Subscribe
-from mqtt_coder.suback import Suback
-from mqtt_coder.unsubscribe import Unsubscribe
-from mqtt_coder.unsuback import Unsuback
-from mqtt_coder.pingreq import Pingreq
-from mqtt_coder.pingresp import Pingresp
-from mqtt_coder.disconnect import Disconnect
+# from mqtt_coder.connect import Connect
+# from mqtt_coder.connack import Connack
+# from mqtt_coder.publish import Publish
+# from mqtt_coder.puback import Puback
+# from mqtt_coder.pubrec import Pubrec
+# from mqtt_coder.pubrel import Pubrel
+# from mqtt_coder.pubcomp import Pubcomp
+# from mqtt_coder.subscribe import Subscribe
+# from mqtt_coder.suback import Suback
+# from mqtt_coder.unsubscribe import Unsubscribe
+# from mqtt_coder.unsuback import Unsuback
+# from mqtt_coder.pingreq import Pingreq
+# from mqtt_coder.pingresp import Pingresp
+# from mqtt_coder.disconnect import Disconnect
 # from mqtt_coder.auth import Auth
 
 # from libs.Specification_Parser import *
 
 import json
-import random
-from func_timeout import func_set_timeout
-import pydot
-import binascii
+# import random
+# from func_timeout import func_set_timeout
+# import pydot
+# import binascii
 
 def load_config(config_path='../config.json'):
     with open(config_path) as f:
@@ -45,7 +45,6 @@ class MQTT_PACKET:
         self.mode = "compliance"   # compliance/mutated
         self.mutated_parameters = {}
 
-        # TODO:获取转换后的约束(tagging)
         self.tagging = None
 
         self.constraints = None

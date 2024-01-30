@@ -1,9 +1,7 @@
 import requests
 import json
-import os
-from openai import OpenAI
+
 from conversion_global_setting import model_name, response_file_name
-from pprint import pprint
 
 # os.environ["http_proxy"] = "http://127.0.0.1:7890"
 # os.environ["https_proxy"] = "http://127.0.0.1:7890"

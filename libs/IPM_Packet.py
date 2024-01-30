@@ -121,6 +121,38 @@ class Basic_Phase_Model:
         # Save to file
         dot.render(filename, format='png', cleanup=True)
 
+    def get_triggers_between_states(self, from_state, to_state):
+        """
+        获取两个节点之间的所有触发器。
+        """
+        trigger_list = []
+        for trigger_name, to_state_obj in self.transitions[from_state].items():
+            if to_state_obj is to_state:
+                trigger_list.append(self.triggers[trigger_name])
+        return trigger_list
+
+    def get_successors(self, state):
+        """
+        获取给定状态的所有后向节点。
+        """
+        successors = []
+        for from_state, triggers in self.transitions.items():
+            if from_state == state:
+                for trigger, to_state in triggers.items():
+                    successors.append(to_state)
+        return successors
+
+    def get_predecessors(self, state):
+        """
+        获取所有指向给定状态的节点。
+        """
+        predecessors = []
+        for from_state, triggers in self.transitions.items():
+            for trigger, to_state in triggers.items():
+                if to_state == state:
+                    predecessors.append(from_state)
+        return predecessors
+
 
 class MQTT_Auth_Phase(Basic_Phase_Model):
     def __init__(self):
@@ -465,13 +497,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
                 to_state = spec["Sequence"][index + 1]["PacketInfo"]["PacketName"]
                 qos = spec["Sequence"][index]["Qos"]
-                # constraint = {}
-                # if "ParameterName" in spec[index]["PacketInfo"]:
-                #     constraint["ParameterName"] = spec[index]["PacketInfo"]["ParameterName"]
-                # if "Property" in spec[index]["PacketInfo"]:
-                #     constraint["Property"] = spec[index]["PacketInfo"]["Property"]
-                # if "Constraint" in spec[index]["PacketInfo"]:
-                #     constraint["Constraint"] = spec[index]["Packet-Info"]["Constraint"]
+
                 if spec["Sequence"][index]["PacketInfo"]["PacketName"] == spec["Sequence"][index+1]["PacketInfo"]["PacketName"]:
                     constraint = self.extract_constraint(spec["Sequence"][index])
                 else:
@@ -486,13 +512,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
                 to_state = "CCASP"
                 qos = spec["Sequence"][index]["Qos"]
-                # constraint = {}
-                # if "ParameterName" in spec[index]["PacketInfo"]:
-                #     constraint["ParameterName"] = spec[index]["PacketInfo"]["ParameterName"]
-                # if "Property" in spec[index]["PacketInfo"]:
-                #     constraint["Preperty"] = spec[index]["PacketInfo"]["Property"]
-                # if "Constraint" in spec[index]["PacketInfo"]:
-                #     constraint["Constraint"] = spec[index]["PacketInfo"]["Constraint"]
+
                 constraint = self.extract_constraint(spec["Sequence"][index])
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
 
@@ -502,26 +522,18 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
                 to_state = spec["Sequence"][index + 1]["PacketInfo"]["PacketName"]
                 qos = spec["Sequence"][index]["Qos"]
-                # constraint = {}
-                # if "ParameterName" in spec[index]["PacketInfo"]:
-                #     constraint["ParameterName"] = spec[index]["PacketInfo"]["ParameterName"]
-                # if "Property" in spec[index]["PacketInfo"]:
-                #     constraint["Property"] = spec[index]["PacketInfo"]["Property"]
-                # if "Constraint" in spec[index]["PacketInfo"]:
-                #     constraint["Constraint"] = spec[index]["PacketInfo"]["Constraint"]
+
                 constraint = []
                 constraint.append(self.extract_constraint(spec["Sequence"][index]))
                 constraint.append(self.extract_constraint(spec["Sequence"][index+1]))
 
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
                 self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
-                # if constraint == {}:
-                #     self.add_transition(self.constraint_key_to_packet_obj(from_state), self.constraint_key_to_packet_obj(to_state), qos=qos)
-                # else:
-                #     self.add_transition(self.constraint_key_to_packet_obj(from_state), self.constraint_key_to_packet_obj(to_state), qos=qos,
-                #                              constraint=constraint)
-        # else:
-        #     phase_name = phase
+
+        def generate_mqtt_sequence(self):
+            pass
+
+
 
 
 def load_sequence_constraint(constraint_path='./sequence_constraint.json'):
@@ -546,13 +558,18 @@ if __name__ == "__main__":
     for spec in specs:
         print(spec["RAW"])
         m.trigger_parser(spec)
-    m.generate_dot_file("../imgs/phase_test_image")
-    m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img")
-    m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img")
-    m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img")
-    m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img")
-    m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img")
-    m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img")
+    # m.generate_dot_file("../imgs/phase_test_image")
+    # m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img")
+    # m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img")
+    # m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img")
+    # m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img")
+    # m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img")
+    # m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img")
+
+    for i in m.get_triggers_between_states(m.Auth_Phase, m.Publish_Phase):
+        print(i.trigger_name())
+        print('\n')
+    # print(m.get_predecessors(m.Publish_Phase))
     # # 创建状态机
     # my_state_machine1 = MQTT_Publish_Phase()
 
