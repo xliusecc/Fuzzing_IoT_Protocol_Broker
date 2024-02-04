@@ -153,6 +153,9 @@ class Basic_Phase_Model:
                     predecessors.append(from_state)
         return predecessors
 
+    def select_trigger(self, current_state):
+        pass
+
 
 class MQTT_Auth_Phase(Basic_Phase_Model):
     def __init__(self):
@@ -530,7 +533,11 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
                 self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
 
-        def generate_mqtt_sequence(self):
+    def generate_mqtt_sequence(self):
+        current_state = self.set_state("Init_Phase")
+
+        # 遍历模型，直到curent_state为Exit_Phase
+        while current_state != self.states["Exit_Phase"]:
             pass
 
 
