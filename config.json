@@ -1,9 +1,17 @@
 {
-    "sut-info":{
+    "sut-info": {
         "host": "127.0.0.1",
         "user": "root",
         "password": "123456",
         "port": 1883,
         "version": 3
+    },
+    "mutation-settings": {
+        "trigger_priority": {
+            "compliance": 3,
+            "mutated": 1,
+            "phase_to_phase": 3,
+            "phase_to_packet": 1
+        }
     }
 }

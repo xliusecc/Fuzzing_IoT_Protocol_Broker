@@ -1,3 +1,5 @@
+import random
+
 import graphviz
 import json
 
@@ -102,6 +104,9 @@ class Basic_Phase_Model:
             self.set_state(next_state)
         else:
             print(f"Invalid transition for trigger '{trigger}' in current state '{self.current_state.state_name()}'.")
+
+    def get_trigger(self, state_name):
+        return self.transitions[state_name]
     
     def generate_dot_file(self, filename='state_machine'):
         dot = graphviz.Digraph(comment='State Machine')
@@ -153,8 +158,9 @@ class Basic_Phase_Model:
                     predecessors.append(from_state)
         return predecessors
 
-    def select_trigger(self, current_state):
-        pass
+    def get_next_trigger(self, current_state):
+        triggers = self.get_trigger(current_state)
+        return random.choice(triggers)
 
 
 class MQTT_Auth_Phase(Basic_Phase_Model):
@@ -364,6 +370,8 @@ class MQTT_Disconnect_Phase(Basic_Phase_Model):
     def get_packet(self, packet_name):
         if packet_name == "DISCONNECT":
             return self.DISCONNECT
+        elif packet_name == "CCASP":
+            return self.CCASP
         else:
             return -1
 
@@ -439,7 +447,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
             if from_state_phase_key == to_state_phase_key or type(to_state).__name__ == "Phase_CCASP":
                 current_phase = phase_mapping.get(from_state_phase_key, None)
                 if current_phase is None:
-                    print(from_state_phase_key)
+                    print(from_state_phase_key)   # debug info
                     exit("1111111111111")
                 current_phase.packet_phase_obj.add_transition(from_state, to_state, qos=qos, constraint=constraint)
             else:
@@ -535,12 +543,15 @@ class MQTT_Interprocedual(Basic_Phase_Model):
 
     def generate_mqtt_sequence(self):
         current_state = self.set_state("Init_Phase")
-
+        mqtt_interaction = []
         # 遍历模型，直到curent_state为Exit_Phase
-        while current_state != self.states["Exit_Phase"]:
-            pass
-
-
+        while self.current_state != self.states["Exit_Phase"]:
+            # 选择一个触发器
+            trigger = self.goto_next_state(current_state)
+            # 触发转换
+            self.trigger(trigger)
+            # 记录触发器
+            mqtt_interaction.append(trigger)
 
 
 def load_sequence_constraint(constraint_path='./sequence_constraint.json'):

@@ -90,6 +90,10 @@ class MQTT_Triger(MQTT_PACKET):
         self.constraint = constraint
         self.triger_num = triger_num
         self.mode = mode   # compliance/mutated
+        if mode == "compliance":
+            self.priority = 3
+        else:
+            self.priority = 1
 
     def trigger_name(self):
         name = ''
