@@ -90,27 +90,27 @@ class MQTT_Triger(MQTT_PACKET):
         self.constraint = constraint
         self.triger_num = triger_num
         self.mode = mode   # compliance/mutated
-        if mode == "compliance":
-            self.priority = 3
-        else:
-            self.priority = 1
-
-    def trigger_name(self):
         name = ''
-        name += str(self.qos)
+        self.name = name + str(self.qos)
         if self.constraint is not None:
             if isinstance(self.constraint, dict):
                 for key, value in self.constraint.items():
-                    name += f'\n{key}:{value}'
+                    self.name += f'\n{key}:{value}'
             elif isinstance(self.constraint, list):
                 for con in self.constraint:
                     for key, value in con.items():
-                        name += f'\n{key}:{value}'
-                    name += '\n'
+                        self.name += f'\n{key}:{value}'
+                    self.name += '\n'
         else:
-            name += ('\n' + (self.mode))
+            self.name += ('\n' + (self.mode))
 
-        return name
+        if mode == "compliance":
+            self.priority = config["mutation-settings"]["trigger_priority"]["compliance"]
+        else:
+            self.priority = config["mutation-settings"]["trigger_priority"]["mutated"]
+
+    def trigger_name(self):
+        return self.name
 
 
 class Phase_Triger(MQTT_PACKET):
@@ -119,6 +119,7 @@ class Phase_Triger(MQTT_PACKET):
         super().__init__()
         if name == "phase_to_phase":
             self.name = name + str(Phase_Triger.trigger_num)
+            self.priority = config["mutation-settings"]["trigger_priority"]["phase_to_phase"]
         else:
             self.name = name + str(Phase_Triger.trigger_num)
 
@@ -126,6 +127,8 @@ class Phase_Triger(MQTT_PACKET):
                 self.name += f'\n{key}:{value}'
             for key, value in dist_packet_constraint.items():
                 self.name += f'\n{key}:{value}'
+
+            self.priority = config["mutation-settings"]["trigger_priority"]["phase_to_packet"]
 
     def trigger_name(self):
         return self.name

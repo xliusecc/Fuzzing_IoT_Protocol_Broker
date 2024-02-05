@@ -160,7 +160,12 @@ class Basic_Phase_Model:
 
     def get_next_trigger(self, current_state):
         triggers = self.get_trigger(current_state)
-        return random.choice(triggers)
+        triggers_list = []
+        for trigger_name, to_state in triggers.items():
+            trigger_obj = self.triggers[trigger_name]
+            for i in range(trigger_obj.priority):
+                triggers_list.append(trigger_obj)
+        return random.choice(triggers_list)
 
 
 class MQTT_Auth_Phase(Basic_Phase_Model):
@@ -541,17 +546,29 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
                 self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
 
+    def generate_mqtt_in_phase_interaction(self):
+        pass
+
     def generate_mqtt_sequence(self):
+        """
+        返回一个列表，列表中的每个元素都是一个字典，字典中包含了一个交互信息。
+        {
+            “Object”: "",
+            "Parameters": {
+                xxxx
+            }
+        }
+        """
         current_state = self.set_state("Init_Phase")
-        mqtt_interaction = []
+        mqtt_triggers = []
         # 遍历模型，直到curent_state为Exit_Phase
         while self.current_state != self.states["Exit_Phase"]:
             # 选择一个触发器
-            trigger = self.goto_next_state(current_state)
+            trigger = self.get_next_trigger(current_state)
             # 触发转换
             self.trigger(trigger)
             # 记录触发器
-            mqtt_interaction.append(trigger)
+            mqtt_triggers.append(trigger)
 
 
 def load_sequence_constraint(constraint_path='./sequence_constraint.json'):
