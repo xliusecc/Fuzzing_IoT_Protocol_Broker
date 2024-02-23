@@ -90,8 +90,8 @@ class MQTT_Triger(MQTT_PACKET):
         self.constraint = constraint
         self.triger_num = triger_num
         self.mode = mode   # compliance/mutated
-        name = ''
-        self.name = name + str(self.qos)
+        name = f'{self.triger_num}\n'
+        self.name = name + 'Qos:' + str(self.qos)
         if self.constraint is not None:
             if isinstance(self.constraint, dict):
                 for key, value in self.constraint.items():
@@ -117,6 +117,7 @@ class Phase_Triger(MQTT_PACKET):
     trigger_num = 0
     def __init__(self, name='phase_to_phase', source_packet_constraint=None, dist_packet_constraint=None):  # or phase_to_packet
         super().__init__()
+        self.mode = name
         if name == "phase_to_phase":
             self.name = name + str(Phase_Triger.trigger_num)
             self.priority = config["mutation-settings"]["trigger_priority"]["phase_to_phase"]

@@ -544,7 +544,7 @@
     },
     {
         "RAW": "A Client MUST NOT send a PUBLISH packet with a Topic Alias greater than the Topic Alias Maximum value returned by the Server in the CONNACK packet.",
-        "Parameter": [
+        "Sequence": [
             {
                 "Object": "Server",
                 "Packet-Info": {

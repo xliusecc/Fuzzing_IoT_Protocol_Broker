@@ -15,8 +15,7 @@
             },
             {
                 "Object": "Server",
-                "Action": "CCASP",
-                "RL": "MUST"
+                "Action": "CCASP"
             }
         ]
     },
@@ -36,8 +35,7 @@
             },
             {
                 "Object": "Server",
-                "Action": "CCASP",
-                "RL": "MUST"
+                "Action": "CCASP"
             }
         ]
     },
@@ -57,8 +55,7 @@
             },
             {
                 "Object": "Server",
-                "Action": "CCASP",
-                "RL": "MUST"
+                "Action": "CCASP"
             }
         ]
     },
@@ -78,8 +75,7 @@
             },
             {
                 "Object": "Server",
-                "Action": "CCASP",
-                "RL": "MUST"
+                "Action": "CCASP"
             }
         ]
     },
@@ -99,8 +95,7 @@
             },
             {
                 "Object": "Server",
-                "Action": "CCASP",
-                "RL": "MUST"
+                "Action": "CCASP"
             }
         ]
     },
@@ -135,10 +130,9 @@
             },
             {
                 "Object": "Client",
-                "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Retain", "Property": "Value", "Constrain": ["=", 1]},
+                "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Retain", "Property": "Value", "Constrain": ["!=", 1]},
                 "Qos": "Any",
-                "Action": "SendingPacket",
-                "RL": "MUST NOT"
+                "Action": "SendingPacket"
             }
         ]
     },
@@ -162,7 +156,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Relation",
-                    "Constrain": ["<=", "CONNACK", "Topic_Alias_Maximum"]
+                    "Constrain": ["<=", ["CONNACK", "Topic_Alias_Maximum"]]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -216,13 +210,37 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Relation",
-                    "Constrain": ["<=", "CONNACK", "Topic_Alias_Maximum"]
+                    "Constrain": ["<=", ["CONNACK", "Topic_Alias_Maximum"]]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
             }
         ]
     },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     {
     "RAW": "In the QoS 2 delivery protocol, the receiver if it has sent a PUBREC with a Reason Code of 0x80 or greater, the receiver MUST treat any subsequent PUBLISH packet that contains that Packet Identifier as being a new Application Message.",
     "Sequence": [
@@ -246,8 +264,7 @@
                     "Constraint": ["=", ["PUBREC", "Packet_Identifier"]]
                 },
                 "Qos": 2,
-                "Action": "NewProcess",
-                "RL": "MUST"
+                "Action": "NewProcess"
             }
         ]
     }

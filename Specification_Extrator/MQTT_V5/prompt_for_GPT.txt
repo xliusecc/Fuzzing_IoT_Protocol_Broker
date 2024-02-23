@@ -17,7 +17,7 @@ Instruction.
 {
     "RAW": "",
     "Sequence": [
-        {"Object": "", "PacketInfo": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "Qos":"", "Action": "", "RL": ""},
+        {"Object": "", "PacketInfo": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "Qos":"", "Action": ""},
         {}
     ]
 }
@@ -46,14 +46,14 @@ Instruction.
             - Constrain denotes a specific value constraint.
                 - When the value of Property is Value, the value of Constrain is a binary array, the first element of the array is the constraint symbol (=, !=, >, <, etc), the second element of the array is the constraint value, which is usually a number(sometimes it also could be a ParameterName), and when there are multiple candidate values for the constraint, the constraint value can be represented as an array, which can contain multiple candidate values;
                     - if the constraints are wildcard characters, the conversion constraints should be converted to ["WC", ["#", "/", "+", "$"]] or ["!WC", ["#", "/", "+", "$"]], where "WC" means include wildcard characters and "!WC" means not include wildcard characters. "/" is Topic level separator, "+" is single-level wildcard, "#" is multi-level wildcard, Topics beginning with "$".
-                    - if
                     - in the case where the value constraint is null, the constraint can be converted to ["=", "Null"]; in the case where the value constraint is unused, the constraint can be converted to ["=", "Unused"]
                     - for Bits level requirements, the converted constraint values are expressed as: ["Bits", []], where the bit values required by the Specification are filled in within the second element of the array, respectively.
-                    - if the Specification specifies that the field takes values within certain character ranges, Constraint can be expressed as ["in", "characters"].
+                    - if the Specification specifies that the field takes values within(not within) certain character ranges, Constraint can be expressed as ["in", "characters"](["not in", "characters"]).
+                    - if rthe Specification require the payload start with a string, Constraint can be expressed as ["start", "string"].
                 - When the value of Property is Length, the representation is similar to Value;
                 - When the value of Property is Status, if conversion object is ParameterName, the value of Constraint is constrained to be "SET", "UNSET" and "ERROR" for ParameterName, respectively, which indicates whether the corresponding parameter should exist or compliance with the specification; if operating object is PacketName, the value of Constraint is constrained to be "Acknowledged" or "Unacknowledged", respectively, which indicates whether the corresponding Packet successful acknowledged;
                 - When the value of Property is Encoding, the value of Constraint is constrained to be "UTF-8"
-                - When the value of Property is Relation, the value of Constraint is constrained to be ["PacketName", "ParameterName"].This means that there is a Packet currently being processed that has the same parameter as the value of the packet-parameter name corresponding to the constraint value.
+                - When the value of Property is Relation, the value of Constraint is constrained to be ["=", ["PacketName", "ParameterName"]].This means that there is a Packet currently being processed that has the same parameter as the value of the packet-parameter name corresponding to the constraint value. Similarly, the constraint symbols can be >, >=, <, ! =, etc.
 
     - For the Specification Parse Structure with "Sequence", its must follow these rules:
         - For constraints related to packet sequences or server-side responses ("CLIENT-SERVER"), each JSON object can contain the following keys: Packet, Object, Action.
@@ -66,7 +66,6 @@ Instruction.
             - If the protocol requires the server to close the connection, the value should be "CCASP".
             - If the protocol requires that Stop Sending packets be sent after certain conditions have occurred, the value of Action should be "StopSending".
             - If the protocol requires that server or client treat any subsequent as being a new Application Message, the value of Action should be "NewProcess"
-        - RL indicates the Requirement Level of the Specification. In our conversion we focus only on the MUST and MUST NOT requirements, which denote the affirmative and negative meanings of the protocol specification, respectively. In the conversion, the value of RL key can be "MUST" or "MUST NOT".
 
 - Please note that Specification may contain a large number of implicit dependencies, so please complete the conversion in conjunction with the protocol semantics while following the conversion rules above.
 - The result of your conversion must be properly formatted JSON.
@@ -137,7 +136,7 @@ Conversion Result:
             "Object": "Client", "PacketInfo": {"PacketName": "CONNECT"}, "Qos": "Any", "Action": "SendingPacket"
         },
         {
-            "Object": "Server", "Action": "CCASP", "RL": "MUST"
+            "Object": "Server", "Action": "CCASP"
         }
     ]
 },
@@ -146,7 +145,7 @@ Conversion Result:
     "Sequence": [     
             {"Object": "Client", "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Qos", "Property":"Value", "Constraint":["=", 2]}, "Qos": 2, "Action": "SendingPacket"},
             {"Object": "Server", "PacketInfo": {"PacketName": "PUBREC", "ParameterName": "Reason_Code", "Property":"Value", "Constraint":["<=", "0x80"]}, "Qos": 2, "Action": "SendingPacket"},
-            {"Object": "Client", "PacketInfo": {"PacketName": "PUBREL", "ParameterName": "Packet_Identifier", "Property":"Relation", "Constraint": ["PUBLISH", "Packet_Identifier"]}, "Qos": 2, Action": "SendingPacket", "RL": "MUST"}    
+            {"Object": "Client", "PacketInfo": {"PacketName": "PUBREL", "ParameterName": "Packet_Identifier", "Property":"Relation", "Constraint": ["=", ["PUBLISH", "Packet_Identifier"]}, "Qos": 2, Action": "SendingPacket"}
     ]
 },
 {
@@ -166,8 +165,7 @@ Conversion Result:
                 "PacketName": "ALL"
             },
             "Qos": "Any",
-            "Action": "SendingPacket",
-            "RL": "MUST NOT"
+            "Action": "StopSending"
         }
     ]
 },
@@ -184,8 +182,7 @@ Conversion Result:
             "Object": "Server",
             "PacketInfo": {"PacketName": "PUBACK"},
             "Qos": 1,
-            "Action": "SendingPacket",
-            "RL": "MUST"
+            "Action": "SendingPacket"
         }
     ]
 },
@@ -206,17 +203,16 @@ Conversion Result:
         },
         {
             "Object": "Client",
-            "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Value", "Constraint": [">", "Maximum_Qos"]},
+            "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Value", "Constraint": ["<=", "Maximum_Qos"]},
             "Qos": "Any",
-            "Action": "SendingPacket",
-            "RL": "MUST NOT"
+            "Action": "SendingPacket"
         }
     ]
 },
 {
     "RAW": "After a Network Connection is established by a Client to a Server, the first packet sent from the Client to the Server MUST be a CONNECT packet.",
     "Sequence": [
-        {"Object": "Client", "PacketInfo": {"PacketName": "CONNECT", "PacketIndex": 0}, "Qos": "Any", "Action": "SendingPacket", "RL": "MUST"}
+        {"Object": "Client", "PacketInfo": {"PacketName": "CONNECT", "PacketIndex": 0}, "Qos": "Any", "Action": "SendingPacket"}
     ]
 },
 {
@@ -242,8 +238,7 @@ Conversion Result:
                 "Constraint": ["=", ["PUBREC", "Packet_Identifier"]]
             },
             "Qos": 2,
-            "Action": "NewProcess",
-            "RL": "MUST"
+            "Action": "NewProcess"
         }
     ]
 },
@@ -258,10 +253,9 @@ Conversion Result:
         },
         {
             "Object": "Server",
-            "PacketInfo": {"PacketName": "PUBCOMP", "ParameterName": "Packet_Identifier", "Property": "Relation", "Constraint": ["PUBREL", "Packet_Identifier"]},
+            "PacketInfo": {"PacketName": "PUBCOMP", "ParameterName": "Packet_Identifier", "Property": "Relation", "Constraint": ["=", ["PUBREL", "Packet_Identifier"]]},
             "Qos": 2,
-            "Action": "SendingPacket",
-            "RL": "MUST"
+            "Action": "SendingPacket"
         }
     ]
 }
