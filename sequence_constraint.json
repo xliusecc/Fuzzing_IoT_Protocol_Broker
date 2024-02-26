@@ -217,21 +217,990 @@
             }
         ]
     },
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    {
+        "RAW": "The CONNACK and DISCONNECT packets allow a Reason Code of 0x80 or greater to indicate that the Network Connection will be closed. If a Reason Code of 0x80 or greater is specified, then the Network Connection MUST be closed whether or not the CONNACK or DISCONNECT is sent.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constrain": [
+                        ">=",
+                        "0x80"
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP"
+            }
+        ]
+    },
+    {
+        "RAW": "The Server MUST process a second CONNECT packet sent from a Client as a Protocol Error and close the Network Connection.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP"
+            }
+        ]
+    },
+    {
+        "RAW": "A PUBACK, PUBREC, PUBREL, or PUBCOMP packet MUST contain the same Packet Identifier as the PUBLISH packet that was originally sent.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": "1",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBACK",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBLISH",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": "1",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "A PUBACK, PUBREC, PUBREL, or PUBCOMP packet MUST contain the same Packet Identifier as the PUBLISH packet that was originally sent.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": "2",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBLISH",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": "2",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBREL",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBLISH",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": "2",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBCOMP",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBLISH",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": "2",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "A SUBACK and UNSUBACK MUST contain the Packet Identifier that was used in the corresponding SUBSCRIBE and UNSUBSCRIBE packet respectively.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "SUBSCRIBE",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "SUBACK",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "SUBSCRIBE",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "A SUBACK and UNSUBACK MUST contain the Packet Identifier that was used in the corresponding SUBSCRIBE and UNSUBSCRIBE packet respectively.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "UNSUBSCRIBE",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "UNSUBACK",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "UNSUBSCRIBE",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "After a Network Connection is established by a Client to a Server, the first packet sent from the Client to the Server MUST be a CONNECT packet.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "PacketIndex": 0
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "The SUBACK packet MUST have the same Packet Identifier as the SUBSCRIBE packet that it is acknowledging.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "SUBSCRIBE",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "SUBACK",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "SUBSCRIBE",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "The Server MUST respond to an UNSUBSCRIBE request by sending an UNSUBACK packet.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "UNSUBSCRIBE"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "UNSUBACK"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "The UNSUBACK packet MUST have the same Packet Identifier as the UNSUBSCRIBE packet. Even where no Topic Subscriptions are deleted, the Server MUST respond with an UNSUBACK.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "UNSUBSCRIBE"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "UNSUBACK",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "UNSUBSCRIBE",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "After sending a DISCONNECT packet the sender MUST NOT send any more MQTT Control Packets on that Network Connection.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "DISCONNECT"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "Qos": "Any",
+                "Action": "StopSending"
+            }
+        ]
+    },
+    {
+        "RAW": "After sending a DISCONNECT packet the sender MUST close the Network Connection.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "DISCONNECT"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 1 delivery protocol, the sender MUST treat the PUBLISH packet as “unacknowledged” until it has received the corresponding PUBACK packet from the receiver.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Qos", "Property": "Value", "Constraint": ["=", 1]},
+                "Qos": 1,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {"PacketName": "PUBACK"},
+                "Qos": 1,
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST treat the PUBLISH packet as “unacknowledged” until it has received the corresponding PUBREC packet from the receiver.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Qos",
+                    "Property": "Value",
+                    "Constraint": [
+                        "=",
+                        2
+                    ]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBREC"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST send a PUBREL packet when it receives a PUBREC packet from the receiver with a Reason Code value less than 0x80. This PUBREL packet MUST contain the same Packet Identifier as the original PUBLISH packet.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Qos",
+                    "Property": "Value",
+                    "Constraint": [
+                        "=",
+                        2
+                    ]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constrain": [
+                        "<",
+                        "0x80"
+                    ]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBREL",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBLISH",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST treat the PUBREL packet as “unacknowledged” until it has received the corresponding PUBCOMP packet from the receiver.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBREL",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constrain": "Unacknowledged"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBCOMP",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBREL",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST NOT re-send the PUBLISH once it has sent the corresponding PUBREL packet.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBREC"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBREL"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBREL",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": 2,
+                "Action": "StopSending"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the receiver MUST respond with a PUBREC containing the Packet Identifier from the incoming PUBLISH packet, having accepted ownership of the Application Message.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBLISH",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the receiver if it has sent a PUBREC with a Reason Code of 0x80 or greater, the receiver MUST treat any subsequent PUBLISH packet that contains that Packet Identifier as being a new Application Message.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constrain": [
+                        ">=",
+                        "0x80"
+                    ]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBREC",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": 2,
+                "Action": "NewProcess"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the receiver MUST respond to a PUBREL packet by sending a PUBCOMP packet containing the same Packet Identifier as the PUBREL.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBREL",
+                    "ParameterName": "Packet_Identifier"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBCOMP",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBREL",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "In the QoS 2 delivery protocol, the receiver After it has sent a PUBCOMP, the receiver MUST treat any subsequent PUBLISH packet that contains that Packet Identifier as being a new Application Message.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBCOMP",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constrain": [
+                        "=",
+                        [
+                            "PUBCOMP",
+                            "Packet_Identifier"
+                        ]
+                    ]
+                },
+                "Qos": 2,
+                "Action": "NewProcess"
+            }
+        ]
+    },
+    {
+        "RAW": "The Client MUST send PUBREL packets in the order in which the corresponding PUBREC packets were received (QoS 2 messages).",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "PUBREC"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBREL"
+                },
+                "Qos": 2,
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "The Client responds to an AUTH packet from the Server by sending a further AUTH packet. This packet MUST contain a Reason Code of 0x18 (Continue authentication).",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "AUTH"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "AUTH",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constrain": [
+                        "=",
+                        "0x18"
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "If the Client does not include an Authentication Method in the CONNECT, the Server MUST NOT send an AUTH packet, and it MUST NOT send an Authentication Method in the CONNACK packet.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "Authentication_Method",
+                    "Property": "Status",
+                    "Constrain": "UNSET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "AUTH"
+                },
+                "Qos": "Any",
+                "Action": "StopSending"
+            }
+        ]
+    },
+    {
+        "RAW": "If the Client does not include an Authentication Method in the CONNECT, the Server MUST NOT send an AUTH packet, and it MUST NOT send an Authentication Method in the CONNACK packet.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "Authentication_Method",
+                    "Property": "Status",
+                    "Constrain": "UNSET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Authentication_Method",
+                    "Property": "Status",
+                    "Constrain": "UNSET"
+                },
+                "Qos": "Any",
+                "Action": "StopSending"
+            }
+        ]
+    },
+    {
+        "RAW": "If the Client does not include an Authentication Method in the CONNECT, the Client MUST NOT send an AUTH packet to the Server.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "Authentication_Method",
+                    "Property": "Status",
+                    "Constrain": "UNSET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "AUTH"
+                },
+                "Qos": "Any",
+                "Action": "StopSending"
+            }
+        ]
+    },
+    {
+        "RAW": "The Server MUST acknowledge the CONNECT packet with a CONNACK packet containing a 0x00 (Success) Reason Code.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "ReturnCode",
+                    "Property": "Value",
+                    "Constrain": [
+                        "=",
+                        "0x00"
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "If the Server accepts a connection with Clean Start set to 1, the Server MUST set Session Present to 0 in the CONNACK packet in addition to setting a 0x00 (Success) Reason Code in the CONNACK packet.",
+        "Parameter": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "CleanStart",
+                    "Property": "Value",
+                    "Constrain": [
+                        "=",
+                        1
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo":[
+                    {
+                        "PacketName": "CONNACK",
+                        "ParameterName": "ReturnCode",
+                        "Property": "Value",
+                        "Constrain": [
+                            "=",
+                            "0x00"
+                        ]
+                    },
+                    {
+                        "PacketName": "CONNACK",
+                        "ParameterName": "Session_Present",
+                        "Property": "Value",
+                        "Constrain": [
+                            "=",
+                            0
+                        ]
+                    }
+                ],
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "If a Client receives a Maximum QoS from a Server, it MUST NOT send PUBLISH packets at a QoS level exceeding the Maximum QoS level specified.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Maximum_Qos",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Qos",
+                    "Property": "Value",
+                    "Constrain": [
+                        "<=",
+                        ["CONNACK", "Maximum_Qos"]
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "It MUST then process the CONNECT packet as if the Client had provided that unique ClientID, and MUST return the Assigned Client Identifier in the CONNACK packet.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "ClientId",
+                    "Property": "Length",
+                    "Constrain": ["=", 0]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Assigned_Client_Identifier",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "If a Server sends a CONNACK packet containing a Reason code of 0x80 or greater it MUST then close the Network Connection.",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "ReturnCode",
+                    "Property": "Value",
+                    "Constrain": [
+                        ">=",
+                        "0x80"
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP"
+            }
+        ]
+    },
+    {
+        "RAW": "If the Client connects using a zero length Client Identifier, the Server MUST respond with a CONNACK containing an Assigned Client Identifier. The Assigned Client Identifier MUST be a new Client Identifier not used by any other Session currently in the Server.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "ClientId",
+                    "Property": "Length",
+                    "Constrain": ["=", 0]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Assigned_Client_Identifier",
+                    "Property": "Value",
+                    "Constrain": "New"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "The Server MUST NOT send this property if it would increase the size of the CONNACK packet beyond the Maximum Packet Size specified by the Client.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "Maximum_Packet_Size",
+                    "Property": "Status",
+                    "Constrain": "SET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                        "PacketName": "CONNACK",
+                        "ParameterName": "ALL",
+                        "Property": "Length-Relation",
+                        "Constrain": [
+                            ">",
+                            [
+                                "CONNECT",
+                                "Maximum_Packet_Size"
+                            ]
+                        ]
+                },
+                "Qos": "Any",
+                "Action": "StopSending"
+            }
+        ]
+    },
 
 
 

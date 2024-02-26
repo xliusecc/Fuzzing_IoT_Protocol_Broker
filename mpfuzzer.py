@@ -36,6 +36,11 @@ def interaction_compliance_fuzzer():
     # 测试调度
         # 对于规范引导的变异，每一次发送数据包后解析response，判断合规性。
         # 对于随机变异，每一次发送数据包后记录response，通过优化算法评估参数价值
+
+
+
+    # 部分开发原则：
+        # 优先基于PacketInfo的Qos而不是外部的Qos
     pass
 
 
