@@ -530,6 +530,36 @@
         ]
     },
     {
+        "RAW": "The Client or Server MUST validate that reserved bits are set to 0. If they are not zero it sends a DISCONNECT packet with a Reason code of 0x81 (Malformed Packet).",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "ALL",
+                    "ParameterName": "Reserved_Bits",
+                    "Property": "Value",
+                    "Constrain": [
+                        "!=",
+                        0
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "DISCONNECT",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constrain": ["=", "0x81"]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
         "RAW": "After sending a DISCONNECT packet the sender MUST NOT send any more MQTT Control Packets on that Network Connection.",
         "Sequence": [
             {
@@ -1017,50 +1047,7 @@
             }
         ]
     },
-    {
-        "RAW": "If the Server accepts a connection with Clean Start set to 1, the Server MUST set Session Present to 0 in the CONNACK packet in addition to setting a 0x00 (Success) Reason Code in the CONNACK packet.",
-        "Parameter": [
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "CONNECT",
-                    "ParameterName": "CleanStart",
-                    "Property": "Value",
-                    "Constrain": [
-                        "=",
-                        1
-                    ]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Server",
-                "PacketInfo":[
-                    {
-                        "PacketName": "CONNACK",
-                        "ParameterName": "ReturnCode",
-                        "Property": "Value",
-                        "Constrain": [
-                            "=",
-                            "0x00"
-                        ]
-                    },
-                    {
-                        "PacketName": "CONNACK",
-                        "ParameterName": "Session_Present",
-                        "Property": "Value",
-                        "Constrain": [
-                            "=",
-                            0
-                        ]
-                    }
-                ],
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            }
-        ]
-    },
+
     {
         "RAW": "If a Client receives a Maximum QoS from a Server, it MUST NOT send PUBLISH packets at a QoS level exceeding the Maximum QoS level specified.",
         "Sequence": [
@@ -1201,15 +1188,6 @@
             }
         ]
     },
-
-
-
-
-
-
-
-
-
     {
     "RAW": "In the QoS 2 delivery protocol, the receiver if it has sent a PUBREC with a Reason Code of 0x80 or greater, the receiver MUST treat any subsequent PUBLISH packet that contains that Packet Identifier as being a new Application Message.",
     "Sequence": [

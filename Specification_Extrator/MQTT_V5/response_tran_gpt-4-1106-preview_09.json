@@ -2526,41 +2526,33 @@
             }
         ]
     },
-    {
+    {  ********************
         "RAW": "The Client or Server MUST validate that reserved bits are set to 0. If they are not zero it sends a DISCONNECT packet with a Reason code of 0x81 (Malformed Packet).",
-        "Parameter": [
+        "Sequence": [
             {
-                "Pre-Condition": [],
-                "Specification": [
-                    {
-                        "PacketName": "ALL",
-                        "ParameterName": "Reserved_Bits",
-                        "Property": "Value",
-                        "Constrain": [
-                            "=",
-                            0
-                        ]
-                    }
-                ],
-                "Specification": [
-                    {
-                        "PacketName": "ALL",
-                        "ParameterName": "Reserved_Bits",
-                        "Property": "Value",
-                        "Constrain": [
-                            "!=",
-                            0
-                        ]
-                    }
-                ],
-                "Specification": [
-                    {
-                        "PacketName": "DISCONNECT",
-                        "ParameterName": "Reason_Code",
-                        "Property": "Status",
-                        "Constrain": "SET"
-                    }
-                ]
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "ALL",
+                    "ParameterName": "Reserved_Bits",
+                    "Property": "Value",
+                    "Constrain": [
+                        "!=",
+                        0
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "DISCONNECT",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constrain": ["=", "0x81"]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
             }
         ]
     },
@@ -3861,7 +3853,7 @@
             }
         ]
     },
-    {
+    {   -----------------------
         "RAW": "If the value of Retain As Published subscription option is set to 0, the Server MUST set the RETAIN flag to 0 when forwarding an Application Message regardless of how the RETAIN flag was set in the received PUBLISH packet.",
         "Parameter": [
             {
@@ -3890,7 +3882,7 @@
             }
         ]
     },
-    {
+    {    --------------------------
         "RAW": "If the value of Retain As Published subscription option is set to 1, the Server MUST set the RETAIN flag equal to the RETAIN flag in the received PUBLISH packet.",
         "Parameter": [
             {
@@ -3922,7 +3914,7 @@
             }
         ]
     },
-    {
+    {    --------------------------
         "RAW": "The Topic Name in a PUBLISH packet sent by a Server to a subscribing Client MUST match the Subscription’s Topic Filter.",
         "Parameter": [
             {
@@ -3951,7 +3943,7 @@
             }
         ]
     },
-    {
+    {   -----------------
         "RAW": "A Server MUST send the Payload Format Indicator unaltered to all subscribers receiving the message.",
         "Parameter": [
             {
@@ -3967,7 +3959,7 @@
             }
         ]
     },
-    {
+    {   --------------------------
         "RAW": "If the Message Expiry Interval has passed and the Server has not managed to start onward delivery to a matching subscriber, then it MUST delete the copy of the message for that subscriber.",
         "Parameter": [
             {
@@ -3990,7 +3982,7 @@
             }
         ]
     },
-    {
+    {   ------------------------
         "RAW": "The PUBLISH packet sent to a Client by the Server MUST contain a Message Expiry Interval set to the received value minus the time that the message has been waiting in the Server.",
         "Parameter": [
             {
@@ -4013,7 +4005,7 @@
             }
         ]
     },
-    {
+    {   ---------------------------
         "RAW": "The Server MUST send the Response Topic unaltered to all subscribers receiving the Application Message.",
         "Parameter": [
             {
@@ -4029,7 +4021,7 @@
             }
         ]
     },
-    {
+    {   --------------------
         "RAW": "The Server MUST send the Correlation Data unaltered to all subscribers receiving the Application Message.",
         "Parameter": [
             {
