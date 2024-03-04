@@ -228,6 +228,13 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
         self.add_state(self.AUTH)
         self.add_state(self.CCASP)
 
+        self.add_transition(self.Init_Phase, self.CONNECT)
+        self.add_transition(self.CONNECT, self.CONNACK)
+        self.add_transition(self.CONNACK, self.Exit_Phase)
+        self.add_transition(self.CONNECT, self.AUTH)
+        self.add_transition(self.AUTH, self.AUTH)
+        self.add_transition(self.AUTH, self.CONNACK)
+
     def get_packet(self, packet_name):
         if packet_name == "CONNECT":
             return self.CONNECT
@@ -275,7 +282,6 @@ class MQTT_PING_Phase(Basic_Phase_Model):
 class MQTT_Publish_Phase(Basic_Phase_Model):
     def __init__(self) -> None:
         super().__init__()
-        # self.qos = qos
 
         self.Init_Phase = Phase_Init()
         self.Exit_Phase = Phase_Exit()
@@ -297,7 +303,7 @@ class MQTT_Publish_Phase(Basic_Phase_Model):
         self.add_transition(self.Init_Phase, self.PUBLISH, qos=1)
         self.add_transition(self.PUBLISH, self.PUBACK, qos=1)
         self.add_transition(self.PUBACK, self.Exit_Phase, qos=1)
-        # elif qos == 2:
+
         self.add_state(self.PUBREC)
         self.add_state(self.PUBREL)
         self.add_state(self.PUBCOMP)
@@ -415,6 +421,9 @@ class MQTT_Disconnect_Phase(Basic_Phase_Model):
         self.add_state(self.CCASP)
         self.add_state(self.Exit_Phase)
 
+        self.add_transition(self.Init_Phase, self.DISCONNECT)
+        self.add_transition(self.DISCONNECT, self.Exit_Phase)
+
     def get_packet(self, packet_name):
         if packet_name == "DISCONNECT":
             return self.DISCONNECT
@@ -434,6 +443,8 @@ class Any_Phase(Basic_Phase_Model):
         self.add_state(self.Init_Phase)
         self.add_state(self.Exit_Phase)
         self.add_state(self.CCASP)
+
+        self.add_transition(self.Init_Phase, self.Exit_Phase)
 
     def get_packet(self, packet_name):
         if packet_name == "CCASP":
