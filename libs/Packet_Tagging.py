@@ -88,15 +88,24 @@ class Phase_CCASP(MQTT_PACKET):
 
 
 class MQTT_Triger(MQTT_PACKET):
-    triger_num = 0
-    def __init__(self, qos=0, mode="compliance", constraint=None, triger_num=None):
+    trigger_num = 0
+    def __init__(self, qos=0, mode="compliance", constraint=None, triger_num=None, constraint_token=None):
         super().__init__()
         self.qos = qos
         self.constraint = constraint
-        self.triger_num = triger_num
+        self.constraint_token = constraint_token
+        self.trigger_num = triger_num
         self.mode = mode   # compliance/mutated
-        name = f'{self.triger_num}\n'
-        self.name = name + 'Qos:' + str(self.qos)
+        self.set_name()
+
+        if mode == "compliance":
+            self.priority = config["mutation-settings"]["trigger_priority"]["compliance"]
+        else:
+            self.priority = config["mutation-settings"]["trigger_priority"]["mutated"]
+
+    def set_name(self):
+        name = f'{self.constraint_token}\n'
+        self.name = f'{self.trigger_num}\n' + name + 'Qos:' + str(self.qos)
         if self.constraint is not None:
             if isinstance(self.constraint, dict):
                 for key, value in self.constraint.items():
@@ -108,11 +117,6 @@ class MQTT_Triger(MQTT_PACKET):
                     self.name += '\n'
         else:
             self.name += ('\n' + (self.mode))
-
-        if mode == "compliance":
-            self.priority = config["mutation-settings"]["trigger_priority"]["compliance"]
-        else:
-            self.priority = config["mutation-settings"]["trigger_priority"]["mutated"]
 
     def trigger_name(self):
         return self.name

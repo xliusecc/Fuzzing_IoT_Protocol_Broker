@@ -1,7 +1,7 @@
 import random
-
 import graphviz
 import json
+import string
 
 # from .Packet_Tagging import MQTT_PUBLISH, MQTT_PUBACK, MQTT_PUBREC, MQTT_PUBREL, MQTT_PUBCOMP, Phase_Exit
 try:
@@ -45,6 +45,12 @@ def get_mqtt_phase(message_type):
             return phase
     return "Unknown"
 
+def generate_token():
+    # 生成包含大小写字母和数字的所有可用字符
+    alphabet = string.ascii_letters + string.digits
+    # 生成一个随机的长度为10的token
+    token = ''.join(random.choice(alphabet) for i in range(10))
+    return token
 
 # 基本模型主要定义：
 # 不通过Qos下的状态转换
@@ -71,25 +77,28 @@ class Basic_Phase_Model:
 
     #     self.triggers[trigger_name] = triger_obj
 
-    def add_transition(self, from_state, to_state, qos=None, constraint=None):
+    def add_transition(self, from_state, to_state, qos=None, constraint=None, constraint_token=None):
         if qos is None:
             qos = to_state.qos
 
         if constraint is None:
             mode = "compliance"
-            triger_num = None
+            # triger_num = None
         else:
             mode = "mutated"
-            MQTT_Triger.triger_num += 1
-            triger_num = MQTT_Triger.triger_num
+
+        MQTT_Triger.trigger_num += 1
+        triger_num = MQTT_Triger.trigger_num
         
-        triger_obj = MQTT_Triger(qos=qos, mode=mode, constraint=constraint, triger_num=triger_num)
+        trigger_obj = MQTT_Triger(qos=qos, mode=mode, constraint=constraint, triger_num=triger_num, constraint_token=constraint_token)
 
         if from_state not in self.transitions:
             self.transitions[from_state] = {}
-        self.transitions[from_state][triger_obj.trigger_name()] = to_state
+        self.transitions[from_state][trigger_obj.trigger_name()] = to_state
 
-        self.triggers[triger_obj.trigger_name()] = triger_obj
+        self.triggers[trigger_obj.trigger_name()] = trigger_obj
+
+        return trigger_obj
 
     def set_state(self, state_name):
         if state_name in self.states:
@@ -118,16 +127,23 @@ class Basic_Phase_Model:
         # Add transitions
         for from_state, triggers in self.transitions.items():
             for trigger, to_state in triggers.items():
-                try:
-                    if "Object" in trigger:
-                        dot.edge(from_state.state_name(), to_state.state_name(), label=trigger, color='red')
-                    else:
-                        dot.edge(from_state.state_name(), to_state.state_name(), label=trigger, color='green')
-                except:
-                    print(from_state)
-                    print(to_state)
-                    print(trigger)
-                    exit(1)
+                trigger_obj = self.triggers[trigger]
+                # try:
+                #     if trigger_obj.constraint == "compliance":
+                #         dot.edge(from_state.state_name(), to_state.state_name(), label=trigger_obj.constraint, color='green')
+                #     else:
+                #         dot.edge(from_state.state_name(), to_state.state_name(), label=trigger_obj.constraint, color='red')
+                # except:
+                #     print(from_state)
+                #     print(to_state)
+                #     print(trigger)
+                #     print(trigger_obj.constraint)
+                #     exit(1)
+                if trigger_obj.mode == "compliance":
+                    dot.edge(from_state.state_name(), to_state.state_name(), label=str(trigger_obj.constraint),
+                             color='green')
+                else:
+                    dot.edge(from_state.state_name(), to_state.state_name(), label=str(trigger_obj.constraint), color='red')
                 # if "Object" in trigger:
                 #     dot.edge(from_state.state_name(), to_state.state_name(), label=trigger, color='red')
                 # else:
@@ -201,14 +217,25 @@ class Basic_Phase_Model:
         return random.choice(triggers_list)
 
     def model_correction(self):
-        for trigger_name, trigger_obj in self.triggers.items():
+        temp_trigger_dict = self.triggers.copy()
+        for trigger_name, trigger_obj in temp_trigger_dict.items():
             if isinstance(trigger_obj.constraint, list):
                 # 获指向src节点的普通边
                 src_state = self.get_states_from_trigger(trigger_obj)[0]
                 triggers_to_src_state = self.get_triggers_to_state(src_state)
                 for trigger in triggers_to_src_state:
                     if trigger.mode == "compliance":
-                        trigger.constraint = trigger_obj.constraint[0]
+                        new_constraint = trigger_obj.constraint[0]
+                        trigger_obj.constraint = trigger_obj.constraint[1]
+                        # trigger_obj.set_name()
+                        new_dist_state = src_state
+                        new_src_state = self.get_states_from_trigger(trigger)[0]
+                        new_trigger = self.add_transition(new_src_state, new_dist_state, qos=trigger_obj.qos, constraint=new_constraint, constraint_token=trigger_obj.constraint_token)
+                        print(f"{trigger_obj.trigger_num} -> {new_trigger.trigger_num}")
+                        break
+
+                    else:
+                        continue
 
 class MQTT_Auth_Phase(Basic_Phase_Model):
     def __init__(self):
@@ -499,7 +526,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         self.add_transition(self.Init_Phase, self.Any_Phase)
         self.add_transition(self.Any_Phase, self.Exit_Phase)
 
-    def add_transition(self, from_state, to_state, qos=None, constraint=None):
+    def add_transition(self, from_state, to_state, qos=None, constraint=None, constraint_token=None):
         if (type(from_state).__name__ == "MQTT_PACKETS_PHASE" and type(to_state).__name__ == "MQTT_PACKETS_PHASE") or \
                 type(from_state).__name__ == "Phase_Init" or \
                 type(to_state).__name__ == "Phase_Exit":
@@ -536,9 +563,10 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 if current_phase is None:
                     print(from_state_phase_key)   # debug info
                     exit("1111111111111")
-                current_phase.packet_phase_obj.add_transition(from_state, to_state, qos=qos, constraint=constraint)
+                current_phase.packet_phase_obj.add_transition(from_state, to_state, qos=qos, constraint=constraint, constraint_token=constraint_token)
 
             else:
+                # 在过程间交互图上增加边
                 if from_state == "Any":
                     from_state_phase = self.Any_Phase.get_phase()
                 else:
@@ -603,6 +631,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         return constraint
 
     def trigger_parser(self, spec):
+        constraint_token = generate_token()
         for index in range(len(spec["Sequence"]) - 1):
             if spec["Sequence"][index]["PacketInfo"]["PacketName"] == "ALL" and spec["Sequence"][index]["Action"] == "SendingPacket":
                 # 这里硬编码了
@@ -629,7 +658,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                     constraint.append(self.extract_constraint(spec["Sequence"][index+1]))
 
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
-                self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
+                self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint, constraint_token=constraint_token)
 
             elif spec["Sequence"][index]["Action"] == "SendingPacket" and spec["Sequence"][index+1]["Action"] == "CCASP":
                 from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
@@ -639,7 +668,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 constraint = self.extract_constraint(spec["Sequence"][index])
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
 
-                self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
+                self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint, constraint_token=constraint_token)
 
             elif spec["Sequence"][index]["Action"] == "SendingPacket" and spec["Sequence"][index + 1]["Action"] == "NewProcess":
                 from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
@@ -651,7 +680,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 constraint.append(self.extract_constraint(spec["Sequence"][index+1]))
 
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
-                self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint)
+                self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint, constraint_token=constraint_token)
 
     def interaction_json_parser(self):
         pass
@@ -724,14 +753,36 @@ if __name__ == "__main__":
     specs = load_sequence_constraint('../sequence_constraint.json')
     for spec in specs:
         print(spec["RAW"])
+        # if spec["RAW"] == "The Server MUST process a second CONNECT packet sent from a Client as a Protocol Error and close the Network Connection.":
         m.trigger_parser(spec)
-    m.generate_dot_file("../imgs/phase_test_image")
-    m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img")
-    m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img")
-    m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img")
-    m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img")
-    m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img")
-    m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img")
+    # for statename, state in m.Publish_Phase.get_phase().states.items():
+    #     print(statename)
+    #     print(m.Publish_Phase.get_phase().get_predecessors(state))
+    # m.generate_dot_file("../imgs/phase_test_image")
+    # m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img")
+    # m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img")
+    # m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img")
+    # m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img")
+    # m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img")
+    # m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img")
+
+    m.Auth_Phase.get_phase().model_correction()
+    m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
+    print("-------------------")
+    m.Publish_Phase.get_phase().model_correction()
+    m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img_corrected")
+    print("-------------------")
+    m.Ping_Phase.get_phase().model_correction()
+    m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img_corrected")
+    print("-------------------")
+    m.Subscribe_Phase.get_phase().model_correction()
+    m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img_corrected")
+    print("-------------------")
+    m.Unsubscribe_Phase.get_phase().model_correction()
+    m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img_corrected")
+    print("-------------------")
+    m.Disconnect_Phase.get_phase().model_correction()
+    m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img_corrected")
 
     # for i in m.get_triggers_between_states(m.Auth_Phase, m.Publish_Phase):
     #     print(i.trigger_name())
