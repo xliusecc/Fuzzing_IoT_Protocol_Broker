@@ -52,6 +52,15 @@ def generate_token():
     token = ''.join(random.choice(alphabet) for i in range(10))
     return token
 
+def dict_pprint(dict):
+    if dict is None:
+        return str(dict)
+    # 将dict转化为string，每组键值对占一行
+    optimized_str = ""
+    for key, value in dict.items():
+        optimized_str += f"{key}: {value}\n"
+    return optimized_str
+
 # 基本模型主要定义：
 # 不通过Qos下的状态转换
 # 节点：不同Qos的数据包【参数未初始化】
@@ -140,10 +149,11 @@ class Basic_Phase_Model:
                 #     print(trigger_obj.constraint)
                 #     exit(1)
                 if trigger_obj.mode == "compliance":
-                    dot.edge(from_state.state_name(), to_state.state_name(), label=str(trigger_obj.constraint),
+                    dot.edge(from_state.state_name(), to_state.state_name(), label=str(trigger_obj.trigger_num) + "\n" + dict_pprint(trigger_obj.constraint),
                              color='green')
                 else:
-                    dot.edge(from_state.state_name(), to_state.state_name(), label=str(trigger_obj.constraint), color='red')
+                    dot.edge(from_state.state_name(), to_state.state_name(), label=str(trigger_obj.trigger_num) + "\n" + dict_pprint(trigger_obj.constraint),
+                             color='red')
                 # if "Object" in trigger:
                 #     dot.edge(from_state.state_name(), to_state.state_name(), label=trigger, color='red')
                 # else:
@@ -217,6 +227,7 @@ class Basic_Phase_Model:
         return random.choice(triggers_list)
 
     def model_correction(self):
+        # 处理有两条constraint的边
         temp_trigger_dict = self.triggers.copy()
         for trigger_name, trigger_obj in temp_trigger_dict.items():
             if isinstance(trigger_obj.constraint, list):
@@ -236,6 +247,34 @@ class Basic_Phase_Model:
 
                     else:
                         continue
+
+        # 处理指向CCASP的边
+        triggers_to_ccasp = self.get_triggers_to_state(self.states["Phase_CCASP"])
+        for trigger_obj in triggers_to_ccasp:
+            # 获取指向CCASP的边的源节点
+            src_state = self.get_states_from_trigger(trigger_obj)[0]
+            print(src_state.state_name())
+            triggers_to_src_state = self.get_triggers_to_state(src_state)
+            # print(triggers_to_src_state)
+
+            state_to_src_state = []
+            for trigger in triggers_to_src_state:
+                if trigger.mode == "compliance":
+                    state_to_src_state.append(self.get_states_from_trigger(trigger)[0])
+            state_to_src_state = list(set(state_to_src_state))
+            print(state_to_src_state)
+
+            # 获取源节点的所有前向节点
+            # state_to_src_state = set(self.get_predecessors(src_state))
+            # if len(state_to_src_state) == 1:
+            for new_src_state in state_to_src_state:
+                # new_src_state = list(state_to_src_state)[0]
+                new_dist_state = self.states["Phase_CCASP"]
+                new_trigger = self.add_transition(new_src_state, new_dist_state, qos=trigger_obj.qos, constraint=trigger_obj.constraint, constraint_token=trigger_obj.constraint_token)
+                print(f"CCASP: {trigger_obj.trigger_num} -> {new_trigger.trigger_num}")
+
+            del self.transitions[src_state][trigger_obj.trigger_name()]
+
 
 class MQTT_Auth_Phase(Basic_Phase_Model):
     def __init__(self):
@@ -766,21 +805,27 @@ if __name__ == "__main__":
     # m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img")
     # m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img")
 
+    print("Auth_Phase")
     m.Auth_Phase.get_phase().model_correction()
     m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
     print("-------------------")
+    print("Publish_Phase")
     m.Publish_Phase.get_phase().model_correction()
     m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img_corrected")
     print("-------------------")
+    print("Ping_Phase")
     m.Ping_Phase.get_phase().model_correction()
     m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img_corrected")
     print("-------------------")
+    print("Subscribe_Phase")
     m.Subscribe_Phase.get_phase().model_correction()
     m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img_corrected")
     print("-------------------")
+    print("Unsubscribe_Phase")
     m.Unsubscribe_Phase.get_phase().model_correction()
     m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img_corrected")
     print("-------------------")
+    print("Disconnect_Phase")
     m.Disconnect_Phase.get_phase().model_correction()
     m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img_corrected")
 
