@@ -117,9 +117,10 @@ class Basic_Phase_Model:
 
     def trigger(self, trigger):
         # print(self.current_state.state_name())
-        if self.current_state and trigger in self.transitions[self.current_state.state_name()]:
-            next_state = self.transitions[self.current_state.state_name()][trigger]
-            self.set_state(next_state)
+        print(trigger.trigger_name())
+        if self.current_state and trigger.trigger_name() in self.transitions[self.current_state]:
+            next_state = self.transitions[self.current_state][trigger.trigger_name()]
+            self.set_state(next_state.state_name())
         else:
             print(f"Invalid transition for trigger '{trigger}' in current state '{self.current_state.state_name()}'.")
 
@@ -217,11 +218,13 @@ class Basic_Phase_Model:
                     states.append(to_state)
         return states
 
-    def get_next_trigger(self, current_state):
+    def get_next_trigger(self, current_state, trigger_token=None):
         triggers = self.get_trigger(current_state)
         triggers_list = []
         for trigger_name, to_state in triggers.items():
             trigger_obj = self.triggers[trigger_name]
+            if trigger_token is not None and trigger_obj.constraint_token == trigger_token:
+                return trigger_obj
             for i in range(trigger_obj.priority):
                 triggers_list.append(trigger_obj)
         return random.choice(triggers_list)
@@ -237,7 +240,8 @@ class Basic_Phase_Model:
                 for trigger in triggers_to_src_state:
                     if trigger.mode == "compliance":
                         new_constraint = trigger_obj.constraint[0]
-                        trigger_obj.constraint = trigger_obj.constraint[1]
+                        # trigger_obj.constraint = trigger_obj.constraint[1]
+                        self.triggers[trigger_name].constraint = trigger_obj.constraint[1]
                         # trigger_obj.set_name()
                         new_dist_state = src_state
                         new_src_state = self.get_states_from_trigger(trigger)[0]
@@ -253,7 +257,7 @@ class Basic_Phase_Model:
         for trigger_obj in triggers_to_ccasp:
             # 获取指向CCASP的边的源节点
             src_state = self.get_states_from_trigger(trigger_obj)[0]
-            print(src_state.state_name())
+            # print(src_state.state_name())
             triggers_to_src_state = self.get_triggers_to_state(src_state)
             # print(triggers_to_src_state)
 
@@ -262,7 +266,7 @@ class Basic_Phase_Model:
                 if trigger.mode == "compliance":
                     state_to_src_state.append(self.get_states_from_trigger(trigger)[0])
             state_to_src_state = list(set(state_to_src_state))
-            print(state_to_src_state)
+            # print(state_to_src_state)
 
             # 获取源节点的所有前向节点
             # state_to_src_state = set(self.get_predecessors(src_state))
@@ -628,9 +632,6 @@ class MQTT_Interprocedual(Basic_Phase_Model):
 
                 self.triggers[triger_obj.trigger_name()] = triger_obj
 
-    def generate_interaction(self):
-        pass
-
     def constraint_key_to_packet_obj(self, from_state_key_string, to_state_key_string = None):
 
         MQTT_Packet = {
@@ -721,33 +722,72 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
                 self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint, constraint_token=constraint_token)
 
-    def interaction_json_parser(self):
-        pass
-
-    def generate_mqtt_in_phase_interaction(self, trigger):
+    def generate_mqtt_in_phase_interaction(self, phase_state_obj, init_constraint=None, exit_constraint=None):
         """
-        在Phase内部遍历模型，返回Phase内的交互信息。
-        {
-            “Object”: "",
-            "Parameters": {
-                xxxx
-            }
-        }
+        在Phase内部遍历模型，返回Phase内的trigger列表。
         """
-        current_phase_obj = self.current_state.packet_phase_obj
-        if trigger.mode == "phase_to_phase":
+        in_phase_mqtt_messages = []
+        in_phase_state = phase_state_obj.get_phase()
+        if init_constraint is None:
             # 从Init开始
-            current_phase_obj.set_state("Init_Phase")
-            while current_phase_obj.current_state != current_phase_obj.states["Exit_Phase"] and \
-                    current_phase_obj.current_state != current_phase_obj.states["CCASP"]:
-                trigger = current_phase_obj.get_next_trigger(current_phase_obj.current_state)
-                current_phase_obj.trigger(trigger)
-                # 生成交互信息
-                # self.mqtt_triggers.append()
-
+            in_phase_state.set_state("Phase_Init")
         else:
-            # 从Trigger中constraint中获取起始状态
-            pass
+            # TODO: 修正constraint -> Phase_Name
+            in_phase_state.set_state(init_constraint)
+            in_phase_mqtt_messages.append(init_constraint)
+
+        trigger = in_phase_state.get_next_trigger(in_phase_state.current_state)
+        in_phase_state.trigger(trigger)
+        in_phase_mqtt_messages.append(trigger)
+
+        if exit_constraint is None:
+            while in_phase_state.current_state is not in_phase_state.states["Phase_Exit"] and \
+                    in_phase_state.current_state is not in_phase_state.states["Phase_CCASP"]:
+                trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, trigger_token=trigger.constraint_token)
+                in_phase_state.trigger(trigger)
+                # 生成交互信息
+                in_phase_mqtt_messages.append(trigger)
+            return in_phase_mqtt_messages
+        else:
+            in_phase_exit_state = in_phase_state.states[exit_constraint]
+            # 存储所有路径
+            paths = []
+            # 存储当前路径
+            path = []
+
+            def dfs(current_state):
+                # 如果当前状态是结束状态，则将当前路径添加到路径列表中
+                if current_state == in_phase_exit_state:
+                    # 复制路径并添加到路径列表中
+                    paths.append(list(path))
+                    return
+
+                # 遍历当前状态的所有后继状态
+                for trigger_name, next_state in self.transitions[current_state].items():
+                    # 获取触发器对象
+                    trigger_obj = self.triggers[trigger_name]
+                    # 检查触发器的mode属性是否为"compliance"
+                    if trigger_obj.mode == "compliance":
+                        # 将触发器添加到路径中
+                        path.append(trigger_obj)
+                        # 递归调用DFS
+                        dfs(next_state)
+                        # 回溯，移除触发器
+                        path.pop()
+
+            # 从开始状态开始DFS
+            print("---------start dfs----------")
+            dfs(in_phase_state.current_state)
+
+            print(paths)
+            select_path = random.choice(paths)
+            print(select_path)
+
+            # for trigger in select_path:
+            #     in_phase_state.trigger(trigger)
+            #     in_phase_mqtt_messages.append(trigger.constraint)
+
+            return in_phase_mqtt_messages.append(select_path)
 
     def generate_mqtt_sequence(self):
         """
@@ -759,16 +799,29 @@ class MQTT_Interprocedual(Basic_Phase_Model):
             }
         }
         """
-        current_state = self.set_state("Init_Phase")
-        self.mqtt_triggers = []
+        self.set_state("Phase_Init")
+        mqtt_messages = []
+
+        trigger = self.get_next_trigger(self.current_state)
+        # 触发转换
+        self.trigger(trigger)
+        mqtt_messages.append(self.generate_mqtt_in_phase_interaction(self.current_state))
+
         # 遍历模型，直到curent_state为Exit_Phase
-        while self.current_state != self.states["Exit_Phase"]:
+        while self.current_state != self.states["Phase_Exit"]:
+            if trigger.mode == "phase_to_phase":
+                mqtt_messages.append(self.generate_mqtt_in_phase_interaction(self.current_state))
+            else:
+                mqtt_messages[-1] = self.generate_mqtt_in_phase_interaction(self.current_state, exit_constraint=trigger.source_packet_constraint)
+                mqtt_messages.append(self.generate_mqtt_in_phase_interaction(self.current_state, init_constraint=trigger.dist_packet_constraint))
+
             # 选择一个触发器
-            trigger = self.get_next_trigger(current_state)
+            trigger = self.get_next_trigger(self.current_state)
+            # print(trigger.trigger_name())
             # 触发转换
             self.trigger(trigger)
-            # 判断是Phase还是Init/Exit
 
+        return mqtt_messages
 
 
 def load_sequence_constraint(constraint_path='./sequence_constraint.json'):
@@ -807,27 +860,29 @@ if __name__ == "__main__":
 
     print("Auth_Phase")
     m.Auth_Phase.get_phase().model_correction()
-    m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
+    # m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
     print("-------------------")
     print("Publish_Phase")
     m.Publish_Phase.get_phase().model_correction()
-    m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img_corrected")
+    # m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img_corrected")
     print("-------------------")
     print("Ping_Phase")
     m.Ping_Phase.get_phase().model_correction()
-    m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img_corrected")
+    # m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img_corrected")
     print("-------------------")
     print("Subscribe_Phase")
     m.Subscribe_Phase.get_phase().model_correction()
-    m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img_corrected")
+    # m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img_corrected")
     print("-------------------")
     print("Unsubscribe_Phase")
     m.Unsubscribe_Phase.get_phase().model_correction()
-    m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img_corrected")
+    # m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img_corrected")
     print("-------------------")
     print("Disconnect_Phase")
     m.Disconnect_Phase.get_phase().model_correction()
-    m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img_corrected")
+    # m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img_corrected")
+
+    print(m.generate_mqtt_sequence())
 
     # for i in m.get_triggers_between_states(m.Auth_Phase, m.Publish_Phase):
     #     print(i.trigger_name())

@@ -797,42 +797,7 @@
             }
         ]
     },
-    {
-        "RAW": "In the QoS 2 delivery protocol, the receiver if it has sent a PUBREC with a Reason Code of 0x80 or greater, the receiver MUST treat any subsequent PUBLISH packet that contains that Packet Identifier as being a new Application Message.",
-        "Sequence": [
-            {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "PUBREC",
-                    "ParameterName": "Reason_Code",
-                    "Property": "Value",
-                    "Constrain": [
-                        ">=",
-                        "0x80"
-                    ]
-                },
-                "Qos": 2,
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "PUBLISH",
-                    "ParameterName": "Packet_Identifier",
-                    "Property": "Relation",
-                    "Constrain": [
-                        "=",
-                        [
-                            "PUBREC",
-                            "Packet_Identifier"
-                        ]
-                    ]
-                },
-                "Qos": 2,
-                "Action": "NewProcess"
-            }
-        ]
-    },
+
     {
         "RAW": "In the QoS 2 delivery protocol, the receiver MUST respond to a PUBREL packet by sending a PUBCOMP packet containing the same Packet Identifier as the PUBREL.",
         "Sequence": [
@@ -1185,33 +1150,6 @@
                 },
                 "Qos": "Any",
                 "Action": "StopSending"
-            }
-        ]
-    },
-    {
-    "RAW": "In the QoS 2 delivery protocol, the receiver if it has sent a PUBREC with a Reason Code of 0x80 or greater, the receiver MUST treat any subsequent PUBLISH packet that contains that Packet Identifier as being a new Application Message.",
-    "Sequence": [
-            {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "PUBREC",
-                    "ParameterName": "Reason_Code",
-                    "Property": "Value",
-                    "Constraint": [">=", "0x80"]
-                },
-                "Qos": 2,
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Client",
-                "PacketInfo":{
-                    "PacketName": "PUBLISH",
-                    "ParameterName": "Packet_Identifier",
-                    "Property": "Relation",
-                    "Constraint": ["=", ["PUBREC", "Packet_Identifier"]]
-                },
-                "Qos": 2,
-                "Action": "NewProcess"
             }
         ]
     }

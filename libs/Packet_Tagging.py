@@ -127,6 +127,8 @@ class Phase_Triger(MQTT_PACKET):
     def __init__(self, name='phase_to_phase', source_packet_constraint=None, dist_packet_constraint=None):  # or phase_to_packet
         super().__init__()
         self.mode = name
+        self.source_packet_constraint = source_packet_constraint
+        self.dist_packet_constraint = dist_packet_constraint
         if name == "phase_to_phase":
             self.name = name + str(Phase_Triger.trigger_num)
             self.priority = config["mutation-settings"]["trigger_priority"]["phase_to_phase"]
