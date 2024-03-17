@@ -121,6 +121,10 @@ class MQTT_Triger(MQTT_PACKET):
     def trigger_name(self):
         return self.name
 
+    def trigger_parser(self):
+        # 如果为合规边，返回None，否则返回解析后的数据包约束
+        pass
+
 
 class Phase_Triger(MQTT_PACKET):
     trigger_num = 0

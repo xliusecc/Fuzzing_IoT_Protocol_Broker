@@ -823,6 +823,20 @@ class MQTT_Interprocedual(Basic_Phase_Model):
 
         return mqtt_messages
 
+    def build_interprocedual_model(self, specification_json_path="../sequence_constraint.json"):
+        specifications = load_sequence_constraint(specification_json_path)
+        for spec_item in specifications:
+            self.trigger_parser(spec_item)
+
+        # correct model
+        self.Auth_Phase.get_phase().model_correction()
+        self.Publish_Phase.get_phase().model_correction()
+        self.Ping_Phase.get_phase().model_correction()
+        self.Subscribe_Phase.get_phase().model_correction()
+        self.Unsubscribe_Phase.get_phase().model_correction()
+        self.Disconnect_Phase.get_phase().model_correction()
+
+
 
 def load_sequence_constraint(constraint_path='./sequence_constraint.json'):
     with open(constraint_path) as f:

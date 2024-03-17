@@ -159,7 +159,6 @@ def start_parser():
     print("Sequence Failure Conversion Result: ", sequence_failure_conversion)
 
 
-
 def packet_property_tagging(Packet_Property):
     tagging_dict = {}
     for constraint in Packet_Property:
