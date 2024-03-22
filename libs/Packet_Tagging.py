@@ -1,21 +1,3 @@
-# from mqtt_coder.connect import Connect
-# from mqtt_coder.connack import Connack
-# from mqtt_coder.publish import Publish
-# from mqtt_coder.puback import Puback
-# from mqtt_coder.pubrec import Pubrec
-# from mqtt_coder.pubrel import Pubrel
-# from mqtt_coder.pubcomp import Pubcomp
-# from mqtt_coder.subscribe import Subscribe
-# from mqtt_coder.suback import Suback
-# from mqtt_coder.unsubscribe import Unsubscribe
-# from mqtt_coder.unsuback import Unsuback
-# from mqtt_coder.pingreq import Pingreq
-# from mqtt_coder.pingresp import Pingresp
-# from mqtt_coder.disconnect import Disconnect
-# from mqtt_coder.auth import Auth
-
-# from libs.Specification_Parser import *
-
 import json
 # import random
 # from func_timeout import func_set_timeout
@@ -89,13 +71,41 @@ class Phase_CCASP(MQTT_PACKET):
 
 class MQTT_Triger(MQTT_PACKET):
     trigger_num = 0
-    def __init__(self, qos=0, mode="compliance", constraint=None, triger_num=None, constraint_token=None):
+    def __init__(self, qos=None, mode="compliance", sending_obj=None, to_state=None, constraint=None, triger_num=None, constraint_token=None):
         super().__init__()
         self.qos = qos
         self.constraint = constraint
         self.constraint_token = constraint_token
         self.trigger_num = triger_num
         self.mode = mode   # compliance/mutated
+        self.to_state = to_state
+
+
+        if to_state.state_name() != "Phase_Exit":
+            if sending_obj is None:
+                if "Object" in self.constraint:
+                    self.action_obj = self.constraint["Object"]
+                elif self.constraint["PacketName"] in ["PUBLISH", "PUBREL", "SUBSCRIBE", "UNSUBSCRIBE", "CONNECT", "DISCONNECT", "PINGREQ"]:
+                    self.action_obj = "CLIENT"
+                elif self.constraint["PacketName"] in ["CONNACK", "PUBACK", "PUBREC", "PUBCOMP", "SUBACK", "UNSUBACK", "PINGRESP"]:
+                    self.action_obj = "SERVER"
+                else:
+                    self.action_obj = None
+            else:
+                self.action_obj = sending_obj
+
+        # setting qos form constraint
+        if self.constraint is not None:
+            try:
+                if isinstance(self.constraint, list):
+                    self.qos = self.constraint[0]["Qos"]
+                elif isinstance(self.constraint, dict):
+                    self.qos = self.constraint["Qos"]
+                else:
+                    self.qos = None
+            except KeyError:
+                self.qos = "Any"
+
         self.set_name()
 
         if mode == "compliance":
@@ -121,9 +131,29 @@ class MQTT_Triger(MQTT_PACKET):
     def trigger_name(self):
         return self.name
 
-    def trigger_parser(self):
-        # 如果为合规边，返回None，否则返回解析后的数据包约束
-        pass
+    def get_trigger(self):
+        """
+        如果为合规边，返回None，否则返回解析后的数据包约束
+        """
+
+        if self.mode == "compliance":
+            return {
+                "Object": self.action_obj,
+                "Mode": self.mode,
+                "Qos": self.qos,
+                "PacketInfo": self.to_state.get_packetname()
+                # "PacketInfo": self.to_state
+            }
+        else:
+            constraint = self.constraint.copy()
+            del constraint["Object"]
+            # del constraint[""]
+            return {
+                "Object": self.action_obj,
+                "Mode": self.mode,
+                "Qos": self.qos,
+                "PacketInfo": constraint
+            }
 
 
 class Phase_Triger(MQTT_PACKET):
@@ -156,12 +186,18 @@ class MQTT_CONNECT(MQTT_PACKET):
         self.parameters = parameters
         self.action_obj = action_obj
 
+    def get_packetname(self):
+        return "CONNECT"
+
 
 class MQTT_CONNACK(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="SERVER"):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
+    def get_packetname(self):
+        return "CONNACK"
 
 
 class MQTT_AUTH(MQTT_PACKET):
@@ -170,12 +206,18 @@ class MQTT_AUTH(MQTT_PACKET):
         self.parameters = parameters
         self.action_obj = action_obj
 
+    def get_packetname(self):
+        return "AUTH"
+
 
 class MQTT_PUBLISH(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="CLIENT"):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
+    def get_packetname(self):
+        return "PUBLISH"
 
 
 class MQTT_PUBACK(MQTT_PACKET):
@@ -184,12 +226,18 @@ class MQTT_PUBACK(MQTT_PACKET):
         self.parameters = parameters
         self.action_obj = action_obj
 
+    def get_packetname(self):
+        return "PUBACK"
+
 
 class MQTT_PUBREC(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="SERVER"):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
+    def get_packetname(self):
+        return "PUBREC"
 
 
 class MQTT_PUBREL(MQTT_PACKET):
@@ -198,12 +246,17 @@ class MQTT_PUBREL(MQTT_PACKET):
         self.parameters = parameters
         self.action_obj = action_obj
 
+    def get_packetname(self):
+        return "PUBREL"
 
 class MQTT_PUBCOMP(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="SERVER"):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
+    def get_packetname(self):
+        return "PUBCOMP"
 
 
 class MQTT_SUBSCRIBE(MQTT_PACKET):
@@ -212,12 +265,18 @@ class MQTT_SUBSCRIBE(MQTT_PACKET):
         self.parameters = parameters
         self.action_obj = action_obj
 
+    def get_packetname(self):
+        return "SUBSCRIBE"
+
 
 class MQTT_SUBACK(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="SERVER"):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
+    def get_packetname(self):
+        return "SUBACK"
 
 
 class MQTT_UNSUBSCRIBE(MQTT_PACKET):
@@ -226,12 +285,18 @@ class MQTT_UNSUBSCRIBE(MQTT_PACKET):
         self.parameters = parameters
         self.action_obj = action_obj
 
+    def get_packetname(self):
+        return "UNSUBSCRIBE"
+
 
 class MQTT_UNSUBACK(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="SERVER"):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
+    def get_packetname(self):
+        return "UNSUBACK"
 
 
 class MQTT_PINGREQ(MQTT_PACKET):
@@ -240,12 +305,18 @@ class MQTT_PINGREQ(MQTT_PACKET):
         self.parameters = parameters
         self.action_obj = action_obj
 
+    def get_packetname(self):
+        return "PINGREQ"
+
 
 class MQTT_PINGRESP(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="SERVER"):
         super().__init__()
         self.parameters = parameters
         self.action_obj = action_obj
+
+    def get_packetname(self):
+        return "PINGRESP"
 
 
 class MQTT_DISCONNECT(MQTT_PACKET):
@@ -254,6 +325,8 @@ class MQTT_DISCONNECT(MQTT_PACKET):
         self.parameters = parameters
         self.action_obj = action_obj
 
+    def get_packetname(self):
+        return "DISCONNECT"
 
 class MQTT_PACKETS_PHASE(MQTT_PACKET):
     def __init__(self, packet_phase_obj):

@@ -1,7 +1,9 @@
 {
   "dependencies": {
     "@grpc/grpc-js": "^1.9.7",
+    "mqtt-codec": "^1.0.0",
     "mqtt-packet": "^8.2.1",
+    "tslib": "^2.6.2",
     "zeromq": "^6.0.0-beta.17"
   }
 }

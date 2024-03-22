@@ -53,6 +53,8 @@ def generate_token():
     return token
 
 def dict_pprint(dict):
+    if isinstance(dict, list):
+        return str(dict)
     if dict is None:
         return str(dict)
     # 将dict转化为string，每组键值对占一行
@@ -71,6 +73,7 @@ class Basic_Phase_Model:
         self.triggers = {}
         self.transitions = {}
         self.current_state = None
+        self.in_phase_qos = 0
 
     def add_state(self, state):
         self.states[state.state_name()] = state
@@ -99,7 +102,7 @@ class Basic_Phase_Model:
         MQTT_Triger.trigger_num += 1
         triger_num = MQTT_Triger.trigger_num
         
-        trigger_obj = MQTT_Triger(qos=qos, mode=mode, constraint=constraint, triger_num=triger_num, constraint_token=constraint_token)
+        trigger_obj = MQTT_Triger(qos=qos, mode=mode, sending_obj=to_state.action_obj, to_state=to_state, constraint=constraint, triger_num=triger_num, constraint_token=constraint_token)
 
         if from_state not in self.transitions:
             self.transitions[from_state] = {}
@@ -288,22 +291,24 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
         self.Exit_Phase = Phase_Exit()
         self.CONNECT = MQTT_CONNECT()
         self.CONNACK = MQTT_CONNACK()
-        self.AUTH = MQTT_AUTH()
+        self.C_AUTH = MQTT_AUTH()
+        self.S_AUTH = MQTT_AUTH(action_obj="SERVER")
         self.CCASP = Phase_CCASP()
 
         self.add_state(self.Init_Phase)
         self.add_state(self.CONNECT)
         self.add_state(self.CONNACK)
         self.add_state(self.Exit_Phase)
-        self.add_state(self.AUTH)
+        self.add_state(self.S_AUTH)
+        self.add_state(self.C_AUTH)
         self.add_state(self.CCASP)
 
         self.add_transition(self.Init_Phase, self.CONNECT)
         self.add_transition(self.CONNECT, self.CONNACK)
         self.add_transition(self.CONNACK, self.Exit_Phase)
-        self.add_transition(self.CONNECT, self.AUTH)
-        self.add_transition(self.AUTH, self.AUTH)
-        self.add_transition(self.AUTH, self.CONNACK)
+        self.add_transition(self.CONNECT, self.S_AUTH)
+        self.add_transition(self.S_AUTH, self.C_AUTH)
+        self.add_transition(self.C_AUTH, self.CONNACK)
 
     def get_packet(self, packet_name):
         if packet_name == "CONNECT":
@@ -312,8 +317,10 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
             return self.CONNACK
         elif packet_name == "CCASP":
             return self.CCASP
-        elif packet_name == "AUTH":
-            return self.AUTH
+        elif packet_name == "S_AUTH":
+            return self.S_AUTH
+        elif packet_name == "C_AUTH":
+            return self.C_AUTH
         else:
             return -1
 
@@ -637,7 +644,8 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         MQTT_Packet = {
             "CONNECT": self.Auth_Phase.get_phase(),
             "CONNACK": self.Auth_Phase.get_phase(),
-            "AUTH": self.Auth_Phase.get_phase(),
+            "S_AUTH": self.Auth_Phase.get_phase(),
+            "C_AUTH": self.Auth_Phase.get_phase(),
             "PUBLISH": self.Publish_Phase.get_phase(),
             "PUBACK": self.Publish_Phase.get_phase(),
             "PUBREC": self.Publish_Phase.get_phase(),
@@ -670,12 +678,18 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         constraint.update(spec["PacketInfo"])
         return constraint
 
+    def handle_auth_packet(self, packet):
+        if packet["PacketInfo"]["PacketName"] == "AUTH":
+            if packet["Object"] == "Server":
+                packet["PacketInfo"]["PacketName"] = "S_AUTH"
+            else:
+                packet["PacketInfo"]["PacketName"] = "C_AUTH"
+
     def trigger_parser(self, spec):
         constraint_token = generate_token()
         for index in range(len(spec["Sequence"]) - 1):
             if spec["Sequence"][index]["PacketInfo"]["PacketName"] == "ALL" and spec["Sequence"][index]["Action"] == "SendingPacket":
                 # 这里硬编码了
-
                 to_state = spec["Sequence"][index + 1]["PacketInfo"]["PacketName"]
                 qos = spec["Sequence"][index]["Qos"]
 
@@ -686,6 +700,13 @@ class MQTT_Interprocedual(Basic_Phase_Model):
 
                 self.add_transition("Any", to_state, qos=qos, constraint=constraint)
             elif spec["Sequence"][index]["Action"] == "SendingPacket" and spec["Sequence"][index + 1]["Action"] == "SendingPacket":
+
+                if spec["Sequence"][index]["PacketInfo"]["PacketName"] == "AUTH" or \
+                        spec["Sequence"][index + 1]["PacketInfo"]["PacketName"] == "AUTH":
+                    # 单独处理AUTH数据包的问题(这里写的真的好蠢......)
+                    self.handle_auth_packet(spec["Sequence"][index])
+                    self.handle_auth_packet(spec["Sequence"][index + 1])
+
                 from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
                 to_state = spec["Sequence"][index + 1]["PacketInfo"]["PacketName"]
                 qos = spec["Sequence"][index]["Qos"]
@@ -701,6 +722,11 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint, constraint_token=constraint_token)
 
             elif spec["Sequence"][index]["Action"] == "SendingPacket" and spec["Sequence"][index+1]["Action"] == "CCASP":
+
+                if spec["Sequence"][index]["PacketInfo"]["PacketName"] == "AUTH":
+                    # 单独处理AUTH数据包的问题(这里写的真的好蠢......)
+                    self.handle_auth_packet(spec["Sequence"][index])
+
                 from_state = spec["Sequence"][index]["PacketInfo"]["PacketName"]
                 to_state = "CCASP"
                 qos = spec["Sequence"][index]["Qos"]
@@ -725,6 +751,8 @@ class MQTT_Interprocedual(Basic_Phase_Model):
     def generate_mqtt_in_phase_interaction(self, phase_state_obj, init_constraint=None, exit_constraint=None):
         """
         在Phase内部遍历模型，返回Phase内的trigger列表。
+        TODO: 1.保证合规序列的Qos一致性
+              2.保证CLIENT发送合规数据包后，SERVER的响应数据包也是合规的
         """
         in_phase_mqtt_messages = []
         in_phase_state = phase_state_obj.get_phase()
@@ -738,15 +766,19 @@ class MQTT_Interprocedual(Basic_Phase_Model):
 
         trigger = in_phase_state.get_next_trigger(in_phase_state.current_state)
         in_phase_state.trigger(trigger)
-        in_phase_mqtt_messages.append(trigger)
+        # in_phase_mqtt_messages.append(trigger)
 
         if exit_constraint is None:
             while in_phase_state.current_state is not in_phase_state.states["Phase_Exit"] and \
                     in_phase_state.current_state is not in_phase_state.states["Phase_CCASP"]:
+                in_phase_mqtt_messages.append(trigger)
+
                 trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, trigger_token=trigger.constraint_token)
                 in_phase_state.trigger(trigger)
                 # 生成交互信息
-                in_phase_mqtt_messages.append(trigger)
+
+                # print(in_phase_state.current_state)
+                # print(in_phase_state.states["Phase_Exit"])
             return in_phase_mqtt_messages
         else:
             in_phase_exit_state = in_phase_state.states[exit_constraint]
@@ -865,7 +897,7 @@ if __name__ == "__main__":
     #     print(statename)
     #     print(m.Publish_Phase.get_phase().get_predecessors(state))
     # m.generate_dot_file("../imgs/phase_test_image")
-    # m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img")
+    m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img")
     # m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img")
     # m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img")
     # m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img")
@@ -874,7 +906,7 @@ if __name__ == "__main__":
 
     print("Auth_Phase")
     m.Auth_Phase.get_phase().model_correction()
-    # m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
+    m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
     print("-------------------")
     print("Publish_Phase")
     m.Publish_Phase.get_phase().model_correction()
