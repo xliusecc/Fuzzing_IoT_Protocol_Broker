@@ -310,6 +310,30 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
         self.add_transition(self.S_AUTH, self.C_AUTH)
         self.add_transition(self.C_AUTH, self.CONNACK)
 
+    def assign_constraint_start_state(self):
+        # 将所有的mode为mutated的trigger按照trigger的constraint_token进行分组,每组存入一个列表，将所有的列表存入一个字典
+        mutated_trigger_list = []
+        for trigger_name, trigger_obj in self.triggers.items():
+            if trigger_obj.mode == "mutated":
+                mutated_trigger_list.append(trigger_obj)
+
+        mutated_trigger_dict = {}
+        for trigger_obj in mutated_trigger_list:
+            if trigger_obj.constraint_token not in mutated_trigger_dict:
+                mutated_trigger_dict[trigger_obj.constraint_token] = []
+            mutated_trigger_dict[trigger_obj.constraint_token].append(trigger_obj)
+
+        for constraint_token, trigger_list in mutated_trigger_dict.items():
+            # 根据PacketName的不同，选择trigger_list中的trigger.constraint["PacketName"]最先被发送的作为起始trigger,设置trigger.begin_constraint_flag = True
+            begin_trigger = None
+            for trigger_obj in trigger_list:
+                if trigger_obj.constraint["PacketInfo"]["PacketName"] == "CONNECT":
+                    trigger_obj.begin_constraint_flag = True
+                    break
+                if trigger_obj.constraint["PacketName"] == "C_AUTH":
+                    trigger_obj.begin_constraint_flag = True
+                    break
+
     def get_packet(self, packet_name):
         if packet_name == "CONNECT":
             return self.CONNECT

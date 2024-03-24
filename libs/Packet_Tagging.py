@@ -78,8 +78,12 @@ class MQTT_Triger(MQTT_PACKET):
         self.constraint_token = constraint_token
         self.trigger_num = triger_num
         self.mode = mode   # compliance/mutated
-        self.to_state = to_state
+        if self.mode == "compliance":
+            self.begin_constraint_flag = True
+        else:
+            self.begin_constraint_flag = False
 
+        self.to_state = to_state
 
         if to_state.state_name() != "Phase_Exit":
             if sending_obj is None:
