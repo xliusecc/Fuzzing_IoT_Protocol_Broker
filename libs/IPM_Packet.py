@@ -2,6 +2,7 @@ import random
 import graphviz
 import json
 import string
+from pprint import pprint
 
 # from .Packet_Tagging import MQTT_PUBLISH, MQTT_PUBACK, MQTT_PUBREC, MQTT_PUBREL, MQTT_PUBCOMP, Phase_Exit
 try:
@@ -322,16 +323,30 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
             if trigger_obj.constraint_token not in mutated_trigger_dict:
                 mutated_trigger_dict[trigger_obj.constraint_token] = []
             mutated_trigger_dict[trigger_obj.constraint_token].append(trigger_obj)
+        # debug
+        pprint(mutated_trigger_dict)
 
+        priority_list = ["CONNECT", "C_AUTH", "S_AUTH", "CONNACK"]
         for constraint_token, trigger_list in mutated_trigger_dict.items():
             # 根据PacketName的不同，选择trigger_list中的trigger.constraint["PacketName"]最先被发送的作为起始trigger,设置trigger.begin_constraint_flag = True
-            begin_trigger = None
-            for trigger_obj in trigger_list:
-                if trigger_obj.constraint["PacketInfo"]["PacketName"] == "CONNECT":
-                    trigger_obj.begin_constraint_flag = True
-                    break
-                if trigger_obj.constraint["PacketName"] == "C_AUTH":
-                    trigger_obj.begin_constraint_flag = True
+            should_break = False
+            for priority_packet in priority_list:
+                for trigger_obj in trigger_list:
+                    # if "PacketInfo" not in trigger_obj.constraint:
+                    #     continue
+                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                        should_break = True
+                        trigger_obj.begin_constraint_flag = True
+                        # print("hello")
+                        # debug info
+                        pprint(f"{constraint_token}: {trigger_obj}, {trigger_obj.name}")
+                        if trigger_obj.constraint["PacketName"] == "CONNACK":
+                            tmp = trigger_obj.constraint_token
+                            for i in mutated_trigger_dict[tmp]:
+                                print('-----------------')
+                                print(i.name)
+                        break
+                if should_break:
                     break
 
     def get_packet(self, packet_name):
@@ -430,7 +445,7 @@ class MQTT_Publish_Phase(Basic_Phase_Model):
             return self.CCASP
         else:
             return -1
-    
+
 
 class MQTT_Subscribe_Phase(Basic_Phase_Model):
     def __init__(self):
@@ -930,29 +945,30 @@ if __name__ == "__main__":
 
     print("Auth_Phase")
     m.Auth_Phase.get_phase().model_correction()
-    m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
-    print("-------------------")
-    print("Publish_Phase")
-    m.Publish_Phase.get_phase().model_correction()
-    # m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img_corrected")
-    print("-------------------")
-    print("Ping_Phase")
-    m.Ping_Phase.get_phase().model_correction()
-    # m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img_corrected")
-    print("-------------------")
-    print("Subscribe_Phase")
-    m.Subscribe_Phase.get_phase().model_correction()
-    # m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img_corrected")
-    print("-------------------")
-    print("Unsubscribe_Phase")
-    m.Unsubscribe_Phase.get_phase().model_correction()
-    # m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img_corrected")
-    print("-------------------")
-    print("Disconnect_Phase")
-    m.Disconnect_Phase.get_phase().model_correction()
-    # m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img_corrected")
-
-    print(m.generate_mqtt_sequence())
+    # m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
+    m.Auth_Phase.get_phase().assign_constraint_start_state()
+    # print("-------------------")
+    # print("Publish_Phase")
+    # m.Publish_Phase.get_phase().model_correction()
+    # # m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img_corrected")
+    # print("-------------------")
+    # print("Ping_Phase")
+    # m.Ping_Phase.get_phase().model_correction()
+    # # m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img_corrected")
+    # print("-------------------")
+    # print("Subscribe_Phase")
+    # m.Subscribe_Phase.get_phase().model_correction()
+    # # m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img_corrected")
+    # print("-------------------")
+    # print("Unsubscribe_Phase")
+    # m.Unsubscribe_Phase.get_phase().model_correction()
+    # # m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img_corrected")
+    # print("-------------------")
+    # print("Disconnect_Phase")
+    # m.Disconnect_Phase.get_phase().model_correction()
+    # # m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img_corrected")
+    #
+    # print(m.generate_mqtt_sequence())
 
     # for i in m.get_triggers_between_states(m.Auth_Phase, m.Publish_Phase):
     #     print(i.trigger_name())

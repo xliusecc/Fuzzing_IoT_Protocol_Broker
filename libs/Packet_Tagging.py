@@ -253,6 +253,7 @@ class MQTT_PUBREL(MQTT_PACKET):
     def get_packetname(self):
         return "PUBREL"
 
+
 class MQTT_PUBCOMP(MQTT_PACKET):
     def __init__(self, parameters=None, action_obj="SERVER"):
         super().__init__()
