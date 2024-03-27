@@ -74,7 +74,7 @@ class Basic_Phase_Model:
         self.triggers = {}
         self.transitions = {}
         self.current_state = None
-        self.in_phase_qos = 0
+        self.in_phase_qos = None
 
     def add_state(self, state):
         self.states[state.state_name()] = state
@@ -225,12 +225,43 @@ class Basic_Phase_Model:
     def get_next_trigger(self, current_state, trigger_token=None):
         triggers = self.get_trigger(current_state)
         triggers_list = []
+        # print("================================")
+        # print(triggers)
         for trigger_name, to_state in triggers.items():
             trigger_obj = self.triggers[trigger_name]
-            if trigger_token is not None and trigger_obj.constraint_token == trigger_token:
+            # 判断是不是退出边
+            if to_state.state_name() == "Phase_Exit":
                 return trigger_obj
-            for i in range(trigger_obj.priority):
-                triggers_list.append(trigger_obj)
+            # 如果是合规边，验证Qos后加入备选
+            if trigger_obj.mode == "compliance":
+                if trigger_obj.qos == self.in_phase_qos or trigger_obj.qos == "Any":
+                    # print("--------------------")
+                    # print(trigger_obj.name)
+                    for i in range(trigger_obj.priority):
+                        triggers_list.append(trigger_obj)
+                continue
+            # 对于不合规的边,判断是否应该被选择
+            if trigger_token is None:
+                if trigger_obj.begin_constraint_flag:
+                    for i in range(trigger_obj.priority):
+                        triggers_list.append(trigger_obj)
+                    continue
+            else:
+                if trigger_obj.constraint_token == trigger_token:
+                    return trigger_obj
+
+            # print("==================")
+            # print(triggers)
+
+            # else:
+            #     # TODO: 有可能死循环吗？
+            #     # 根据Qos选择合规边
+            #     if trigger_obj.qos == self.in_phase_qos or trigger_obj.qos == "Any":
+            #         for i in range(trigger_obj.priority):
+            #             triggers_list.append(trigger_obj)
+        # pprint(triggers_list)
+        # print(current_state)
+        # print(self.in_phase_qos)
         return random.choice(triggers_list)
 
     def model_correction(self):
@@ -324,7 +355,7 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
                 mutated_trigger_dict[trigger_obj.constraint_token] = []
             mutated_trigger_dict[trigger_obj.constraint_token].append(trigger_obj)
         # debug
-        pprint(mutated_trigger_dict)
+        # pprint(mutated_trigger_dict)
 
         priority_list = ["CONNECT", "C_AUTH", "S_AUTH", "CONNACK"]
         for constraint_token, trigger_list in mutated_trigger_dict.items():
@@ -339,12 +370,12 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
                         trigger_obj.begin_constraint_flag = True
                         # print("hello")
                         # debug info
-                        pprint(f"{constraint_token}: {trigger_obj}, {trigger_obj.name}")
-                        if trigger_obj.constraint["PacketName"] == "CONNACK":
-                            tmp = trigger_obj.constraint_token
-                            for i in mutated_trigger_dict[tmp]:
-                                print('-----------------')
-                                print(i.name)
+                        # pprint(f"{constraint_token}: {trigger_obj}, {trigger_obj.name}")
+                        # if trigger_obj.constraint["PacketName"] == "CONNACK":
+                        #     tmp = trigger_obj.constraint_token
+                        #     for i in mutated_trigger_dict[tmp]:
+                        #         print('-----------------')
+                        #         print(i.name)
                         break
                 if should_break:
                     break
@@ -430,6 +461,44 @@ class MQTT_Publish_Phase(Basic_Phase_Model):
         self.add_transition(self.PUBREL, self.PUBCOMP, qos=2)
         self.add_transition(self.PUBCOMP, self.Exit_Phase, qos=2)
 
+    def assign_constraint_start_state(self):
+        # 将所有的mode为mutated的trigger按照trigger的constraint_token进行分组,每组存入一个列表，将所有的列表存入一个字典
+        mutated_trigger_list = []
+        for trigger_name, trigger_obj in self.triggers.items():
+            if trigger_obj.mode == "mutated":
+                mutated_trigger_list.append(trigger_obj)
+
+        mutated_trigger_dict = {}
+        for trigger_obj in mutated_trigger_list:
+            if trigger_obj.constraint_token not in mutated_trigger_dict:
+                mutated_trigger_dict[trigger_obj.constraint_token] = []
+            mutated_trigger_dict[trigger_obj.constraint_token].append(trigger_obj)
+        # debug
+        # pprint(mutated_trigger_dict)
+
+        priority_list = ["PUBLISH", "PUBACK", "PUBREC", "PUBREL", "PUBCOMP"]
+        for constraint_token, trigger_list in mutated_trigger_dict.items():
+            # 根据PacketName的不同，选择trigger_list中的trigger.constraint["PacketName"]最先被发送的作为起始trigger,设置trigger.begin_constraint_flag = True
+            should_break = False
+            for priority_packet in priority_list:
+                for trigger_obj in trigger_list:
+                    # if "PacketInfo" not in trigger_obj.constraint:
+                    #     continue
+                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                        should_break = True
+                        trigger_obj.begin_constraint_flag = True
+                        # print("hello")
+                        # debug info
+                        # pprint(f"{constraint_token}: {trigger_obj}, {trigger_obj.name}")
+                        # if trigger_obj.constraint["PacketName"] == "PUBCOMP":
+                        #     tmp = trigger_obj.constraint_token
+                        #     for i in mutated_trigger_dict[tmp]:
+                        #         print('-----------------')
+                        #         print(i.name)
+                        break
+                if should_break:
+                    break
+
     def get_packet(self, packet_name):
         if packet_name == "PUBLISH":
             return self.PUBLISH
@@ -474,6 +543,43 @@ class MQTT_Subscribe_Phase(Basic_Phase_Model):
         self.add_transition(self.SUBSCRIBE, self.SUBACK, qos=2)
         self.add_transition(self.SUBACK, self.Exit_Phase, qos=2)
 
+    def assign_constraint_start_state(self):
+        mutated_trigger_list = []
+        for trigger_name, trigger_obj in self.triggers.items():
+            if trigger_obj.mode == "mutated":
+                mutated_trigger_list.append(trigger_obj)
+
+        mutated_trigger_dict = {}
+        for trigger_obj in mutated_trigger_list:
+            if trigger_obj.constraint_token not in mutated_trigger_dict:
+                mutated_trigger_dict[trigger_obj.constraint_token] = []
+            mutated_trigger_dict[trigger_obj.constraint_token].append(trigger_obj)
+        # debug
+        # pprint(mutated_trigger_dict)
+
+        priority_list = ["SUBSCRIBE", "SUBACK"]
+        for constraint_token, trigger_list in mutated_trigger_dict.items():
+            # 根据PacketName的不同，选择trigger_list中的trigger.constraint["PacketName"]最先被发送的作为起始trigger,设置trigger.begin_constraint_flag = True
+            should_break = False
+            for priority_packet in priority_list:
+                for trigger_obj in trigger_list:
+                    # if "PacketInfo" not in trigger_obj.constraint:
+                    #     continue
+                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                        should_break = True
+                        trigger_obj.begin_constraint_flag = True
+                        # print("hello")
+                        # debug info
+                        # pprint(f"{constraint_token}: {trigger_obj}, {trigger_obj.name}")
+                        # if trigger_obj.constraint["PacketName"] == "PUBCOMP":
+                        #     tmp = trigger_obj.constraint_token
+                        #     for i in mutated_trigger_dict[tmp]:
+                        #         print('-----------------')
+                        #         print(i.name)
+                        break
+                if should_break:
+                    break
+
     def get_packet(self, packet_name):
         if packet_name == "SUBSCRIBE":
             return self.SUBSCRIBE
@@ -513,6 +619,43 @@ class MQTT_Unsubscribe_Phase(Basic_Phase_Model):
         self.add_transition(self.UNSUBSCRIBE, self.UNSUBACK, qos=2)
         self.add_transition(self.UNSUBACK, self.Exit_Phase, qos=2)
 
+    def assign_constraint_start_state(self):
+        mutated_trigger_list = []
+        for trigger_name, trigger_obj in self.triggers.items():
+            if trigger_obj.mode == "mutated":
+                mutated_trigger_list.append(trigger_obj)
+
+        mutated_trigger_dict = {}
+        for trigger_obj in mutated_trigger_list:
+            if trigger_obj.constraint_token not in mutated_trigger_dict:
+                mutated_trigger_dict[trigger_obj.constraint_token] = []
+            mutated_trigger_dict[trigger_obj.constraint_token].append(trigger_obj)
+        # debug
+        # pprint(mutated_trigger_dict)
+
+        priority_list = ["UNSUBSCRIBE", "UNSUBACK"]
+        for constraint_token, trigger_list in mutated_trigger_dict.items():
+            # 根据PacketName的不同，选择trigger_list中的trigger.constraint["PacketName"]最先被发送的作为起始trigger,设置trigger.begin_constraint_flag = True
+            should_break = False
+            for priority_packet in priority_list:
+                for trigger_obj in trigger_list:
+                    # if "PacketInfo" not in trigger_obj.constraint:
+                    #     continue
+                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                        should_break = True
+                        trigger_obj.begin_constraint_flag = True
+                        # print("hello")
+                        # debug info
+                        # pprint(f"{constraint_token}: {trigger_obj}, {trigger_obj.name}")
+                        # if trigger_obj.constraint["PacketName"] == "PUBCOMP":
+                        #     tmp = trigger_obj.constraint_token
+                        #     for i in mutated_trigger_dict[tmp]:
+                        #         print('-----------------')
+                        #         print(i.name)
+                        break
+                if should_break:
+                    break
+
     def get_packet(self, packet_name):
         if packet_name == "UNSUBSCRIBE":
             return self.UNSUBSCRIBE
@@ -537,8 +680,45 @@ class MQTT_Disconnect_Phase(Basic_Phase_Model):
         self.add_state(self.CCASP)
         self.add_state(self.Exit_Phase)
 
-        self.add_transition(self.Init_Phase, self.DISCONNECT)
+        self.add_transition(self.Init_Phase, self.DISCONNECT, qos="Any")
         self.add_transition(self.DISCONNECT, self.Exit_Phase)
+
+    def assign_constraint_start_state(self):
+        mutated_trigger_list = []
+        for trigger_name, trigger_obj in self.triggers.items():
+            if trigger_obj.mode == "mutated":
+                mutated_trigger_list.append(trigger_obj)
+
+        mutated_trigger_dict = {}
+        for trigger_obj in mutated_trigger_list:
+            if trigger_obj.constraint_token not in mutated_trigger_dict:
+                mutated_trigger_dict[trigger_obj.constraint_token] = []
+            mutated_trigger_dict[trigger_obj.constraint_token].append(trigger_obj)
+        # debug
+        # pprint(mutated_trigger_dict)
+
+        priority_list = ["DISCONNECT"]
+        for constraint_token, trigger_list in mutated_trigger_dict.items():
+            # 根据PacketName的不同，选择trigger_list中的trigger.constraint["PacketName"]最先被发送的作为起始trigger,设置trigger.begin_constraint_flag = True
+            should_break = False
+            for priority_packet in priority_list:
+                for trigger_obj in trigger_list:
+                    # if "PacketInfo" not in trigger_obj.constraint:
+                    #     continue
+                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                        should_break = True
+                        trigger_obj.begin_constraint_flag = True
+                        # print("hello")
+                        # debug info
+                        # pprint(f"{constraint_token}: {trigger_obj}, {trigger_obj.name}")
+                        # if trigger_obj.constraint["PacketName"] == "PUBCOMP":
+                        #     tmp = trigger_obj.constraint_token
+                        #     for i in mutated_trigger_dict[tmp]:
+                        #         print('-----------------')
+                        #         print(i.name)
+                        break
+                if should_break:
+                    break
 
     def get_packet(self, packet_name):
         if packet_name == "DISCONNECT":
@@ -787,6 +967,17 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
                 self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint, constraint_token=constraint_token)
 
+    def get_next_trigger(self, current_state, trigger_token=None):
+        triggers = self.get_trigger(current_state)
+        triggers_list = []
+        for trigger_name, to_state in triggers.items():
+            trigger_obj = self.triggers[trigger_name]
+            if trigger_token is not None and trigger_obj.constraint_token == trigger_token:
+                return trigger_obj
+            for i in range(trigger_obj.priority):
+                triggers_list.append(trigger_obj)
+        return random.choice(triggers_list)
+
     def generate_mqtt_in_phase_interaction(self, phase_state_obj, init_constraint=None, exit_constraint=None):
         """
         在Phase内部遍历模型，返回Phase内的trigger列表。
@@ -795,6 +986,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         """
         in_phase_mqtt_messages = []
         in_phase_state = phase_state_obj.get_phase()
+        in_phase_state.in_phase_qos = random.choice([0, 1, 2])
         if init_constraint is None:
             # 从Init开始
             in_phase_state.set_state("Phase_Init")
@@ -812,12 +1004,15 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                     in_phase_state.current_state is not in_phase_state.states["Phase_CCASP"]:
                 in_phase_mqtt_messages.append(trigger)
 
-                trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, trigger_token=trigger.constraint_token)
-                in_phase_state.trigger(trigger)
-                # 生成交互信息
+                # if trigger.begin_constraint_flag:
+                #     trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, trigger_token=trigger.constraint_token)
+                # else:
+                #     trigger = in_phase_state.get_next_trigger(in_phase_state.current_state)
 
-                # print(in_phase_state.current_state)
-                # print(in_phase_state.states["Phase_Exit"])
+                trigger = in_phase_state.get_next_trigger(in_phase_state.current_state,
+                                                          trigger_token=trigger.constraint_token)
+                in_phase_state.trigger(trigger)
+
             return in_phase_mqtt_messages
         else:
             in_phase_exit_state = in_phase_state.states[exit_constraint]
@@ -901,11 +1096,17 @@ class MQTT_Interprocedual(Basic_Phase_Model):
 
         # correct model
         self.Auth_Phase.get_phase().model_correction()
+        self.Auth_Phase.get_phase().assign_constraint_start_state()
         self.Publish_Phase.get_phase().model_correction()
+        self.Publish_Phase.get_phase().assign_constraint_start_state()
         self.Ping_Phase.get_phase().model_correction()
+
         self.Subscribe_Phase.get_phase().model_correction()
+        self.Subscribe_Phase.get_phase().assign_constraint_start_state()
         self.Unsubscribe_Phase.get_phase().model_correction()
+        self.Unsubscribe_Phase.get_phase().assign_constraint_start_state()
         self.Disconnect_Phase.get_phase().model_correction()
+        self.Disconnect_Phase.get_phase().assign_constraint_start_state()
 
 
 

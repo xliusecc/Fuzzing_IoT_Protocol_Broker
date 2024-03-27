@@ -21,7 +21,6 @@ class Seeds_Pool:
             "DISCONNECT": []
         }
 
-    def parse_seed_file(self, seed_file):
         # 解析json file
         with open(seed_file, 'r') as f:
             seeds = json.load(f)
