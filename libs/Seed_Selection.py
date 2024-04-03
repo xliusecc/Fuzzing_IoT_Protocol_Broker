@@ -1,8 +1,16 @@
 import json
 
 
+def load_config(config_path='./config.json'):
+    with open(config_path) as f:
+        config = json.load(f)
+    return config
+
+
+config = load_config()
+
 class Seeds_Pool:
-    def __init__(self, seed_file):
+    def __init__(self, seed_file=config["init_seeds_file"]):
         self.pool = {
             "CONNECT": [],
             "CONNACK": [],

@@ -14,7 +14,9 @@ def load_parameter_json(parameter_path='./parameter.json'):
         parameter = json.load(f)
     return parameter
 
+
 config = load_config()
+
 
 class MQTT_PACKET:
     def __init__(self) -> None:

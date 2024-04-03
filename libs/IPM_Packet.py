@@ -101,9 +101,9 @@ class Basic_Phase_Model:
             mode = "mutated"
 
         MQTT_Triger.trigger_num += 1
-        triger_num = MQTT_Triger.trigger_num
+        trigger_num = MQTT_Triger.trigger_num
         
-        trigger_obj = MQTT_Triger(qos=qos, mode=mode, sending_obj=to_state.action_obj, to_state=to_state, constraint=constraint, triger_num=triger_num, constraint_token=constraint_token)
+        trigger_obj = MQTT_Triger(qos=qos, mode=mode, sending_obj=to_state.action_obj, to_state=to_state, constraint=constraint, triger_num=trigger_num, constraint_token=constraint_token)
 
         if from_state not in self.transitions:
             self.transitions[from_state] = {}
@@ -283,7 +283,6 @@ class Basic_Phase_Model:
                         new_trigger = self.add_transition(new_src_state, new_dist_state, qos=trigger_obj.qos, constraint=new_constraint, constraint_token=trigger_obj.constraint_token)
                         print(f"{trigger_obj.trigger_num} -> {new_trigger.trigger_num}")
                         break
-
                     else:
                         continue
 
@@ -341,6 +340,7 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
         self.add_transition(self.CONNECT, self.S_AUTH)
         self.add_transition(self.S_AUTH, self.C_AUTH)
         self.add_transition(self.C_AUTH, self.CONNACK)
+        self.add_transition(self.CCASP, self.Exit_Phase, constraint={"Object": spec["Object"], "PacketName": "CCASP"})
 
     def assign_constraint_start_state(self):
         # 将所有的mode为mutated的trigger按照trigger的constraint_token进行分组,每组存入一个列表，将所有的列表存入一个字典
@@ -414,6 +414,7 @@ class MQTT_PING_Phase(Basic_Phase_Model):
         self.add_transition(self.Init_Phase, self.PINGREQ)
         self.add_transition(self.PINGREQ, self.PINGRESP)
         self.add_transition(self.PINGRESP, self.Exit_Phase)
+        self.add_transition(self.CCASP, self.Exit_Phase, constraint={"Object": spec["Object"], "PacketName": "CCASP"})
 
     def get_packet(self, packet_name):
         if packet_name == "PINGREQ":
@@ -460,6 +461,7 @@ class MQTT_Publish_Phase(Basic_Phase_Model):
         self.add_transition(self.PUBREC, self.PUBREL, qos=2)
         self.add_transition(self.PUBREL, self.PUBCOMP, qos=2)
         self.add_transition(self.PUBCOMP, self.Exit_Phase, qos=2)
+        self.add_transition(self.CCASP, self.Exit_Phase, constraint={"Object": spec["Object"], "PacketName": "CCASP"})
 
     def assign_constraint_start_state(self):
         # 将所有的mode为mutated的trigger按照trigger的constraint_token进行分组,每组存入一个列表，将所有的列表存入一个字典
@@ -542,6 +544,7 @@ class MQTT_Subscribe_Phase(Basic_Phase_Model):
         self.add_transition(self.Init_Phase, self.SUBSCRIBE, qos=2)
         self.add_transition(self.SUBSCRIBE, self.SUBACK, qos=2)
         self.add_transition(self.SUBACK, self.Exit_Phase, qos=2)
+        self.add_transition(self.CCASP, self.Exit_Phase, constraint={"Object": spec["Object"], "PacketName": "CCASP"})
 
     def assign_constraint_start_state(self):
         mutated_trigger_list = []
@@ -618,6 +621,7 @@ class MQTT_Unsubscribe_Phase(Basic_Phase_Model):
         self.add_transition(self.Init_Phase, self.UNSUBSCRIBE, qos=2)
         self.add_transition(self.UNSUBSCRIBE, self.UNSUBACK, qos=2)
         self.add_transition(self.UNSUBACK, self.Exit_Phase, qos=2)
+        self.add_transition(self.CCASP, self.Exit_Phase, constraint={"Object": spec["Object"], "PacketName": "CCASP"})
 
     def assign_constraint_start_state(self):
         mutated_trigger_list = []
@@ -682,6 +686,7 @@ class MQTT_Disconnect_Phase(Basic_Phase_Model):
 
         self.add_transition(self.Init_Phase, self.DISCONNECT, qos="Any")
         self.add_transition(self.DISCONNECT, self.Exit_Phase)
+        self.add_transition(self.CCASP, self.Exit_Phase, constraint={"Object": spec["Object"], "PacketName": "CCASP"})
 
     def assign_constraint_start_state(self):
         mutated_trigger_list = []
