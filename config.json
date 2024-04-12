@@ -14,5 +14,6 @@
             "phase_to_packet": 1
         }
     },
-    "init_seeds_file": "./seeds.json"
+    "init_seeds_file": "./data/seeds.json",
+    "mqtt_template_file": "./data/mqtt_v5_template.json"
 }

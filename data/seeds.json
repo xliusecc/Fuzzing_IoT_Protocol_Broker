@@ -1,0 +1,454 @@
+{
+    "CONNECT": [
+        {
+            "UsernameFlag": false,
+            "PasswordFlag": false,
+            "WillretainFlag": false,
+            "WillFlag": false,
+            "CleanStart": true,
+            "Reserved": 0,
+            "ClientId": "my_client_id",
+            "WillTopic": "",
+            "WillPayload": "",
+            "Willqos": 0,
+            "Username": "",
+            "Password": "",
+            "Session_Expiry_Interval": 0,
+            "Receive_Maximum": 65535,
+            "Maximum_Packet_Size": 16777215,
+            "Topic_Alias_Maximum": 0,
+            "Request_Response_Information": false,
+            "Request_Problem_Information": false,
+            "User_Property": {},
+            "Authentication_Method": "",
+            "Authentication_Data": {}
+        },
+        {
+            "UsernameFlag": true,
+            "PasswordFlag": true,
+            "WillretainFlag": false,
+            "WillFlag": false,
+            "CleanStart": true,
+            "Reserved": 0,
+            "ClientId": "my_client_id",
+            "WillTopic": "",
+            "WillPayload": "",
+            "Willqos": 0,
+            "Username": "my_username",
+            "Password": "my_password",
+            "Session_Expiry_Interval": 0,
+            "Receive_Maximum": 65535,
+            "Maximum_Packet_Size": 16777215,
+            "Topic_Alias_Maximum": 0,
+            "Request_Response_Information": false,
+            "Request_Problem_Information": false,
+            "User_Property": {},
+            "Authentication_Method": "",
+            "Authentication_Data": {}
+        },
+        {
+            "UsernameFlag": false,
+            "PasswordFlag": false,
+            "WillretainFlag": true,
+            "WillFlag": true,
+            "CleanStart": true,
+            "Reserved": 0,
+            "ClientId": "my_client_id",
+            "WillTopic": "my_will_topic",
+            "WillPayload": "This is my will message.",
+            "Willqos": 1,
+            "Username": "",
+            "Password": "",
+            "Session_Expiry_Interval": 0,
+            "Receive_Maximum": 65535,
+            "Maximum_Packet_Size": 16777215,
+            "Topic_Alias_Maximum": 0,
+            "Request_Response_Information": false,
+            "Request_Problem_Information": false,
+            "User_Property": {},
+            "Authentication_Method": "",
+            "Authentication_Data": {}
+        },
+        {
+            "UsernameFlag": false,
+            "PasswordFlag": false,
+            "WillretainFlag": false,
+            "WillFlag": false,
+            "CleanStart": true,
+            "Reserved": 0,
+            "ClientId": "my_client_id",
+            "WillTopic": "",
+            "WillPayload": "",
+            "Willqos": 0,
+            "Username": "",
+            "Password": "",
+            "Session_Expiry_Interval": 600,
+            "Receive_Maximum": 1000,
+            "Maximum_Packet_Size": 2048,
+            "Topic_Alias_Maximum": 20,
+            "Request_Response_Information": true,
+            "Request_Problem_Information": true,
+            "User_Property": {
+                "key1": "value1",
+                "key2": "value2"
+            },
+            "Authentication_Method": "MQTT",
+            "Authentication_Data": {
+                "username": "my_username",
+                "password": "my_password"
+            }
+        },
+        {
+            "UsernameFlag": false,
+            "PasswordFlag": false,
+            "WillretainFlag": false,
+            "WillFlag": false,
+            "CleanStart": true,
+            "Reserved": 0,
+            "ClientId": "my_client_id",
+            "WillTopic": "",
+            "WillPayload": "",
+            "Willqos": 0,
+            "Username": "",
+            "Password": "",
+            "Session_Expiry_Interval": 0,
+            "Receive_Maximum": 65535,
+            "Maximum_Packet_Size": 16777215,
+            "Topic_Alias_Maximum": 0,
+            "Request_Response_Information": false,
+            "Request_Problem_Information": false,
+            "User_Property": {},
+            "Authentication_Method": "MQTT",
+            "Authentication_Data": {
+                "username": "my_username",
+                "password": "my_password"
+            }
+        },
+        {
+            "UsernameFlag": false,
+            "PasswordFlag": false,
+            "WillretainFlag": false,
+            "WillFlag": false,
+            "CleanStart": true,
+            "Reserved": 0,
+            "ClientId": "my_client_id",
+            "WillTopic": "",
+            "WillPayload": "",
+            "Willqos": 0,
+            "Username": "",
+            "Password": "",
+            "Session_Expiry_Interval": 0,
+            "Receive_Maximum": 65535,
+            "Maximum_Packet_Size": 16777215,
+            "Topic_Alias_Maximum": 0,
+            "Request_Response_Information": false,
+            "Request_Problem_Information": false,
+            "User_Property": {},
+            "Authentication_Method": "SASL",
+            "Authentication_Data": {
+                "mechanism": "PLAIN",
+                "username": "my_username",
+                "password": "my_password"
+            }
+        }
+    ],
+    "PUBLISH": [
+        {
+            "Msg": "",
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 0,
+            "Payload_Format_Indicator": false,
+            "Message_Expiry_Interval": 0,
+            "Topic_Alias": "",
+            "Response_Topic": "",
+            "Correlation_Data": {},
+            "User_Property": {},
+            "Subscription_Identifier": 0,
+            "Content_Type": ""
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 0,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 0,
+            "Payload": "This is a message with QoS 0."
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 1234,
+            "Payload": "This is a message with QoS 1."
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 2,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 1234454576,
+            "Payload": "This is a message with QoS 1."
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 1234,
+            "Payload": "This is a message with QoS 1.",
+            "Topic_Alias": "my_alias"
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 1234,
+            "Payload": "This is a message with QoS 1.",
+            "Response_Topic": "my_response_topic"
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 1234,
+            "Payload": "This is a message with QoS 1.",
+            "Correlation_Data": {
+                "correlation_id": "1234567890"
+            }
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 1234,
+            "Payload": "This is a message with QoS 1.",
+            "User_Property": {
+                "key1": "value1",
+                "key2": "value2"
+            }
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 1234,
+            "Payload": "This is a message with QoS 1.",
+            "Subscription_Identifier": 1234
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": false,
+            "Dup": false,
+            "Packet_Identifier": 1234,
+            "Payload": "This is a message with QoS 1.",
+            "Content_Type": "text/plain"
+        }
+    ],
+    "SUBSCRIBE": [
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "TopicNums": 1,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 0,
+            "Subscription_Identifier": 0,
+            "User_Property": {}
+        },
+        {
+            "Topic": [
+                "my_topic1",
+                "my_topic2"
+            ],
+            "Qos": 0,
+            "Index": 0,
+            "TopicNums": 2,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 0,
+            "User_Property": {}
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "TopicNums": 1,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 1,
+            "User_Property": {}
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "TopicNums": 1,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 0,
+            "User_Property": {
+                "key1": "value1",
+                "key2": "value2"
+            }
+        },
+        {
+            "Topic": "my/topic/#",
+            "Qos": 1,
+            "Index": 0,
+            "TopicNums": 1,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 0,
+            "User_Property": {}
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "TopicNums": 1,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 0,
+            "User_Property": {},
+            "Protocol_Version": 5,
+            "Topic_Alias_Maximum": 0,
+            "Subscription_Identifier_Available": false,
+            "Shared_Subscription_Available": false,
+            "Request_Problem_Information": false
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "TopicNums": 1,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 0,
+            "User_Property": {},
+            "Protocol_Version": 5,
+            "Topic_Alias_Maximum": 0,
+            "Subscription_Identifier_Available": false,
+            "Shared_Subscription_Available": false,
+            "Request_Problem_Information": false,
+            "Topic_Alias": "my_alias"
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "TopicNums": 1,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 0,
+            "User_Property": {},
+            "Response_Information": {
+                "Response_Topic": "my_response_topic",
+                "Correlation_Data": {
+                    "correlation_id": "1234567890"
+                }
+            }
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "TopicNums": 1,
+            "NoLocal": false,
+            "RetainAsPublished": false,
+            "RetainHandling": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 0,
+            "User_Property": {},
+            "Subscription_Options": {
+                "No_Local": false,
+                "Retain_As_Published": false,
+                "Retain_Handling": 0,
+                "Maximum_QoS": 1,
+                "Subscription_Identifier": 0,
+                "User_Property": {}
+            }
+        }
+    ],
+    "UNSUBSCRIBE": [
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "TopicNums": 1,
+            "Packet_Identifier": 0,
+            "User_Property": {}
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Packet_Identifier": 1234,
+            "User_Property": {
+                "key1": "value1",
+                "key2": "value2"
+            }
+        },
+        {
+            "Topic": "my_topic",
+            "Packet_Identifier": 1234,
+            "User_Property": {},
+            "Topic_Alias": "my_alias"
+        },
+        {
+            "Topic": "my_topic",
+            "Packet_Identifier": 1234,
+            "User_Property": {},
+            "Response_Information": {
+                "Response_Topic": "my_response_topic",
+                "Correlation_Data": {
+                    "correlation_id": "1234567890"
+                }
+            }
+        },
+        {
+            "Topic": "my_topic",
+            "Qos": 1,
+            "TopicNums": 1,
+            "Subscription_Identifier": 1
+        }
+    ],
+    "PUBREL": [
+        {
+            "Packet_Identifier": 0,
+            "Reason_Code": [
+                0,
+                0
+            ]
+        }
+    ]
+}

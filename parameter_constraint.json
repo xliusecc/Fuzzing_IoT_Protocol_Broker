@@ -557,7 +557,7 @@
             }
         ]
     },
-    {
+    {   ************
         "RAW": "The Topic Filters MUST be a UTF-8 Encoded String.",
         "Parameter": [
             {
@@ -1220,50 +1220,6 @@
                         "Constrain": "New"
                     }
                 ]
-            }
-        ]
-    },
-    {
-        "RAW": "If the Server accepts a connection with Clean Start set to 1, the Server MUST set Session Present to 0 in the CONNACK packet in addition to setting a 0x00 (Success) Reason Code in the CONNACK packet.",
-        "Parameter": [
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "CONNECT",
-                    "ParameterName": "CleanStart",
-                    "Property": "Value",
-                    "Constrain": [
-                        "=",
-                        1
-                    ]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Server",
-                "PacketInfo":[
-                    {
-                        "PacketName": "CONNACK",
-                        "ParameterName": "ReturnCode",
-                        "Property": "Value",
-                        "Constrain": [
-                            "=",
-                            "0x00"
-                        ]
-                    },
-                    {
-                        "PacketName": "CONNACK",
-                        "ParameterName": "Session_Present",
-                        "Property": "Value",
-                        "Constrain": [
-                            "=",
-                            0
-                        ]
-                    }
-                ],
-                "Qos": "Any",
-                "Action": "SendingPacket"
             }
         ]
     },

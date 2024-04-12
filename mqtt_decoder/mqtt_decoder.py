@@ -3,10 +3,31 @@ import json
 from pprint import pprint
 
 
+def decode_buffer(data):
+    # 如果数据是字典类型
+    if isinstance(data, dict):
+        # 对字典中的每个键值对进行遍历
+        for key, value in data.items():
+            # 如果值是字典类型，并且包含键为"type"和"data"的子字典
+            if isinstance(value, dict) and "type" in value and "data" in value:
+                # 如果type值为"Buffer"
+                if value["type"] == "Buffer":
+                    # 将data中的整数列表转换为字节串，并解码为字符串
+                    data[key] = bytes(value["data"]).decode("utf-8")
+            # 如果值是字典类型，递归调用decode_buffer函数解码嵌套的Buffer对象
+            elif isinstance(value, dict):
+                decode_buffer(value)
+            # 如果值是列表类型，递归调用decode_buffer函数解码列表中的Buffer对象
+            elif isinstance(value, list):
+                for i, item in enumerate(value):
+                    if isinstance(item, dict):
+                        decode_buffer(item)
+
+
 def decode_mqtt_packet(hex_string=None):
     # try:
     process = subprocess.Popen(
-        ['node', './mqtt_decoder/mqtt_decoder_codec.js'],
+        ['node', '../mqtt_decoder/mqtt_decoder_codec.js'],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True)
@@ -17,11 +38,16 @@ def decode_mqtt_packet(hex_string=None):
     # json_input_data = json.dumps(input_data)
     output, _ = process.communicate(input=hex_string)
     # output = process.stdout.read()
-    print("output: ", output)
-    print(type(output))
-    print("error: ", _)
-    result = json.loads(output)
+    # print("output: ", output)
+    # print(type(output))
+    # print("error: ", _)
+    
+    try:
+        result = json.loads(output)
+    except json.decoder.JSONDecodeError:
+        return -1
 
+    decode_buffer(result)
     return result
     # result = json.loads(output)
     # print(result)

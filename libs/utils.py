@@ -1,14 +1,11 @@
-import select
 import binascii
-import socket
-import time
-import subprocess
 from scapy.layers.inet import IP, TCP
 from scapy.layers.l2 import Ether
 from scapy.all import *
 import datetime
 import random
 import csv
+import string
 
 # from libs.config import config
 from libs import state_var
@@ -348,23 +345,26 @@ def get_mutate_parameter(mutate_space):
 
 def match_pkt_and_response(phase_list):
     matched_list = []
+    phase_index = 0
 
     for pkt_list in phase_list:
+        matched_list.append([])
         # pkt_list中可能存在Client发送的数据包和Server响应的数据包,将其分别匹配起来，可能会存在Client发送没有对应响应的情况
         pkt_constraint_index = 0
         while pkt_constraint_index < len(pkt_list) - 1:
             if pkt_list[pkt_constraint_index]["Object"] == "Client" and pkt_list[pkt_constraint_index + 1][
                 "Object"] == "Server":
-                matched_list.append({
+                matched_list[phase_index].append({
                     pkt_list[pkt_constraint_index]: pkt_list[pkt_constraint_index + 1]
                 })
                 pkt_constraint_index += 2
             elif pkt_list[pkt_constraint_index]["Object"] == "Client" and pkt_list[pkt_constraint_index + 1][
                 "Object"] == "Client":
-                matched_list.append({
+                matched_list[phase_index].append({
                     pkt_list[pkt_constraint_index]: None
                 })
                 pkt_constraint_index += 1
+        phase_index += 1
 
     return matched_list
 

@@ -1,0 +1,117 @@
+{
+    "CONNECT": {
+        "UsernameFlag": "",
+        "PasswordFlag": "",
+        "WillretainFlag": "",
+        "WillFlag": "",
+        "CleanStart": "",
+        "Reserved": "",
+        "ClientId": "",
+        "WillTopic": "",
+        "WillPayload": "",
+        "Willqos": "",
+        "Username": "",
+        "Password": "",
+        "Session_Expiry_Interval": "",
+        "Receive_Maximum": "",
+        "Maximum_Packet_Size": "",
+        "Topic_Alias_Maximum": "",
+        "Request_Response_Information": "",
+        "Request_Problem_Information": "",
+        "User_Property": "",
+        "Authentication_Method": "",
+        "Authentication_Data": ""
+    },
+    "PUBLISH": {
+        "Msg": "",
+        "Topic": "",
+        "Qos": "",
+        "Retain": "",
+        "Dup": "",
+        "Packet_Identifier": "",
+        "Payload_Format_Indicator": "",
+        "Message_Expiry_Interval": "",
+        "Topic_Alias": "",
+        "Response_Topic": "",
+        "Correlation_Data": "",
+        "User_Property": "",
+        "Subscription_Identifier": "",
+        "Content_Type": ""
+    },
+    "SUBSCRIBE": {
+        "Topic": "",
+        "Qos": "",
+        "TopicNums": "",
+        "NoLocal": "",
+        "RetainAsPublished": "",
+        "RetainHandling": "",
+        "Packet_Identifier": "",
+        "Subscription_Identifier": "",
+        "User_Property": ""
+    },
+    "UNSUBSCRIBE": {
+        "Topic": "",
+        "Qos": "",
+        "TopicNums": "",
+        "Packet_Identifier": "",
+        "User_Property": ""
+    },
+    "PUBREC": {
+        "Packet_Identifier": "",
+        "Reason_Code": ""
+    },
+    "PUBREL": {
+        "Packet_Identifier": "",
+        "Reason_Code": ""
+    },
+    "PUBCOMP": {
+        "Packet_Identifier": "",
+        "Reason_Code": ""
+    },
+    "PUBACK": {
+        "Packet_Identifier": "",
+        "Reason_Code": ""
+    },
+    "SUBACK": {
+        "Packet_Identifier": "",
+        "Reason_Code": ""
+    },
+    "UNSUBACK": {
+        "Packet_Identifier": "",
+        "Reason_Code": ""
+    },
+    "CONNACK": {
+        "ReturnCode": "",
+        "Acknowledgement_Flags": "",
+        "Session_Expiry_Interval": "",
+        "Receive_Maximum": "",
+        "Maximum_Qos": "",
+        "Retain_Available": "",
+        "Maximum_Packet_Size": "",
+        "Assigned_Client_Identifier": "",
+        "Topic_Alias_Maximum": "",
+        "User_Property": "",
+        "Wildcard_Subscription_Available": "",
+        "Subscription_Identifiers_Available": "",
+        "Server_Keepalive": "",
+        "Response_Information": "",
+        "Server_Reference": "",
+        "Authentication_Method": "",
+        "Authentication_Data": "",
+        "Session_Present": ""
+    },
+    "DISCONNECT": {
+        "Reason_Code": "",
+        "Session_Expiry_Interval": "",
+        "Request_Problem_Information": "",
+        "User_Property": "",
+        "Server_Reference": ""
+    },
+    "AUTH": {
+        "Reason_Code": "",
+        "Authentication_Method": "",
+        "Authentication_Data": "",
+        "Reason_String": "",
+        "User_Property": ""
+    }
+}
