@@ -101,16 +101,16 @@ class MQTT_Triger(MQTT_PACKET):
                 self.action_obj = sending_obj
 
         # setting qos form constraint
-        if self.constraint is not None:
-            try:
-                if isinstance(self.constraint, list):
-                    self.qos = self.constraint[0]["Qos"]
-                elif isinstance(self.constraint, dict):
-                    self.qos = self.constraint["Qos"]
-                else:
-                    self.qos = None
-            except KeyError:
-                self.qos = "Any"
+        # if self.constraint is not None:
+        #     try:
+        #         if isinstance(self.constraint, list):
+        #             self.qos = self.constraint[0]["Qos"]
+        #         elif isinstance(self.constraint, dict):
+        #             self.qos = self.constraint["Qos"]
+        #         else:
+        #             self.qos = None
+        #     except KeyError:
+        #         self.qos = "Any"
 
         self.set_name()
 
@@ -138,18 +138,17 @@ class MQTT_Triger(MQTT_PACKET):
         return self.name
 
     def get_trigger_constraint(self):
-        """
-        如果为合规边，返回None，否则返回解析后的数据包约束
-        """
-
         if self.mode == "compliance":
-            return {
-                "Object": self.action_obj,
-                "Mode": self.mode,
-                "Qos": self.qos,
-                "PacketInfo": self.to_state.get_packetname()
-                # "PacketInfo": self.to_state
-            }
+            if self.to_state.state_name() == "Phase_Exit":
+                return {}
+            else:
+                return {
+                        "Object": self.action_obj,
+                        "Mode": self.mode,
+                        "Qos": self.qos,
+                        "PacketInfo": self.to_state.get_packetname()
+                        # "PacketInfo": self.to_state
+                    }
         else:
             constraint = self.constraint.copy()
             del constraint["Object"]

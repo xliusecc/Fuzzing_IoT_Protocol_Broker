@@ -557,7 +557,7 @@
             }
         ]
     },
-    {   ************
+    {
         "RAW": "The Topic Filters MUST be a UTF-8 Encoded String.",
         "Parameter": [
             {

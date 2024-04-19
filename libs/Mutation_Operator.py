@@ -7,8 +7,104 @@ from mqtt_decoder.mqtt_decoder import decode_mqtt_packet
 
 
 class Parameter_Operator:
+    def __init__(self, config):
+        self.load_parameter_constraint(config["parameter_constraints_json_path"])
+        self.parameter_constraint = {
+            "CONNECT": [],
+            "CONNACK": [],
+            "AUTH": [],
+            "PUBLISH": [],
+            "PUBACK": [],
+            "PUBREC": [],
+            "PUBREL": [],
+            "PUBCOMP": [],
+            "SUBSCRIBE": [],
+            "SUBACK": [],
+            "UNSUBSCRIBE": [],
+            "UNSUBACK": [],
+            "PINGREQ": [],
+            "PINGRESP": [],
+            "DISCONNECT": []
+        }
+
+    def load_parameter_constraint(self, file_path):
+        """
+        Load parameter constraints from a JSON file.
+
+        Args:
+        - file_path: Path to the JSON file containing parameter constraints.
+
+        Returns:
+        - Dictionary containing parameter constraints.
+        """
+        try:
+            with open(file_path, "r") as file:
+                parameter_constraints = json.load(file)
+        except FileNotFoundError:
+            parameter_constraints = {}
+
+        for constraint in parameter_constraints:
+            for spec in constraint["Parameter"]:
+                packet_name = spec["Specification"][0]["PacketName"]
+                self.parameter_constraint[packet_name].append(spec)
+
+    def mutate_from_constraint(self, packet_name, test_case_template):
+        constraint = random.choice(self.parameter_constraint[packet_name])
+        Pre_Conditions = constraint.get("Pre-Condition", [])
+        Specification = constraint.get("Specification", [])
+        if len(Pre_Conditions) != 0:
+            # 解析约束中的前置条件
+            for pre_c in Pre_Conditions:
+                # property = Pre_Conditions["Property"]
+                self.replace_compliance_data_to_templeate(pre_c, test_case_template)
+        else:
+            for spec in Specification:
+                self.mutate_data_to_template(spec, test_case_template)
+
     @staticmethod
-    def check_constraint_value(constraint, packet_data):
+    def I_dont_kone_whats_this(constraint):
+        """
+        Parse the given constraint and return the corresponding value.
+
+        Args:
+        - constraint: List containing constraint details.
+
+        Returns:
+        - Value satisfying the constraint.
+        """
+        try:
+            # Extract constraint details
+            constraint_operator = constraint[0]
+            constraint_value = constraint[1]
+
+            # Parse the constraint
+            if constraint_operator == "Bits":
+                # Generate a value satisfying the bit-level constraint
+                value = Parameter_Operator.generate_bits(constraint_value)
+            elif constraint_operator == "in":
+                # Generate a value from the given character set
+                value = random.choice(constraint_value)
+            elif constraint_operator == "not in":
+                # Generate a value not present in the given character set
+                value = random.choice([c for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" if c not in constraint_value])
+            elif constraint_operator == "start":
+                # Generate a value starting with the given string
+                value = constraint_value + Parameter_Operator.generate_string("=", 10)
+            elif constraint_operator == "WC":
+                # Generate a value containing the given wildcard character
+                value = random.choice(constraint_value) + Parameter_Operator.generate_string("=", 10)
+            elif constraint_operator == "!WC":
+                # Generate a value not containing the given wildcard character
+                value = random.choice([c for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" if c not in constraint_value]) + Parameter_Operator.generate_string("=", 10)
+            else:
+                # Unsupported operator
+                value = None
+        except KeyError:
+            # Missing keys in constraint
+            value = None
+        return value
+
+    def check_constraint_value(self, constraint, packet_data):
         """
         Check if the given packet data satisfies the constraint specified in packet info.
 
@@ -46,31 +142,30 @@ class Parameter_Operator:
             # Missing keys in packet_info or packet_data
             return False
 
-    @staticmethod
-    def replace_comliance_data_to_templeate(constraint, packet_data):
-        try:
-            # Extract constraint details from packet_info
-            parameter_name = constraint["ParameterName"]
-            constraint_property = constraint["Property"]
-            if constraint_property == "Value" or constraint_property == "Length":
-                constraint_operator = constraint["Constraint"][0]
-                constraint_value = constraint["Constraint"][1]
-            elif constraint_property == "Status":
-                constraint_value = constraint
-            elif constraint_property == "Encoding":
-                constraint_value = constraint
-            elif constraint_property == "Relation":
-                constraint_operator = constraint["Constraint"][0]
-                constraint_relation_parameter = constraint["Constraint"][1][0]
-                constraint_relation_value = constraint["Constraint"][1][1]
-            else:
-                # Unsupported operator
-                return None
-        except KeyError:
-            # Missing keys in packet_info or packet_data
-            return False
+    def replace_compliance_data_to_templeate(self, constraint, packet_data):
+        parameter_name = constraint["ParameterName"]
+        constraint_property = constraint["Property"]
+        if constraint_property == "Value" or constraint_property == "Length":
+            constraint_operator = constraint["Constraint"][0]
+            constraint_value = constraint["Constraint"][1]
+        elif constraint_property == "Status":
+            constraint_value = constraint
+        elif constraint_property == "Encoding":
+            constraint_value = constraint
+        elif constraint_property == "Relation" or constraint_property == "Length-Relation":
+            constraint_operator = constraint["Constraint"][0]
+            constraint_relation_parameter = constraint["Constraint"][1][0]
+            constraint_relation_value = constraint["Constraint"][1][1]
+        else:
+            # Unsupported operator
+            return None
+        # except KeyError:
+        #     # Missing keys in packet_info or packet_data
+        #     return False
 
         if constraint_property == "Value":
+            # if constraint_value == "Null":
+            #     self.generate_string()
             # Generate packet data satisfying the constraint
             if constraint_operator == ">":
                 value = constraint_value + 1  # Ensure value is greater than constraint
@@ -82,73 +177,171 @@ class Parameter_Operator:
                 value = constraint_value  # Ensure value is equal to or greater than constraint
             elif constraint_operator == "<=":
                 value = constraint_value  # Ensure value is equal to or less than constraint
+            elif constraint_operator == "!=":
+                # 判断是否为int类型或str类型，根据类型生成数据
+                if isinstance(constraint_value, int):
+                    value = constraint_value + 1  # Ensure value is not equal to constraint
+                elif isinstance(constraint_value, str):
+                    value = constraint_value + self.generate_string("=", random.randint(1, 10))  # Ensure value is not equal to constraint
+            # elif constraint_operator == "WC":
+            #     value = constraint_value + self.generate_string("=", random.randint(1, 10))  # Ensure value contains the wildcard character
+            # elif constraint_operator == "!WC":
+            #     value = packet_data[constraint] + self.generate_string("=", random.randint(1, 10))  # Ensure value does not contain the wildcard character
+            elif constraint_operator == "start":
+                value = constraint_value + self.generate_string("=", random.randint(0, 10))  # Ensure value starts with the given string
+            elif constraint_operator == "in":
+                value = self.generate_string("=", random.randint(1, 10), character=constraint_value)  # Ensure value is in the given character set
+            elif constraint_operator == "not in":
+                value = self.generate_string("=", random.randint(1, 10), not_used_charater=constraint_value)  # Ensure value is not in the given character set
             else:
                 # Unsupported operator
                 return None
         elif constraint_property == "Length":
             # Generate packet data satisfying the constraint
-            if constraint_operator == ">":
-                value = Parameter_Operator.generate_string(">", constraint_value)
-            elif constraint_operator == "<":
-                value = Parameter_Operator.generate_string("<", constraint_value)
-            elif constraint_operator == "=":
-                value = Parameter_Operator.generate_string("=", constraint_value)
-            elif constraint_operator == ">=":
-                value = Parameter_Operator.generate_string(">=", constraint_value)
-            elif constraint_operator == "<=":
-                value = Parameter_Operator.generate_string("<=", constraint_value)
-            else:
-                # Unsupported operator
-                return None
+            value = self.generate_string(constraint_operator, constraint_value)
+
         elif constraint_property == "Status":
             # Generate packet data satisfying the constraint
-            if constraint_value == "SET":
-                value = "SET"
-            elif constraint_value == "UNSET":
-                value = "UNSET"
+            # if constraint_value == "SET":
+            #     value = "SET"
+            if constraint_value == "UNSET":
+                value = None
             elif constraint_value == "ERROR":
-                value = "ERROR"
+                value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
             else:
                 # Unsupported operator
                 return None
         elif constraint_property == "Encoding":
             # Generate packet data satisfying the constraint
-            value = "UTF-8"
-        elif constraint_property == "Relation":
-            # Generate packet data satisfying the constraint
-            if constraint_operator == "SET":
-                value = packet_data[constraint_relation_parameter] + constraint_relation_value
-            elif constraint_operator == "UNSET":
-                value = packet_data[constraint_relation_parameter].replace(constraint_relation_value, "")
-            else:
-                # Unsupported operator
-                return None
+            value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
+        # elif constraint_property == "Length-Relation":
+        #     # Generate packet data satisfying the constraint
+        #     value = self.generate_string(constraint_operator, len(packet_data[constraint_relation_parameter]))
+        #     if constraint_operator == "=":
+        #         value = constraint_relation_parameter
         else:
             # Unsupported operator
             return None
 
-
         # Construct the packet data
-        packet_data = {parameter_name: value}
+        packet_data[parameter_name] = value
+        # packet_data = {parameter_name: value}
         return packet_data
 
-    @staticmethod
-    def generate_string(operator, length, character=None):
-        if character is None:
-            character = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-
-        if operator == '=':
-            return ''.join(random.choice(character) for _ in range(length))
-        elif operator == '>':
-            return ''.join(random.choice(character) for _ in range(random.randint(length + 1, length * 2)))
-        elif operator == '<':
-            return ''.join(random.choice(character) for _ in range(random.randint(0, length - 1)))
-        elif operator == '>=':
-            return ''.join(random.choice(character) for _ in range(random.randint(length, length * 2)))
-        elif operator == '<=':
-            return ''.join(random.choice(character) for _ in range(random.randint(0, length)))
+    def mutate_data_to_template(self, constraint, packet_data):
+        parameter_name = constraint["ParameterName"]
+        constraint_property = constraint["Property"]
+        if constraint_property == "Value" or constraint_property == "Length":
+            constraint_operator = constraint["Constraint"][0]
+            constraint_value = constraint["Constraint"][1]
+        elif constraint_property == "Status":
+            constraint_value = constraint
+        elif constraint_property == "Encoding":
+            constraint_value = constraint
+        elif constraint_property == "Relation":
+            constraint_operator = constraint["Constraint"][0]
+            constraint_relation_parameter = constraint["Constraint"][1][0]
+            constraint_relation_value = constraint["Constraint"][1][1]
         else:
-            return "Invalid operator"
+            # Unsupported operator
+            return None
+
+        if constraint_property == "Value":
+            # if constraint_value == "Null":
+            #     self.generate_string()
+            # Generate packet data satisfying the constraint
+            if constraint_operator == ">":
+                value = constraint_value - 1  # Ensure value is greater than constraint
+            elif constraint_operator == "<":
+                value = constraint_value + 1  # Ensure value is less than constraint
+            elif constraint_operator == "=":
+                # 判断是否为int类型或str类型，根据类型生成数据
+                if isinstance(constraint_value, int):
+                    value = constraint_value + 1  # Ensure value is not equal to constraint
+                elif isinstance(constraint_value, str):
+                    value = constraint_value + self.generate_string("=", random.randint(1, 10))  # Ensure value is not equal to constraint
+            elif constraint_operator == ">=":
+                value = constraint_value - 1  # Ensure value is equal to or greater than constraint
+            elif constraint_operator == "<=":
+                value = constraint_value + 1  # Ensure value is equal to or less than constraint
+            elif constraint_operator == "!=":
+                if constraint_value == "Null":
+                    value = None
+                else:
+                    value = constraint_value  # Use the exact constraint value
+        elif constraint_property == "Length":
+            # Generate packet data satisfying the constraint
+            value = self.generate_string(constraint_operator, constraint_value, is_mutate=True)
+        elif constraint_property == "Status":
+            # Generate packet data satisfying the constraint
+            if constraint_value == "SET":
+                value = None
+            elif constraint_value == "UNSET":
+                value = self.generate_string("=", random.randint(1, 10))
+            elif constraint_value == "ERROR":
+                value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
+            else:
+                # Unsupported operator
+                return None
+        elif constraint_property == "Encoding":
+            # Generate packet data satisfying the constraint
+            value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
+        # elif constraint_property == "Length-Relation":
+        #     # Generate packet data satisfying the constraint
+        #     if constraint_value == "SET":
+        #         value = packet_data[constraint_relation_parameter] + constraint_relation_value
+        #     elif constraint_value == "UNSET":
+        #         value = packet_data[constraint_relation_parameter].replace(constraint_relation_value, "")
+        #     else:
+        #         # Unsupported operator
+        #         return None
+        else:
+            # Unsupported operator
+            return None
+
+    def generate_string(self, operator, length, character=None, not_used_charater=None, is_mutate = False):
+        if character is None:
+            character = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#$%@^&*()_+{}[]:;<>?|'
+            if not_used_charater is not None:
+                character = [c for c in character if c not in not_used_charater]
+        if character is not None and not_used_charater is not None:
+            character = [c for c in character if c not in not_used_charater]
+
+        if is_mutate is False:
+            if operator == '=':
+                return ''.join(random.choice(character) for _ in range(length))
+            elif operator == '>':
+                return ''.join(random.choice(character) for _ in range(random.randint(length + 1, length * 2)))
+            elif operator == '<':
+                return ''.join(random.choice(character) for _ in range(random.randint(0, length - 1)))
+            elif operator == '>=':
+                return ''.join(random.choice(character) for _ in range(random.randint(length, length * 2)))
+            elif operator == '<=':
+                return ''.join(random.choice(character) for _ in range(random.randint(0, length)))
+            elif operator == '!=':
+                if length == 0:
+                    return ''.join(random.choice(character) for _ in range(random.randint(1, length + 1)))
+                elif length == 1:
+                    return ''.join(random.choice(character) for _ in range(random.randint(0, length)))
+                else:
+                    return ''.join(random.choice(character) for _ in range(random.randint(1, length)))
+            else:
+                return "Invalid operator"
+        else:
+            if operator == "=":
+                return ''.join(random.choice(character) for _ in range(random.randint(length + 1, length * 2)))
+            elif operator == ">":
+                return ''.join(random.choice(character) for _ in range(random.randint(0, length - 1)))
+            elif operator == "<":
+                return ''.join(random.choice(character) for _ in range(random.randint(length + 1, length * 2)))
+            elif operator == ">=":
+                return ''.join(random.choice(character) for _ in range(random.randint(length, length * 2)))
+            elif operator == "<=":
+                return ''.join(random.choice(character) for _ in range(random.randint(length + 1, length * 2)))
+            elif operator == "!=":
+                return ''.join(random.choice(character) for _ in range(length))
+            else:
+                return "Invalid operator"
 
 
 class Response_Parser(Parameter_Operator):

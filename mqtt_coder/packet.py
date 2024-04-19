@@ -78,6 +78,9 @@ class Packet:
     def toEncodedStringPair(self, identifier, string1Length, string2Length):
         return ["%.2x" % identifier, "%.4x" % string1Length, self.getAlphanumHexString(string1Length), "%.4x" % string2Length, self.getAlphanumHexString(string2Length)]
 
+    def toEncode_String_Pair_with_Value(self, identifier, string1Length, string1value, string2Length, string2value):
+        return ["%.2x" % identifier, "%.4x" % string1Length, self.getAlphanumHexString(string1Length, string1value), "%.4x" % string2Length, self.getAlphanumHexString(string2Length, string2value)]
+
     # identifier: a 1-byte integer (may be null)
     # byteLength: a 2-byte integer
     # omitLength: bool, means the byte length field is excluded
@@ -103,10 +106,77 @@ class Packet:
             else:
                 return fullData
 
+    def fromValuetoBinaryData(self, identifier, byteLength, omitLength=False, value=None):
+        if isinstance(value, int):
+            byte_data = [value]
+        elif isinstance(value, str):
+            byte_data = [ord(char) for char in value]
+        else:
+            raise ValueError("Value must be an integer or a string.")
+
+        if identifier is None:
+            fullData = ["%.4x" % byteLength, ["%.2x" % byte for byte in byte_data]]
+            if omitLength:
+                return fullData[1]
+            else:
+                return fullData
+        else:
+            fullData = ["%.2x" % identifier, "%.4x" % byteLength, ["%.2x" % byte for byte in byte_data]]
+            if omitLength:
+                return [fullData[0], fullData[2]]
+            else:
+                return fullData
+
     # Append the payload with newPacket 50% of the time
     def appendPayloadRandomly(self, newPacket):
         if random.getrandbits(1) == 0:
             self.payload.append(newPacket)
+
+    def match_property_code(self, property_dict):
+        """
+        property_dict: {{property_name: property_value}, {}}
+        change_to: {{property_code: property_value}, {}}
+        """
+        # hex code
+        property_hex_code_dict= {
+            "Payload_Format_Indicator": 0x01,
+            "Message_Expiry_Interval": 0x02,
+            "Content_Type": 0x03,
+            "Response_Topic": 0x08,
+            "Correlation_Data": 0x09,
+            "Subscription_Identifier": 0x0B,
+            "Session_Expiry_Interval": 0x11,
+            "Assigned_Client_Identifier": 0x12,
+            "Server_Keep_Alive": 0x13,
+            "Authentication_Method": 0x15,
+            "Authentication_Data": 0x16,
+            "Request_Problem_Information": 0x17,
+            "Will_Delay_Interval": 0x18,
+            "Request_Response_Information": 0x19,
+            "Response_Information": 0x1A,
+            "Server_Reference": 0x1C,
+            "Reason_String": 0x1F,
+            "Receive_Maximum": 0x21,
+            "Topic_Alias_Maximum": 0x22,
+            "Topic_Alias": 0x23,
+            "Maximum_QoS": 0x24,
+            "Retain_Available": 0x25,
+            "User_Property": 0x26,
+            "Maximum_Packet_Size": 0x27,
+            "Wildcard_Subscription_Available": 0x28,
+            "Subscription_Identifier_Available": 0x29,
+            "Shared_Subscription_Available": 0x2A
+        }
+
+        for property_dict_item in property_dict:
+            for property_name, property_value in property_dict_item.items():
+                if property_name in property_hex_code_dict:
+                    property_code = property_hex_code_dict[property_name]
+                    property_dict_item[property_code] = property_value
+                    del property_dict_item[property_name]
+                else:
+                    raise ValueError("Property name is not in the property list.")
+
 
 # Send a payload to a broker.
 def sendToBroker(host, port, payload, silenceError = False, killOnError = True):

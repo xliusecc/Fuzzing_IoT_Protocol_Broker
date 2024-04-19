@@ -80,3 +80,30 @@ line 800
             }
         ]
     },
+
+    ,
+            {
+                "Object": "Server",
+                "PacketInfo":[
+                    {
+                        "PacketName": "CONNACK",
+                        "ParameterName": "ReturnCode",
+                        "Property": "Value",
+                        "Constraint": [
+                            "=",
+                            "0x00"
+                        ]
+                    },
+                    {
+                        "PacketName": "CONNACK",
+                        "ParameterName": "Session_Present",
+                        "Property": "Value",
+                        "Constraint": [
+                            "=",
+                            0
+                        ]
+                    }
+                ],
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }

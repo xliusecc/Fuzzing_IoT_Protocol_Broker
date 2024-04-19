@@ -2,6 +2,36 @@ import subprocess
 import json
 from pprint import pprint
 
+property_code_dict = {
+    "Payload_Format_Indicator": 1,
+    "Message_Expiry_Interval": 2,
+    "Content_Type": 3,
+    "Response_Topic": 8,
+    "Correlation_Data": 9,
+    "Subscription_Identifier": 11,
+    "Session_Expiry_Interval": 17,
+    "Assigned_Client_Identifier": 18,
+    "Server_Keep_Alive": 19,
+    "Authentication_Method": 21,
+    "Authentication_Data": 22,
+    "Request_Problem_Information": 23,
+    "Will_Delay_Interval": 24,
+    "Request_Response_Information": 25,
+    "Response_Information": 26,
+    "Server_Reference": 28,
+    "Reason_String": 31,
+    "Receive_Maximum": 33,
+    "Topic_Alias_Maximum": 34,
+    "Topic_Alias": 35,
+    "Maximum_QoS": 36,
+    "Retain_Available": 37,
+    "User_Property": 38,
+    "Maximum_Packet_Size": 39,
+    "Wildcard_Subscription_Available": 40,
+    "Subscription_Identifier_Available": 41,
+    "Shared_Subscription_Available": 42
+}
+
 
 def decode_buffer(data):
     # 如果数据是字典类型

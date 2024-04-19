@@ -11,7 +11,7 @@ import string
 from libs import state_var
 from libs.config import config
 # from libs.mutate_space_manager import *
-from libs.fuzzer_engine import MQTT_Sequence_Mutator
+# from libs.fuzzer_engine import MQTT_Sequence_Mutator
 def goc(dic, key):
     # print("{} {}".format(dic, key))
     if key not in dic:
@@ -343,30 +343,13 @@ def get_mutate_parameter(mutate_space):
     pass
 
 
-def match_pkt_and_response(phase_list):
-    matched_list = []
-    phase_index = 0
-
-    for pkt_list in phase_list:
-        matched_list.append([])
-        # pkt_list中可能存在Client发送的数据包和Server响应的数据包,将其分别匹配起来，可能会存在Client发送没有对应响应的情况
-        pkt_constraint_index = 0
-        while pkt_constraint_index < len(pkt_list) - 1:
-            if pkt_list[pkt_constraint_index]["Object"] == "Client" and pkt_list[pkt_constraint_index + 1][
-                "Object"] == "Server":
-                matched_list[phase_index].append({
-                    pkt_list[pkt_constraint_index]: pkt_list[pkt_constraint_index + 1]
-                })
-                pkt_constraint_index += 2
-            elif pkt_list[pkt_constraint_index]["Object"] == "Client" and pkt_list[pkt_constraint_index + 1][
-                "Object"] == "Client":
-                matched_list[phase_index].append({
-                    pkt_list[pkt_constraint_index]: None
-                })
-                pkt_constraint_index += 1
-        phase_index += 1
-
-    return matched_list
+def get_seed_from_constraint(seed_list, constraint):
+    seed = []
+    for seed_json in seed_list:
+        seed_parameter_value = seed_json[constraint["PacketInfo"]["ParameterName"]]
+        if seed_parameter_value is not None:
+            seed.append(seed_json)
+    return random.choice(seed)
 
 
 # restart_mqtt_broker('mosquitto -c /etc/mosquitto/conf.d/mos.conf')

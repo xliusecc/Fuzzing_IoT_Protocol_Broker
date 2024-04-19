@@ -20,7 +20,7 @@ class PubrelVariableHeader(Packet):
             self.payload.append(self.properties.toString())
 
 class Pubrel(Packet):
-    def __init__(self, protocol_version = None):
+    def __init__(self, fuzz_mode, packet_parameters, protocol_version = None):
         super().__init__()
         
         if protocol_version is None:

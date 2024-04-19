@@ -12,8 +12,10 @@
             "mutated": 1,
             "phase_to_phase": 3,
             "phase_to_packet": 1
-        }
+        },
+        "parameter_mutation_rate": 0.3
     },
     "init_seeds_file": "./data/seeds.json",
-    "mqtt_template_file": "./data/mqtt_v5_template.json"
+    "mqtt_template_file": "./data/mqtt_v5_template.json",
+    "parameter_constraints_json_path": "./parameter_constraints.json"
 }
