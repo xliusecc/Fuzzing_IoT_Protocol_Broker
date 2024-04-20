@@ -1,5 +1,5 @@
 from libs.IPM_Packet import MQTT_Interprocedual
-from libs.Mutation_Operator import Parameter_Operator, Mutation_Operator, Response_Parser
+from libs.Mutation_Operator import Parameter_Operator, Mutation_Operator, Response_Parser, Sequence_Operator
 from mqtt_coder import connect, connack, publish, puback, pubrec, pubrel, pubcomp, subscribe, suback, unsubscribe, unsuback, pingreq, pingresp, disconnect
 from libs.Seed_Selection import Seeds_Pool
 from libs.utils import *
@@ -15,6 +15,7 @@ class MQSpecFuzzer:
         # self.ipm_obj.generate_phase_image()
         self.seed_pool = Seeds_Pool()
         self.parameter_constraint = Parameter_Operator().load_parameter_constraint(config["parameter_constraints_json_path"])
+        self.sequence_constraint_dict = {}
 
         self.packet_identifier_list = []
         self.client_id_list = []
@@ -30,6 +31,12 @@ class MQSpecFuzzer:
 
         self.sequence_mutate_flag = False
         self.terminal_fuzzing_flag = False
+
+    def load_sequence_constraint(self, sequence_constraint_path):
+        with open(sequence_constraint_path, "r") as f:
+            self.sequence_constraint_dict = json.load(f)
+
+
 
     def testing_traverse_ipm(self):
         phase_list = self.generate_interaction_sequence()
@@ -68,7 +75,7 @@ class MQSpecFuzzer:
                 if self.terminal_fuzzing_flag:
                     break
                 (pkt_constraint, response_constraint) = pair.items()
-                pkt = self.gain_packet(pkt_constraint)
+                pkt = self.gain_packet(pkt_constraint, response_constraint)
                 pkt_bytearray = bytearray.fromhex(pkt)
                 response_pkt = send_and_ret_response(s, pkt_bytearray)
                 # response_parser_result = self.parse_ack_packet(response_constraint, response_pkt)
@@ -142,17 +149,19 @@ class MQSpecFuzzer:
 
         return selected_test_case
 
-    def sequence_mutator(self, parameter_dict, constraint=None):
-        if parameter_dict is None:
-            # 调用Radamsa或state信息进行变异
-            return parameter_dict
-        else:
-            # 根据Constraint进行变异
-            return parameter_dict
+    def sequence_mutator(self, parameter_dict, constraint):
+        self.terminal_fuzzing_flag = True
+        mutator = Sequence_Operator(self.Phase_State_Var)
+        mutator.mutate_value_constraint(constraint, parameter_dict)
+
 
     def parameter_mutator(self, parameter_dict, packet_name):
-        mutator = Parameter_Operator(config)
-        mutator.mutate_from_constraint(packet_name, parameter_dict)
+        parameter_mutation_rate = config["mutation-settings"]["parameter_mutation_rate"]
+        # 根据概率决定是否进行参数变异
+        if random.random() < parameter_mutation_rate:
+            self.terminal_fuzzing_flag = True
+            mutator = Parameter_Operator(config)
+            mutator.mutate_from_constraint(packet_name, parameter_dict)
 
 
     def generate_mqtt_id(self, id_name):
@@ -179,26 +188,35 @@ class MQSpecFuzzer:
                     self.client_id_list.append(client_id)
                     return client_id
 
-    def gain_packet(self, constraint):
+    def sequence_parameter_replace(self, parameter_dict, constraint):
+        """
+        根据约束条件替换参数
+        """
+        replacer = Sequence_Operator(self.Phase_State_Var)
+        replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
+
+    def gain_packet(self, constraint, response_constraint):
         if self.sequence_mutate_flag:
             # 根据参数进行修改或变异
             if constraint["Mode"] == "compliance":
                 packet_name = constraint["PacketInfo"]
                 parameter_dict = self.select_seed(packet_name)
+
             else:
-                packet_name = constraint["PacketInfo"]["PacketName"]
-                parameter_dict = self.select_seed(packet_name)
-                # 根据约束条件进行变异
-                parameter_dict = self.sequence_mutator(parameter_dict, constraint)
+                if response_constraint["PacketInfo"]["Action"] == "CCASP":
+                    packet_name = constraint["PacketInfo"]["PacketName"]
+                    parameter_dict = self.select_seed(packet_name)
+                    self.sequence_parameter_replace(parameter_dict, constraint)
+                else:
+                    packet_name = constraint["PacketInfo"]["PacketName"]
+                    parameter_dict = self.select_seed(packet_name)
+                    # 根据约束条件进行变异
+                    self.sequence_mutator(parameter_dict, constraint)
         else:
             packet_name = constraint["PacketInfo"]
             parameter_dict = self.select_seed(packet_name)
             # 进行参数约束变异或Radamsa变异
-            parameter_mutation_rate = config["mutation-settings"]["parameter_mutation_rate"]
-            # 根据概率决定是否进行参数变异
-            if random.random() < parameter_mutation_rate:
-                self.terminal_fuzzing_flag = True
-                parameter_dict = self.parameter_mutator(parameter_dict, packet_name)
+            self.parameter_mutator(parameter_dict, packet_name)
 
             if packet_name == "DISCONNECT" and self.terminal_fuzzing_flag is False:
                 # TODO: 生成一些插入的数据包
