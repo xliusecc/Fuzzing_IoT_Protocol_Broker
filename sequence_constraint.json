@@ -8,7 +8,7 @@
                     "PacketName": "CONNECT",
                     "ParameterName": "ALL",
                     "Property": "Status",
-                    "Constrain": "ERROR"
+                    "Constraint": "ERROR"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -28,7 +28,7 @@
                     "PacketName": "PUBREL",
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
-                    "Constrain": ["!=", [0, 0, 1, 0]]
+                    "Constraint": ["!=", [0, 0, 1, 0]]
                 },
                 "Qos": 2,
                 "Action": "SendingPacket"
@@ -48,7 +48,7 @@
                     "PacketName": "SUBSCRIBE",
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
-                    "Constrain": ["!=", [0, 0, 1, 0]]
+                    "Constraint": ["!=", [0, 0, 1, 0]]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -68,27 +68,7 @@
                     "PacketName": "UNSUBSCRIBE",
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
-                    "Constrain": ["!=", [0, 0, 1, 0]]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Server",
-                "Action": "CCASP"
-            }
-        ]
-    },
-    {
-        "RAW": "Bits 3,2,1 and 0 of the Fixed Header of the AUTH packet are reserved and MUST all be set to 0. The Client or Server MUST treat any other value as malformed and close the Network Connection.",
-        "Sequence": [
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "AUTH",
-                    "ParameterName": "Reserved_Bits",
-                    "Property": "Value",
-                    "Constrain": ["!=", [0, 0, 0, 0]]
+                    "Constraint": ["!=", [0, 0, 1, 0]]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -124,13 +104,13 @@
         "Sequence": [
             {
                 "Object": "Server",
-                "PacketInfo": {"PacketName": "CONNACK", "ParameterName": "Retain_Available", "Property": "Value", "Constrain": ["=", 0]},
+                "PacketInfo": {"PacketName": "CONNACK", "ParameterName": "Retain_Available", "Property": "Value", "Constraint": ["=", 0]},
                 "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
                 "Object": "Client",
-                "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Retain", "Property": "Value", "Constrain": ["!=", 1]},
+                "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Retain", "Property": "Value", "Constraint": ["!=", 1]},
                 "Qos": "Any",
                 "Action": "SendingPacket"
             }
@@ -145,7 +125,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Topic_Alias_Maximum",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -156,7 +136,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Relation",
-                    "Constrain": ["<=", ["CONNACK", "Topic_Alias_Maximum"]]
+                    "Constraint": ["<=", ["CONNACK", "Topic_Alias_Maximum"]]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -172,7 +152,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Topic_Alias_Maximum",
                     "Property": "Status",
-                    "Constrain": "UNSET"
+                    "Constraint": "UNSET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -183,7 +163,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Status",
-                    "Constrain": "UNSET"
+                    "Constraint": "UNSET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -199,7 +179,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Topic_Alias_Maximum",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -210,7 +190,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Relation",
-                    "Constrain": ["<=", ["CONNACK", "Topic_Alias_Maximum"]]
+                    "Constraint": ["<=", ["CONNACK", "Topic_Alias_Maximum"]]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -226,7 +206,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Reason_Code",
                     "Property": "Value",
-                    "Constrain": [
+                    "Constraint": [
                         ">=",
                         "0x80"
                     ]
@@ -274,7 +254,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "1",
                 "Action": "SendingPacket"
@@ -285,7 +265,7 @@
                     "PacketName": "PUBACK",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBLISH",
@@ -307,7 +287,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "2",
                 "Action": "SendingPacket"
@@ -318,7 +298,7 @@
                     "PacketName": "PUBREC",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBLISH",
@@ -335,7 +315,7 @@
                     "PacketName": "PUBREL",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBLISH",
@@ -352,7 +332,7 @@
                     "PacketName": "PUBCOMP",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBLISH",
@@ -374,7 +354,7 @@
                     "PacketName": "SUBSCRIBE",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -385,7 +365,7 @@
                     "PacketName": "SUBACK",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "SUBSCRIBE",
@@ -407,7 +387,7 @@
                     "PacketName": "UNSUBSCRIBE",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -418,7 +398,7 @@
                     "PacketName": "UNSUBACK",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "UNSUBSCRIBE",
@@ -454,7 +434,7 @@
                     "PacketName": "SUBSCRIBE",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -465,7 +445,7 @@
                     "PacketName": "SUBACK",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "SUBSCRIBE",
@@ -516,7 +496,7 @@
                     "PacketName": "UNSUBACK",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "UNSUBSCRIBE",
@@ -538,7 +518,7 @@
                     "PacketName": "ALL",
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
-                    "Constrain": [
+                    "Constraint": [
                         "!=",
                         0
                     ]
@@ -552,7 +532,7 @@
                     "PacketName": "DISCONNECT",
                     "ParameterName": "Reason_Code",
                     "Property": "Value",
-                    "Constrain": ["=", "0x81"]
+                    "Constraint": ["=", "0x81"]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -661,7 +641,7 @@
                     "PacketName": "PUBREC",
                     "ParameterName": "Reason_Code",
                     "Property": "Value",
-                    "Constrain": [
+                    "Constraint": [
                         "<",
                         "0x80"
                     ]
@@ -675,7 +655,7 @@
                     "PacketName": "PUBREL",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBLISH",
@@ -697,7 +677,7 @@
                     "PacketName": "PUBREL",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Status",
-                    "Constrain": "Unacknowledged"
+                    "Constraint": "Unacknowledged"
                 },
                 "Qos": 2,
                 "Action": "SendingPacket"
@@ -708,7 +688,7 @@
                     "PacketName": "PUBCOMP",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBREL",
@@ -754,7 +734,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBREL",
@@ -784,7 +764,7 @@
                     "PacketName": "PUBREC",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBLISH",
@@ -816,7 +796,7 @@
                     "PacketName": "PUBCOMP",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBREL",
@@ -838,7 +818,7 @@
                     "PacketName": "PUBCOMP",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": 2,
                 "Action": "SendingPacket"
@@ -849,7 +829,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Packet_Identifier",
                     "Property": "Relation",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         [
                             "PUBCOMP",
@@ -884,33 +864,6 @@
         ]
     },
     {
-        "RAW": "The Client responds to an AUTH packet from the Server by sending a further AUTH packet. This packet MUST contain a Reason Code of 0x18 (Continue authentication).",
-        "Sequence": [
-            {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "AUTH"
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "AUTH",
-                    "ParameterName": "Reason_Code",
-                    "Property": "Value",
-                    "Constrain": [
-                        "=",
-                        "0x18"
-                    ]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            }
-        ]
-    },
-    {
         "RAW": "If the Client does not include an Authentication Method in the CONNECT, the Server MUST NOT send an AUTH packet, and it MUST NOT send an Authentication Method in the CONNACK packet.",
         "Sequence": [
             {
@@ -919,31 +872,7 @@
                     "PacketName": "CONNECT",
                     "ParameterName": "Authentication_Method",
                     "Property": "Status",
-                    "Constrain": "UNSET"
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "AUTH"
-                },
-                "Qos": "Any",
-                "Action": "StopSending"
-            }
-        ]
-    },
-    {
-        "RAW": "If the Client does not include an Authentication Method in the CONNECT, the Server MUST NOT send an AUTH packet, and it MUST NOT send an Authentication Method in the CONNACK packet.",
-        "Sequence": [
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "CONNECT",
-                    "ParameterName": "Authentication_Method",
-                    "Property": "Status",
-                    "Constrain": "UNSET"
+                    "Constraint": "UNSET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -954,31 +883,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Authentication_Method",
                     "Property": "Status",
-                    "Constrain": "UNSET"
-                },
-                "Qos": "Any",
-                "Action": "StopSending"
-            }
-        ]
-    },
-    {
-        "RAW": "If the Client does not include an Authentication Method in the CONNECT, the Client MUST NOT send an AUTH packet to the Server.",
-        "Sequence": [
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "CONNECT",
-                    "ParameterName": "Authentication_Method",
-                    "Property": "Status",
-                    "Constrain": "UNSET"
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "AUTH"
+                    "Constraint": "UNSET"
                 },
                 "Qos": "Any",
                 "Action": "StopSending"
@@ -1002,7 +907,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "ReturnCode",
                     "Property": "Value",
-                    "Constrain": [
+                    "Constraint": [
                         "=",
                         "0x00"
                     ]
@@ -1022,7 +927,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Maximum_Qos",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -1033,7 +938,7 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Qos",
                     "Property": "Value",
-                    "Constrain": [
+                    "Constraint": [
                         "<=",
                         ["CONNACK", "Maximum_Qos"]
                     ]
@@ -1052,7 +957,7 @@
                     "PacketName": "CONNECT",
                     "ParameterName": "ClientId",
                     "Property": "Length",
-                    "Constrain": ["=", 0]
+                    "Constraint": ["=", 0]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -1063,7 +968,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Assigned_Client_Identifier",
                     "Property": "Status",
-                    "Constrain": "SET"
+                    "Constraint": "SET"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -1079,7 +984,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "ReturnCode",
                     "Property": "Value",
-                    "Constrain": [
+                    "Constraint": [
                         ">=",
                         "0x80"
                     ]
@@ -1102,7 +1007,7 @@
                     "PacketName": "CONNECT",
                     "ParameterName": "ClientId",
                     "Property": "Length",
-                    "Constrain": ["=", 0]
+                    "Constraint": ["=", 0]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -1113,7 +1018,7 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Assigned_Client_Identifier",
                     "Property": "Value",
-                    "Constrain": "New"
+                    "Constraint": "New"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"

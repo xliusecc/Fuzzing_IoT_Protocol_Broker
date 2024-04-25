@@ -19,17 +19,24 @@ def goc(dic, key):
     return dic[key]
 
 
-def save_as_pacp(raw):
+def save_as_pcap(raw, path):
     # 获取当前Fuzzing的持续时间
     current_time = datetime.datetime.now()
     fuzzing_duration = current_time - state_var.start_fuzz_time
-    file_name = fuzzing_duration.strftime("%d%H%M%S")
+    file_name = path + str(fuzzing_duration.microseconds)
 
     # 创建pcap数据包
+    # mqtt_binary = bytes.fromhex(raw)
     packet = Ether() / IP() / TCP(sport=1883, dport=12345, flags="P") / Raw(load=raw)
 
     # 写入pcap文件
-    wrpcap("{}.pcap".format(file_name), packet, append=False)
+    try:
+        wrpcap("{}.pcap".format(file_name), packet, append=False)
+    except Exception:
+        with open('{}.txt'.format(file_name), 'w') as f:
+            f.write(raw)
+        with open('{}.pcaptxt'.format(file_name), 'w') as f:
+            f.write(str(packet))
 
 
 def send_and_recv(sock, raw, delay_time=2):
@@ -39,16 +46,19 @@ def send_and_recv(sock, raw, delay_time=2):
     except ConnectionRefusedError:
         print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
         print(raw)
+        save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionrefused/')
         state_var.total_protocol_error += 1
         sock.close()
         return 1
     except ConnectionResetError:
         print('\033[31mConnection closed after sending the payload\033[0m')
+        save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionreset/')
         state_var.total_protocol_error += 1
         sock.close()
         return -1
     except BrokenPipeError:
         print('\033[31mBrokenPipeError: [Errno 32] Broken pipe\033[0m')
+        save_as_pcap(state_var.log_for_pkt, './data/log_pkt/brokenpipe/')
         state_var.total_protocol_error += 1
         sock.close()
         return -1
@@ -76,6 +86,13 @@ def send_and_recv(sock, raw, delay_time=2):
             state_var.total_protocol_error += 1
             sock.close()
             return -1
+        # except ConnectionRefusedError:
+        #     # print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
+        #     # print(raw)
+        #     # save_as_pacp(state_var.log_for_pkt, './data/log_pkt/connectionrefused/')
+        #     # state_var.total_protocol_error += 1
+        #     sock.close()
+        #     return 0
         except ConnectionResetError:
             print('\033[31mConnection closed after sending the payload\033[0m')
             state_var.total_protocol_error += 1
@@ -83,6 +100,7 @@ def send_and_recv(sock, raw, delay_time=2):
             return -1
     else:
         print('\033[31mError:\t\t\tBroker was not ready for reading.Shutdown this sock\033[0m')
+        save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
         state_var.total_protocol_error += 1
         state_var.dos_count += 1
         sock.close()
@@ -349,6 +367,8 @@ def get_seed_from_constraint(seed_list, constraint):
         seed_parameter_value = seed_json[constraint["PacketInfo"]["ParameterName"]]
         if seed_parameter_value is not None:
             seed.append(seed_json)
+    if len(seed) == 0:
+        exit(f"get_seed_from_constraint_error:\n{constraint}")
     return random.choice(seed)
 
 

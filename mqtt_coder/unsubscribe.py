@@ -42,13 +42,17 @@ class UnsubscribePayload(Packet):
             self.payload.append(topic_name)
 
 class UnsubscribeVariableHeader(Packet):
-    def __init__(self, protocol_version):
+    def __init__(self, fuzz_mode, packet_parameters, protocol_version):
         super().__init__()
 
-        self.packet_identifier = self.toBinaryData(None, 2, True)
-        self.payload.append(self.packet_identifier)
+        if fuzz_mode == "state_fuzz":
+            self.packet_identifier = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
+            self.payload.append(self.packet_identifier)
+        else:
+            self.packet_identifier = self.toBinaryData(None, 2, True)
+            self.payload.append(self.packet_identifier)
 
-        self.properties = Properties([0x26])
+        self.properties = Properties([0x26], packet_parameters)
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
 
@@ -60,7 +64,7 @@ class Unsubscribe(Packet):
             protocol_version = random.randint(3, 5)
 
         self.fixed_header = "a2"
-        self.variable_header = UnsubscribeVariableHeader(protocol_version)
+        self.variable_header = UnsubscribeVariableHeader(fuzz_mode, packet_parameters, protocol_version)
         self.unsubscribe_payload = UnsubscribePayload(fuzz_mode, packet_parameters, protocol_version)
 
         remaining_length = self.variable_header.getByteLength() + self.unsubscribe_payload.getByteLength()

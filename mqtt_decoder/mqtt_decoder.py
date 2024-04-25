@@ -1,98 +1,256 @@
-import subprocess
-import json
-from pprint import pprint
+from mqtt_decoder.parse_initializer import ParseInitializer
 
-property_code_dict = {
-    "Payload_Format_Indicator": 1,
-    "Message_Expiry_Interval": 2,
-    "Content_Type": 3,
-    "Response_Topic": 8,
-    "Correlation_Data": 9,
-    "Subscription_Identifier": 11,
-    "Session_Expiry_Interval": 17,
-    "Assigned_Client_Identifier": 18,
-    "Server_Keep_Alive": 19,
-    "Authentication_Method": 21,
-    "Authentication_Data": 22,
-    "Request_Problem_Information": 23,
-    "Will_Delay_Interval": 24,
-    "Request_Response_Information": 25,
-    "Response_Information": 26,
-    "Server_Reference": 28,
-    "Reason_String": 31,
-    "Receive_Maximum": 33,
-    "Topic_Alias_Maximum": 34,
-    "Topic_Alias": 35,
-    "Maximum_QoS": 36,
-    "Retain_Available": 37,
-    "User_Property": 38,
-    "Maximum_Packet_Size": 39,
-    "Wildcard_Subscription_Available": 40,
-    "Subscription_Identifier_Available": 41,
-    "Shared_Subscription_Available": 42
-}
+class MQTT_Decoder:
+    def __init__(self, payload, protocol_version = 0, phase_var = None):
+        self.phase_var = phase_var
+        self.protocol_version = protocol_version
+        # self.protocol_version = 5
+        self.network_response_log = {}
+        self.payload = payload
+        self.parser_initalizer = None
 
+        self.parse_error_flag = False
+        self.compare_error_flag = False
+        self.compare_fail_flag = False
 
-def decode_buffer(data):
-    # 如果数据是字典类型
-    if isinstance(data, dict):
-        # 对字典中的每个键值对进行遍历
-        for key, value in data.items():
-            # 如果值是字典类型，并且包含键为"type"和"data"的子字典
-            if isinstance(value, dict) and "type" in value and "data" in value:
-                # 如果type值为"Buffer"
-                if value["type"] == "Buffer":
-                    # 将data中的整数列表转换为字节串，并解码为字符串
-                    data[key] = bytes(value["data"]).decode("utf-8")
-            # 如果值是字典类型，递归调用decode_buffer函数解码嵌套的Buffer对象
-            elif isinstance(value, dict):
-                decode_buffer(value)
-            # 如果值是列表类型，递归调用decode_buffer函数解码列表中的Buffer对象
-            elif isinstance(value, list):
-                for i, item in enumerate(value):
-                    if isinstance(item, dict):
-                        decode_buffer(item)
+    # Determine what version of the protocol is being used
+    def determine_protocol_version(self, packet):
+        if len(packet) == 0:
+            return
+
+        for version in range(3, 6):
+            try:
+                index = 0
+                while index < len(packet):
+                    try:
+                        parser = ParseInitializer(packet[index:], version)
+                        index += 2 * (parser.parser.remainingLengthToInteger()) + 2 + len(parser.parser.remaining_length)
+
+                    # If the parser throws a ValueError, chances are that the payload
+                    # is malformed. In that case, we skip the current byte and hope for
+                    # the best.
+                    except ValueError:
+                        index += 2
+                return version
+            except KeyError:
+                continue
 
 
-def decode_mqtt_packet(hex_string=None):
-    # try:
-    process = subprocess.Popen(
-        ['node', '../mqtt_decoder/mqtt_decoder_codec.js'],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        text=True)
+    # Handle the network response -- log the request if
+    # the response was unique.
+    # A response is unique if its G field has never been seen before.
+    # def handle_network_response(self):
+    #     if len(self.payload) == 0:
+    #         return
+    #
+    #     if self.protocol_version == 0:
+    #         self.protocol_version = self.determine_protocol_version(self.payload.hex())
+    #
+    #     index = 0
+    #     while index < len(self.payload.hex()):
+    #         try:
+    #             self.parser = ParseInitializer(self.payload.hex()[index:], self.protocol_version)
+    #
+    #             # # Log G fields
+    #             # G_fields = str(parser.parser.G_fields)
+    #             # # G_fields = str(parser.parser.G_fields) + str(parser.parser.H_fields)
+    #             # if G_fields not in self.network_response_log.keys():
+    #             #     self.network_response_log[G_fields] = self.payload
+    #             #     # pv.normal_print("Found new network response (%d found)" % len(g.network_response_log.keys()))
+    #             #
+    #             # index += 2 * (parser.parser.remainingLengthToInteger()) + 2 + len(parser.parser.remaining_length)
+    #
+    #         # If the parser throws a ValueError, chances are that the payload
+    #         # is malformed. In that case, we skip the current byte and hope for
+    #         # the best.
+    #         except ValueError:
+    #             index += 2
 
-    # hexString = "10fa0100044d51545405569aab5a15000c6276464247354736666575681600157a723074366c594b4f45576c3453496e4d483565541701190026001b4154746c4b7a4f6959566c72556669314f704c534170665842796a000a63636e7a594b51715033272fdf037a0001415f08000f4f58556c533879493059446c376a77090018d60eff2cdba7222fa5d048973de6c1b7c25ecaa4aaee8c2326000f5648523967754251714c3779544d43001e32383671324e6153324150787277664a4b61436e5a776d534b397a465a51001b75676436315a655a59344339696153513773724c434a5a4b546139000c634d55667a4373785538517700054c46546565"
-    print(process.poll())
-    # input_data = {"hexString": hex_string}
-    # json_input_data = json.dumps(input_data)
-    output, _ = process.communicate(input=hex_string)
-    # output = process.stdout.read()
-    # print("output: ", output)
-    # print(type(output))
-    # print("error: ", _)
-    
-    try:
-        result = json.loads(output)
-    except json.decoder.JSONDecodeError:
-        return -1
+    def handle_network_response(self):
+        if len(self.payload) == 0:
+            return
 
-    decode_buffer(result)
-    return result
-    # result = json.loads(output)
-    # print(result)
-    # return result.get('packet')
-    # except Exception as e:
-    #     print(f"Error decoding MQTT packet: {str(e)}")
-    #     return None
+        if self.protocol_version == 0:
+            self.protocol_version = self.determine_protocol_version(self.payload)
+
+        index = 0
+        while index < len(self.payload):
+            try:
+                self.parser_initalizer = ParseInitializer(self.payload[index:], self.protocol_version)
+
+                # # Log G fields
+                # G_fields = str(parser.parser.G_fields)
+                # # G_fields = str(parser.parser.G_fields) + str(parser.parser.H_fields)
+                # if G_fields not in self.network_response_log.keys():
+                #     self.network_response_log[G_fields] = self.payload
+                #     # pv.normal_print("Found new network response (%d found)" % len(g.network_response_log.keys()))
+                #
+                index += 2 * (self.parser_initalizer.parser.remainingLengthToInteger()) + 2 + len(self.parser_initalizer.parser.remaining_length)
+
+            # If the parser throws a ValueError, chances are that the payload
+            # is malformed. In that case, we skip the current byte and hope for
+            # the best.
+            except ValueError:
+                index += 2
+
+    def gain_constraint_var(self, constraint_dict):
+        constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
+        constraint_property = constraint_dict["PacketInfo"]["Property"]
+
+        if constraint_property in ["Value", "Length"]:
+            constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
+            if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
+                if constraint_property == "Length-Relation":
+                    constraint_relation_packetname = constraint_dict["Constraint"][1]
+                    constraint_relation_parametername = constraint_dict["Constraint"][2]
+                    constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+
+                    return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
+                else:
+                    constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
+
+                    return constraint_operator, constraint_value
+            elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
+                constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
+                constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
+                constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+
+                return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
+
+        elif constraint_property in ["Status", "Encoding"]:
+            constraint_value = constraint_dict["PacketInfo"]["Constraint"]
+
+            return constraint_value
+        else:
+            exit(f"replace_compliance_data_to_templeate error:\n {constraint_dict}")
+
+    def compare_packet_with_constraint(self, constraint_dict):
+        self.handle_network_response()
+        packet_dict_G = self.parser_initalizer.parser.G_fields
+        packet_dict_H = self.parser_initalizer.parser.H_fields
+
+        packet_dict = dict(packet_dict_H.items() + packet_dict_G.items())
+
+        constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
+        constraint_property = constraint_dict["PacketInfo"]["Property"]
+        if constraint_property in ["Value", "Relation", "Length-Relation"]:
+            constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
+            if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
+                if constraint_property == "Length-Relation":
+                    constraint_relation_packetname = constraint_dict["Constraint"][1]
+                    constraint_relation_parametername = constraint_dict["Constraint"][2]
+                    constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+                else:
+                    constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
+            elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
+                constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
+                constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
+                constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+        elif constraint_property == "Status":
+            constraint_value = constraint_dict["PacketInfo"]["Constraint"]
+        else:
+            self.compare_fail_flag = True
+            return
+
+        if constraint_parameter in packet_dict:
+            packet_value = packet_dict[constraint_parameter]
+        else:
+            self.compare_fail_flag = True
+            return
+
+        if constraint_property in ["Value", "Relation", "Length-Relation"]:
+            if self.check_relation(constraint_operator, packet_value, constraint_value):
+                self.compare_error_flag = False
+            else:
+                self.compare_error_flag = True
+        elif constraint_property == "Status":
+            if constraint_value == "SET":
+                if constraint_parameter in packet_dict:
+                    if len(packet_dict_G[constraint_parameter]) != 0 or len(packet_dict_H[constraint_parameter]) != 0:
+                        self.compare_error_flag = False
+                    else:
+                        self.compare_error_flag = True
+            elif constraint_value == "UNSET":
+                if constraint_parameter not in packet_dict or constraint_parameter:
+                    self.compare_error_flag = False
+                else:
+                    self.compare_error_flag = True
+            else:
+                exit(f"constraint parse fail in mqtt_decoder.compare_packet_with_constraint:\n {constraint_dict}")
+        elif constraint_property == "Length":
+            if self.check_length(constraint_operator, packet_value, constraint_value):
+                self.compare_error_flag = False
+            else:
+                self.compare_error_flag = True
+
+    def check_length(self, operator, packet_value, constraint_value):
+        if operator == "<":
+            return len(packet_value) < constraint_value
+        elif operator == "<=":
+            return len(packet_value) <= constraint_value
+        elif operator == ">":
+            return len(packet_value) > constraint_value
+        elif operator == ">=":
+            return len(packet_value) >= constraint_value
+        elif operator == "==":
+            return len(packet_value) == constraint_value
+        elif operator == "!=":
+            return len(packet_value) != constraint_value
+        else:
+            print("Invalid operator")
+            return False
 
 
-if __name__ == '__main__':
-    # hex_string = "104400044d51545404d6baf2000566616k653100112f646576696365732f6d652f737461746500096920616d207465737400057465737431000c7465737470617373776f7264"
-    decoded_packet = decode_mqtt_packet()
+    def check_relation(self, operator, packet_value, constraint_value):
+        if operator == "<":
+            return packet_value < constraint_value
+        elif operator == "<=":
+            return packet_value <= constraint_value
+        elif operator == ">":
+            return packet_value > constraint_value
+        elif operator == ">=":
+            return packet_value >= constraint_value
+        elif operator == "==":
+            return packet_value == constraint_value
+        elif operator == "!=":
+            return packet_value != constraint_value
+        else:
+            print("Invalid operator")
+            return False
 
-    if decoded_packet:
-        print("Decoded MQTT Packet:")
-        pprint(decoded_packet)
-    else:
-        print("Failed to decode MQTT Packet")
+def parse_local_packet():
+    """
+    parse_result = decode_mqtt_packet(hex_str)
+    """
+    # 打开文件
+    with open("../libs/puback_pkt.txt", "r") as file:
+        # 初始化一个空列表，用于存储提取出的 payload
+        payloads = []
+
+        # 逐行读取文件内容
+        for line in file:
+            # 检查当前行是否包含 "Sending payload:"，如果是则提取 payload 并添加到列表中
+            if "Sending payload:" in line:
+                # 使用字符串切片提取 payload，并去除首尾的空白字符
+                payload = line.split("Sending payload:")[1].strip()
+                # payload = payload.encode(encoding='utf-8')
+                parse_result = MQTT_Decoder(payload)
+                parse_result.handle_network_response()
+                print(parse_result.parser_initalizer.parser.G_fields)
+                print(parse_result.parser_initalizer.parser.H_fields)
+                # 将提取出的 payload 添加到列表中
+                # payloads.append(payload)
+                # print(f"===={payload}====")
+
+    # for payload in payloads:
+    #     # 使用 decode_mqtt_packet 函数解析 payload
+    #     parse_result = MQTT_Decoder(payload)
+    #     parse_result.handle_network_response()
+    #     print(parse_result.parser_initalizer.parser.G_fields)
+    #     print(parse_result.parser_initalizer.parser.H_fields)
+
+if __name__ == "__main__":
+    parse_local_packet()
+
+
+

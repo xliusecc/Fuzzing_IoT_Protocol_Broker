@@ -5,17 +5,22 @@ from mqtt_coder.properties import Properties
 import random
 
 class PubrelVariableHeader(Packet):
-    def __init__(self, protocol_version):
+    def __init__(self, fuzz_mode, packet_parameters, protocol_version):
         super().__init__()
+        if fuzz_mode == "state_fuzz":
+            self.packet_identifier = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
+            self.reason_code = self.fromValuetoBinaryData(None, 1, True, packet_parameters["Reason_Code"])
+            self.payload.append(self.packet_identifier)
+        else:
+            self.packet_identifier = self.toBinaryData(None, 2, True)
+            self.payload.append(self.packet_identifier)
 
-        self.packet_identifier = self.toBinaryData(None, 2, True)
-        self.payload.append(self.packet_identifier)
+            self.reason_code = self.toBinaryData(None, 1, True)
 
-        self.reason_code = self.toBinaryData(None, 1, True)
         if protocol_version == 5:
             self.payload.append(self.reason_code)
 
-        self.properties = Properties([0x1f, 0x26])
+        self.properties = Properties([0x1f, 0x26], packet_parameters)
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
 
@@ -27,7 +32,7 @@ class Pubrel(Packet):
             protocol_version = random.randint(3, 5)
 
         self.fixed_header = "60"
-        self.variable_header = PubrelVariableHeader(protocol_version)
+        self.variable_header = PubrelVariableHeader(fuzz_mode, packet_parameters, protocol_version)
         remaining_length = self.variable_header.getByteLength()
 
         self.payload = [self.fixed_header, self.toVariableByte("%x" % remaining_length), self.variable_header.toString()]

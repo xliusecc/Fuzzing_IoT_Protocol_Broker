@@ -1,11 +1,46 @@
 from libs.IPM_Packet import MQTT_Interprocedual
 from libs.Mutation_Operator import Parameter_Operator, Mutation_Operator, Response_Parser, Sequence_Operator
+from mqtt_decoder.mqtt_decoder import MQTT_Decoder
 from mqtt_coder import connect, connack, publish, puback, pubrec, pubrel, pubcomp, subscribe, suback, unsubscribe, unsuback, pingreq, pingresp, disconnect
 from libs.Seed_Selection import Seeds_Pool
 from libs.utils import *
 
 import json
 from pprint import pprint
+
+def load_config(config_path='./config.json'):
+    with open(config_path) as f:
+        config = json.load(f)
+    return config
+
+
+config = load_config()
+
+
+class Fuzzing_Var:
+    def __init__(self):
+        self.start_fuzzing_time = datetime.datetime.now()
+        self.total_fuzzing_times = 0
+        # self.total_protocol_error = 0
+        self.dos_count = 0
+        self.crash_count = 0
+        self.current_proc = None
+
+        self.counter = {
+            "connectionrefused": 0,
+            "connectionreset": 0,
+            "brokenpipe": 0,
+            "timeout": 0
+        }
+
+        self.dos_tmp_pkt = ""
+        self.current_pkt_bytearray = ""
+        self.current_response_pkt = ""
+
+    def get_fuzzing_during_time(self):
+        during_time = datetime.datetime.now() - self.start_fuzzing_time
+        # return during_time.strftime("%d%H%M%S")
+        return during_time
 
 
 class MQSpecFuzzer:
@@ -14,14 +49,18 @@ class MQSpecFuzzer:
         self.ipm_obj.build_interprocedual_model("./sequence_constraint.json")
         # self.ipm_obj.generate_phase_image()
         self.seed_pool = Seeds_Pool()
-        self.parameter_constraint = Parameter_Operator().load_parameter_constraint(config["parameter_constraints_json_path"])
+        # self.parameter_constraint = Parameter_Operator().load_parameter_constraint(config["parameter_constraints_json_path"])
         self.sequence_constraint_dict = {}
 
         self.packet_identifier_list = []
         self.client_id_list = []
 
+        self.Fuzzing_Var = Fuzzing_Var()
+        # self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
+
         self.Socket_Var = {
-            "Client_ID": None
+            "Client_ID": None,
+            "MQTT_Version": config["sut-info"]["version"]
         }
         self.Phase_State_Var = {
             "Qos": None,
@@ -36,25 +75,48 @@ class MQSpecFuzzer:
         with open(sequence_constraint_path, "r") as f:
             self.sequence_constraint_dict = json.load(f)
 
-
+    def experiment_for_compliance_interaction(self):
+        pass
 
     def testing_traverse_ipm(self):
         phase_list = self.generate_interaction_sequence()
-        # pkt_and_response_list = match_pkt_and_response(phase_list)
-        print("********************************")
+        pkt_and_response_list = self.match_pkt_and_response(phase_list)
+        pprint(pkt_and_response_list)
+
+        self.Socket_Var["ClientID"] = self.generate_mqtt_id("ClientID")
+        for matched_dict in pkt_and_response_list:
+            QoS = list(matched_dict.keys())[0]
+            pair_list = matched_dict[QoS]
+
+            self.set_phase_state_var(QoS)
+            for pair in pair_list:
+                if self.terminal_fuzzing_flag:
+                    break
+                pkt_constraint = pair[0]
+                response_constraint = pair[1]
+                if pkt_constraint["Mode"] == "compliance":
+                    packet_name = pkt_constraint["PacketInfo"]
+                else:
+                    packet_name = pkt_constraint["PacketInfo"]["PacketName"]
+                pkt = self.gain_packet(pkt_constraint, response_constraint)
+                print(f"{packet_name}: {pkt}")
+                pkt_bytearray = bytearray.fromhex(pkt)
+        # print("********************************")
         # qos, phase = phase_list
-        for phase in phase_list:
-            print("---------------------")
-            # print("Phase: ", i)
-            for trigger_obj in phase:
-                print(f"trigger num: {trigger_obj.trigger_num}")
-                print(f"trigger token: {trigger_obj.constraint_token}")
-                constraint = trigger_obj.get_trigger_constraint()
-                pprint(constraint)
-                print("\n")
+        # for phase in phase_list:
+        #     print("---------------------")
+        #     # print("Phase: ", i)
+        #     for trigger_obj in phase:
+        #         print(f"trigger num: {trigger_obj.trigger_num}")
+        #         print(f"trigger token: {trigger_obj.constraint_token}")
+        #         constraint = trigger_obj.get_trigger_constraint()
+        #         pprint(constraint)
+        #         print("\n")
         # pprint(phase_list)
 
     def start_fuzzing(self):
+        self.Fuzzing_Var.current_pkt_bytearray = ""
+
         phase_list = self.generate_interaction_sequence()
         pkt_and_response_list = self.match_pkt_and_response(phase_list)
 
@@ -74,12 +136,30 @@ class MQSpecFuzzer:
             for pair in pair_list:
                 if self.terminal_fuzzing_flag:
                     break
-                (pkt_constraint, response_constraint) = pair.items()
+                pkt_constraint = pair[0]
+                response_constraint = pair[1]
+                if pkt_constraint["Mode"] == "compliance":
+                    packet_name = pkt_constraint["PacketInfo"]
+                else:
+                    packet_name = pkt_constraint["PacketInfo"]["PacketName"]
                 pkt = self.gain_packet(pkt_constraint, response_constraint)
                 pkt_bytearray = bytearray.fromhex(pkt)
-                response_pkt = send_and_ret_response(s, pkt_bytearray)
+                self.Fuzzing_Var.current_pkt_bytearray += pkt_bytearray
+                response_code = self.send_and_recv(s, pkt_bytearray, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
+                crash_state = self.handel_crash(response_code)
+                # 没有发生crash，解析数据包
+                if crash_state == 0:
+                    self.decoder = MQTT_Decoder(self.Fuzzing_Var.current_response_pkt, protocol_version=self.Socket_Var["MQTT_Version"])
+                    self.decoder.compare_packet_with_constraint(response_constraint)
+                    if self.decoder.compare_error_flag:
+                        self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
+
+
                 # response_parser_result = self.parse_ack_packet(response_constraint, response_pkt)
                 # self.multi_arm_bandit(response_parser_result)
+
+    def save_seed(self):
+        pass
 
     def set_phase_state_var(self, qos):
         """
@@ -95,16 +175,17 @@ class MQSpecFuzzer:
         # qos_list = [x for x in tmp_qos_list if isinstance(x, int)]
         self.Phase_State_Var["Qos"] = qos
         self.Phase_State_Var["Packet_Identifier"] = self.generate_mqtt_id("Packet_Identifier")
-        self.Phase_State_Var["Pkt_Parameter_List"] = []
+        self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
 
     def generate_interaction_sequence(self):
-        trigger_obj_list = self.ipm_obj.generate_mqtt_sequence()
-        for phase_list in trigger_obj_list:
+        phase_obj_list = self.ipm_obj.generate_mqtt_sequence()
+        for phase_list in phase_obj_list:
             print("================")
-            for trigger_obj in phase_list:
-                constraint = trigger_obj.get_trigger_constraint()
-                pprint(constraint)
-        return trigger_obj_list
+            for qos, trigger_obj_list in phase_list.items():
+                for trigger_obj in trigger_obj_list:
+                    constraint = trigger_obj.get_trigger_constraint()
+                    pprint(constraint)
+        return phase_obj_list
 
     def multi_arm_bandit(self, response_parser_result):
         pass
@@ -126,16 +207,26 @@ class MQSpecFuzzer:
         else:
             tmp_seed_list = self.seed_pool.pool[packet_name]
 
+        if len(tmp_seed_list) == 0:
+            exit(f"select_seed in tmp_seed_list Error: \n Qos: {qos} \n packet_name: {packet_name} \n constraint: {constraint} \n")
+
         if constraint is None:
             selected_seed = random.choice(tmp_seed_list)
         else:
             # 根据约束条件选择种子
             selected_seed = get_seed_from_constraint(tmp_seed_list, constraint)
 
-        with open(config["mqtt_template_path"] + packet_name + ".json", "r") as f:
+        with open(config["mqtt_template_file"], "r") as f:
             template = json.load(f)[packet_name]
 
-        selected_test_case = template.update(selected_seed)
+        # debug info
+        if selected_seed is None:
+            exit(f"select_seed in select_seed error: \n Qos: {qos} \n packet_name: {packet_name} \n constraint: {constraint} \n")
+        if template is None:
+            exit(f"select_seed in template error: \n Qos: {qos} \n packet_name: {packet_name} \n constraint: {constraint} \n")
+
+        template.update(selected_seed)
+        selected_test_case = template
 
         if "Packet_Identifier" in selected_seed:
             selected_seed["Packet_Identifier"] = self.Phase_State_Var["Packet_Identifier"]
@@ -150,10 +241,14 @@ class MQSpecFuzzer:
         return selected_test_case
 
     def sequence_mutator(self, parameter_dict, constraint):
-        self.terminal_fuzzing_flag = True
+        # sequence_mutation_rate = config["mutation-settings"]["sequence_mutation_rate"]
         mutator = Sequence_Operator(self.Phase_State_Var)
-        mutator.mutate_value_constraint(constraint, parameter_dict)
 
+        # if random.random() < sequence_mutation_rate:
+            # self.terminal_fuzzing_flag = True
+        mutator.mutate_data_to_template(constraint, parameter_dict)
+        # else:
+        #     mutator.replace_compliance_data_to_templeate(constraint, parameter_dict)
 
     def parameter_mutator(self, parameter_dict, packet_name):
         parameter_mutation_rate = config["mutation-settings"]["parameter_mutation_rate"]
@@ -162,7 +257,6 @@ class MQSpecFuzzer:
             self.terminal_fuzzing_flag = True
             mutator = Parameter_Operator(config)
             mutator.mutate_from_constraint(packet_name, parameter_dict)
-
 
     def generate_mqtt_id(self, id_name):
         """
@@ -201,11 +295,14 @@ class MQSpecFuzzer:
             if constraint["Mode"] == "compliance":
                 packet_name = constraint["PacketInfo"]
                 parameter_dict = self.select_seed(packet_name)
-
             else:
-                if response_constraint["PacketInfo"]["Action"] == "CCASP":
+                if "ParameterName" not in constraint["PacketInfo"]:
                     packet_name = constraint["PacketInfo"]["PacketName"]
                     parameter_dict = self.select_seed(packet_name)
+                # 这里进行序列变异
+                elif response_constraint["PacketInfo"]["Action"] == "CCASP":
+                    packet_name = constraint["PacketInfo"]["PacketName"]
+                    parameter_dict = self.select_seed(packet_name, constraint)
                     self.sequence_parameter_replace(parameter_dict, constraint)
                 else:
                     packet_name = constraint["PacketInfo"]["PacketName"]
@@ -213,6 +310,7 @@ class MQSpecFuzzer:
                     # 根据约束条件进行变异
                     self.sequence_mutator(parameter_dict, constraint)
         else:
+            # 这里进行参数变异
             packet_name = constraint["PacketInfo"]
             parameter_dict = self.select_seed(packet_name)
             # 进行参数约束变异或Radamsa变异
@@ -221,6 +319,21 @@ class MQSpecFuzzer:
             if packet_name == "DISCONNECT" and self.terminal_fuzzing_flag is False:
                 # TODO: 生成一些插入的数据包
                 pass
+        # 删除parameter_dict中长度为0的字段
+        # parameter_dict = {k: v for k, v in parameter_dict.items() if v}
+        para_list = ["ClientId"]
+        for key in list(parameter_dict.keys()):
+            if key in para_list:
+                continue
+            v = parameter_dict[key]
+            if isinstance(v, (str, dict)) and len(v) == 0:
+                del parameter_dict[key]
+
+        self.Phase_State_Var["Pkt_Parameter_Dict"].update({packet_name: parameter_dict})
+
+        pprint(f"packetname: {packet_name} \n parameter_dict:\n{parameter_dict}")
+        if parameter_dict is None:
+            exit(f"gain_packet in gain_packet error: \n packet_name: {packet_name} \n constraint: {constraint} \n")
 
         # 生成数据包
         if packet_name == "CONNECT":
@@ -240,7 +353,7 @@ class MQSpecFuzzer:
         else:
             raise ValueError("Invalid Packet Name")
 
-    def match_pkt_and_response(self, phase_list):
+    def match_pkt_and_response(self, phase_obj_list):
         """
         将Phase内的数据包和响应数据包进行匹配,并且判断是否包含sequence的变异
         ret:[{QoS: [{pkt1: response1}, {pkt2: response2}, ...]}]
@@ -248,82 +361,155 @@ class MQSpecFuzzer:
         matched_list = []
         phase_index = 0
 
-        for pkt_dict in phase_list:
-            QoS, pkt_list = pkt_dict.items()
-            matched_list.append({QoS: []})
-            # pkt_list中可能存在Client发送的数据包和Server响应的数据包,将其分别匹配起来，可能会存在Client发送没有对应响应的情况
-            pkt_constraint_index = 0
-            while pkt_constraint_index < len(pkt_list) - 1:
-                # 判断mode是否为mutated
-                if pkt_list[pkt_constraint_index].constraints["Mode"] == "mutated" or pkt_list[pkt_constraint_index + 1].constraints["Mode"] == "mutated":
-                    self.sequence_mutate_flag = True
-                if pkt_list[pkt_constraint_index].constraints["Object"] == "Client" and \
-                        pkt_list[pkt_constraint_index + 1].constraints["Object"] == "Server":
-                    matched_list[phase_index][QoS].append({
-                        pkt_list[pkt_constraint_index].constraints: pkt_list[pkt_constraint_index + 1].constraints
-                    })
-                    pkt_constraint_index += 2
-                elif pkt_list[pkt_constraint_index].constraints["Object"] == "Client" and \
-                        pkt_list[pkt_constraint_index + 1].constraints["Object"] == "Client":
-                    matched_list[phase_index][QoS].append({
-                        pkt_list[pkt_constraint_index].constraints: None
-                    })
-                    pkt_constraint_index += 1
-            phase_index += 1
+        for phase_list in phase_obj_list:
+            # print("================")
+            for qos, trigger_obj_list in phase_list.items():
+                matched_list.append({qos: []})
+                # pkt_list中可能存在Client发送的数据包和Server响应的数据包,将其分别匹配起来，可能会存在Client发送没有对应响应的情况
+                pkt_constraint_index = 0
+                time_flag = 0
+                if len(trigger_obj_list) == 1 and trigger_obj_list[pkt_constraint_index].get_trigger_constraint()[
+                    "Object"] == "CLIENT":
+                    matched_list[phase_index][qos].append([
+                        trigger_obj_list[pkt_constraint_index].get_trigger_constraint(), None
+                    ])
+                else:
+                    while pkt_constraint_index < len(trigger_obj_list) - 1:
+                        # 判断mode是否为mutated
+                        if trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Mode"] == "mutated" or trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Mode"] == "mutated":
+                            self.sequence_mutate_flag = True
+
+                        if trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Object"] == "CLIENT" and \
+                                trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Object"] == "SERVER":
+                            matched_list[phase_index][qos].append([
+                                trigger_obj_list[pkt_constraint_index].get_trigger_constraint(), trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()
+                            ])
+                            pkt_constraint_index += 2
+                        elif trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Object"] == "CLIENT" and \
+                                trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Object"] == "CLIENT":
+                            matched_list[phase_index][qos].append([
+                                trigger_obj_list[pkt_constraint_index].get_trigger_constraint(), None
+                            ])
+                            pkt_constraint_index += 1
+                        elif trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Object"] == "SERVER" and \
+                                trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Object"] == "SERVER":
+                            pkt_constraint_index += 2
+                        elif trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Object"] == "SERVER" and \
+                                trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Object"] == "CLIENT":
+                            pkt_constraint_index += 1
+                        time_flag += 1
+                        if time_flag > 10:
+                            print("1111")
+                phase_index += 1
 
         return matched_list
 
+    def send_and_recv(self, sock, sleep_time=0.02, delay_time=2):
+        time.sleep(sleep_time)
+        try:
+            sock.send(self.Fuzzing_Var.current_pkt_bytearray)
+        except ConnectionRefusedError:
+            print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
+            print(self.Fuzzing_Var.current_pkt_bytearray)
+            # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionrefused/')
+            # self.Fuzzing_Var.crash_count += 1
+            sock.close()
+            return 1
+        except ConnectionResetError:
+            print('\033[31mConnection closed after sending the payload\033[0m')
+            # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionreset/')
+            self.Fuzzing_Var.counter["connectionreset"] += 1
+            sock.close()
+            return -1
+        except BrokenPipeError:
+            print('\033[31mBrokenPipeError: [Errno 32] Broken pipe\033[0m')
+            # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/brokenpipe/')
+            self.Fuzzing_Var.counter["brokenpipe"] += 1
+            sock.close()
+            return -1
+        except OSError:
+            print('\033[31mOSError: [Errno 22] Invalid argument\033[0m')
+            print('\033[31mError packets:\033[0m', self.Fuzzing_Var.current_pkt_bytearray)
+            sock.close()
+            # self.Fuzzing_Var.total_protocol_error += 1
+            return -1
+        # except ValueError:
+        #     print('\033[31mValueError: non-hexadecimal number found in fromhex() arg\033[0m')
+        #     print('\033[31mError packets:\033[0m', raw)
+        #     sock.close()
 
-# class Packet_Generator:
-#     def __init__(self, pkt_and_response_list):
-#         self.seed_pool = Seeds_Pool()
-#
-#         self.Phase_State_Var = {
-#             "Qos": None,
-#             "Packet_Identifier": None
-#         }
-#
-#     def fuzz_schedule(self):
-#         for pair in self.pkt_and_response_list:
-#             (pkt_constraint, response_constraint) = pair.items()[0]
-#             pkt = Packet_Generator.gain_packet(pkt_constraint)
-#             pkt_bytearray = bytearray.fromhex(pkt)
-#             response_pkt = send_and_ret_response(s, pkt_bytearray)
-#             response_parser_result = self.parse_ack_packet(response_constraint, response_pkt)
-#             self.multi_arm_bandit(response_parser_result)
-#
-#     def select_seed(self, packet_name):
-#         return {}
-#
-#     def mutator(self, parameter_dict, constraint):
-#         return parameter_dict
-#
-#     def gain_packet(self, constraint):
-#         # 根据参数进行修改或变异
-#         if constraint["Mode"] is "compliance":
-#             packet_name = constraint["PacketInfo"]
-#             parameter_dict = self.select_seed(packet_name)
-#         else:
-#             packet_name = constraint["PacketInfo"]["PacketName"]
-#             parameter_dict = self.select_seed(packet_name)
-#             # 根据约束条件进行变异
-#             parameter_dict = self.mutator(parameter_dict, constraint)
-#
-#         # 生成数据包
-#         if packet_name == "CONNECT":
-#             return connect.Connect("state_fuzz", parameter_dict).toString()
-#         elif packet_name == "PUBLISH":
-#             return publish.Publish("state_fuzz", parameter_dict).toString()
-#         elif packet_name == "SUBSCRIBE":
-#             return subscribe.Subscribe("state_fuzz", parameter_dict).toString()
-#         elif packet_name == "UNSUBSCRIBE":
-#             return unsubscribe.Unsubscribe("state_fuzz", parameter_dict).toString()
-#         elif packet_name == "PINGREQ":
-#             return pingreq.Pingreq().toString()
-#         elif packet_name == "DISCONNECT":
-#             return disconnect.Disconnect().toString()
-#         else:
-#             raise ValueError("Invalid Packet Name")
+        ready = select.select([sock], [], [], delay_time)
+
+        if ready[0]:
+            state_var.dos_count = 0
+            try:
+                recv = sock.recv(1024)
+                print('\033[32mresponse: %s\033[0m' % binascii.hexlify(recv))
+                self.Fuzzing_Var.current_response_pkt = binascii.hexlify(recv)
+                return 0
+            except socket.timeout:
+                print('\033[31mtime out!\033[0m')  # 会发生吗？
+                self.Fuzzing_Var.counter["timeout"] += 1
+                sock.close()
+                return -1
+            except ConnectionResetError:
+                print('\033[31mConnection closed after sending the payload\033[0m')
+                self.Fuzzing_Var.counter["connectionreset"] += 1
+                sock.close()
+                return -1
+        else:
+            print('\033[31mError:\t\t\tBroker was not ready for reading.Shutdown this sock\033[0m')
+            # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
+            self.Fuzzing_Var.counter["timeout"] += 1
+            self.Fuzzing_Var.dos_count += 1
+            sock.close()
+            return -1
+
+    def handel_crash(self, response_code):
+        proc_status = self.Fuzzing_Var.current_proc.poll()
+
+        if proc_status is None:
+            pass
+        elif proc_status <= 0 or response_code == -1:
+            print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
+            print(self.Fuzzing_Var.current_pkt_bytearray)
+
+            save_as_pcap(self.Fuzzing_Var.current_pkt_bytearray, config["crash_log_path"])
+
+            print('\033[31mlogging crash packet\033[0m')
+            log_crash = open(config["crash_log_file"], 'a')
+            # now_time = datetime.datetime.now()
+            # log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time).strftime('%Y-%m-%d %H:%M:%S'))
+            log_crash.write('%s\n' % self.Fuzzing_Var.get_fuzzing_during_time())
+            log_crash.write('%s\n' % self.Fuzzing_Var.current_pkt_bytearray)
+            log_crash.close()
+
+            self.Fuzzing_Var.crash_count += 1
+            # state_var.dos_count = 0
+            self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
+
+            return 1
+
+        if self.Fuzzing_Var.dos_count > 15:
+            print("\033[31mDOS!!!FOLLOWING PACKETS CAUSED DOS!!!\033[0m")
+            print(self.Fuzzing_Var.current_pkt_bytearray)
+            print('\033[31mlogging dos packet\033[0m')
+            self.Fuzzing_Var.dos_count += 1
+            log_crash = open(config['dos_log_file'], 'a')
+            # now_time = datetime.datetime.now()
+            # log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time).strftime('%Y-%m-%d %H:%M:%S'))
+            log_crash.write('%s\n' % self.Fuzzing_Var.get_fuzzing_during_time())
+            log_crash.write('%s\n' % self.Fuzzing_Var.current_pkt_bytearray)
+            log_crash.close()
+
+            self.Fuzzing_Var.dos_count = 0
+            self.Fuzzing_Var.current_proc.kill()
+            self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
+            print('=' * 20)
+            print(self.Fuzzing_Var.current_proc.poll())
+            return 1
+
+        return 0
 
 
 if __name__ == "__main__":
@@ -335,4 +521,6 @@ if __name__ == "__main__":
     # pprint(result)
     Fuzzer = MQSpecFuzzer()
     # Fuzzer.generate_interaction_sequence()
-    Fuzzer.testing_traverse_ipm()
+    for i in range(1):
+        print(f"\n\n{i}\n\n")
+        Fuzzer.testing_traverse_ipm()

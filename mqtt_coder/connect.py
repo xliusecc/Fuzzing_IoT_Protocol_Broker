@@ -141,7 +141,22 @@ class ConnectVariableHeader(Packet):
         #     self.keepalive = self.toBinaryData(None, 2, True)
 
         self.keepalive = self.toBinaryData(None, 2, True)
-        self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16])
+        # white_list_dict = {
+        #     "Session_Expiry_Interval": 0x11,
+        #     "Receive_Max": 0x21,
+        #     "Max_Packet_Size": 0x27,
+        #     "Topic_Alias_Max": 0x22,
+        #     "Request_Response_Information": 0x19,
+        #     "Request_Problem_Information": 0x17,
+        #     "User_Property": 0x26,
+        #     "Authentication_Method": 0x15,
+        #     "Authentication_Data": 0x16
+        # }
+        # white_list = []
+        # for key, value in packet_parameters.items():
+        #     if key in white_list_dict:
+        #         white_list.append(value)
+        self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16], packet_parameters)
 
         self.payload = [self.name, self.protocol_version, self.flags.toList(), self.keepalive]
 
@@ -166,20 +181,49 @@ class ConnectPayload(Packet):
         #     else:
         #         self.clientid_len = random.randint(0, 30)
         #         self.clientid = self.toEncodedString(None, self.clientid_len)
+        white_list_dict = {
+            "Will_Delay_Interval": 0x18,
+            "Payload_Format_Indicator": 0x01,
+            "Message_Expiry_Interval": 0x02,
+            "Content_Type": 0x03,
+            "Response_Topic": 0x08,
+            "Correlation_Data": 0x09,
+            "User_Property": 0x26
+        }
+        white_list = []
+        for key, value in packet_parameters.items():
+            if key in white_list_dict:
+                white_list.append(value)
 
-        self.will_properties = Properties([0x18, 0x01, 0x02, 0x03, 0x08, 0x09, 0x26])
+        self.will_properties = Properties(white_list, packet_parameters)
 
-        self.will_topic_length = random.randint(0, 30)
-        self.will_topic = self.toEncodedString(None, self.will_topic_length)
-        self.will_payload_length = random.randint(0, 30)
-        self.will_payload = self.toEncodedString(None, self.will_payload_length)
         if fuzz_mode == 'state_fuzz':
-            will_topic = packet_parameters['WillTopic']
-            self.will_topic_length = len(will_topic)
-            self.will_topic = self.toEncodedString(None, self.will_topic_length, will_topic)
-            will_payload = packet_parameters['WillPayload']
-            self.will_payload_length = len(will_payload)
-            self.will_payload = self.toEncodedString(None, self.will_payload_length, will_payload)
+            if "WillTopic" in packet_parameters:
+                will_topic = packet_parameters['WillTopic']
+                if will_topic is None:
+                    self.will_topic = None
+                else:
+                    self.will_topic_length = len(will_topic)
+                    self.will_topic = self.toEncodedString(None, self.will_topic_length, will_topic)
+            if "WillPayload" in packet_parameters:
+                will_payload = packet_parameters['WillPayload']
+                if will_payload is None:
+                    self.will_payload = None
+                else:
+                    self.will_payload_length = len(will_payload)
+                    self.will_payload = self.toEncodedString(None, self.will_payload_length, will_payload)
+        elif fuzz_mode == 'gen_connect_fuzz':
+            self.will_topic_length = random.randint(0, 30)
+            self.will_topic = self.toEncodedString(None, self.will_topic_length)
+            self.will_payload_length = random.randint(0, 30)
+            self.will_payload = self.toEncodedString(None, self.will_payload_length)
+        # if fuzz_mode == 'state_fuzz':
+        #     will_topic = packet_parameters['WillTopic']
+        #     self.will_topic_length = len(will_topic)
+        #     self.will_topic = self.toEncodedString(None, self.will_topic_length, will_topic)
+        #     will_payload = packet_parameters['WillPayload']
+        #     self.will_payload_length = len(will_payload)
+        #     self.will_payload = self.toEncodedString(None, self.will_payload_length, will_payload)
 
         # if 'username' in header.template['fields'] and header.template['fields']['username']['values'] is not None:
         #     username = binascii.unhexlify(random.choice(tuple(header.template['fields']['username']['values']))).decode()
@@ -236,9 +280,11 @@ class ConnectPayload(Packet):
         if header.flags.will_flag == 1:
             if int(header.protocol_version[0]) == 5:
                 self.payload.append(self.will_properties.toList())
-
-            self.payload.append(self.will_topic)
-            self.payload.append(self.will_payload)
+            if self.will_topic is not None:
+                self.payload.append(self.will_topic)
+            # self.payload.append(self.will_topic)
+            if self.will_payload is not None:
+                self.payload.append(self.will_payload)
             
         if header.flags.username_flag == 1:
             self.payload.append(self.username)

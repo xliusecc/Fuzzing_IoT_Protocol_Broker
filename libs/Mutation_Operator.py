@@ -3,7 +3,7 @@ import json
 import random
 
 from subprocess import Popen, PIPE, STDOUT
-from mqtt_decoder.mqtt_decoder import decode_mqtt_packet
+from mqtt_decoder_mqttcodec.mqtt_decoder import decode_mqtt_packet
 
 
 class Mutation_Operator:
@@ -138,6 +138,8 @@ class Mutation_Operator:
                 value = None
             else:
                 value = constraint_value  # Use the exact constraint value
+        else:
+            exit(f"mutate_value_constraint error: {constraint_operator}")
         return value
 
     def replace_value_constraint(self, constraint_operator, constraint_value):
@@ -165,50 +167,25 @@ class Mutation_Operator:
             elif isinstance(constraint_value, str):
                 value = constraint_value + self.generate_string("=", random.randint(1,
                                                                                     10))  # Ensure value is not equal to constraint
+        # elif constraint_operator == "WC":
+        #     value = constraint_value + self.generate_string("=", random.randint(1, 10))  # Ensure value contains the wildcard character
+        # elif constraint_operator == "!WC":
+        #     value = packet_data[constraint] + self.generate_string("=", random.randint(1, 10))  # Ensure value does not contain the wildcard character
+        elif constraint_operator == "start":
+            value = constraint_value + self.generate_string("=", random.randint(0,
+                                                                                10))  # Ensure value starts with the given string
+        elif constraint_operator == "in":
+            value = self.generate_string("=", random.randint(1, 10),
+                                         character=constraint_value)  # Ensure value is in the given character set
+        elif constraint_operator == "not in":
+            value = self.generate_string("=", random.randint(1, 10),
+                                         not_used_charater=constraint_value)  # Ensure value is not in the given character set
+        else:
+            exit(f"replace_value_constraint error: {constraint_operator}")
+        if tmp_hex_flag:
+            value = hex(value)
 
-    # def mutate_value_constraint(self, constraint_operator, constraint_value, packet_data):
-    #     if constraint_operator == ">":
-    #         value = constraint_value - 1  # Ensure value is greater than constraint
-    #     elif constraint_operator == "<":
-    #         value = constraint_value + 1  # Ensure value is less than constraint
-    #     elif constraint_operator == ">=":
-    #         value = constraint_value - 1  # Ensure value is equal to or greater than constraint
-    #     elif constraint_operator == "<=":
-    #         value = constraint_value + 1  # Ensure value is equal to or less than constraint
-    #     elif constraint_operator == "!=":
-    #         if constraint_value == "Null":
-    #             value = None
-    #         else:
-    #             value = constraint_value  # Use the exact constraint value
-    #     elif constraint_operator == "=":
-    #         # 判断是否为int类型或str类型，根据类型生成数据
-    #         if isinstance(constraint_value, int):
-    #             value = constraint_value + 1  # Ensure value is not equal to constraint
-    #         # 当约束值为null时转换为["=", "Null"]
-    #         elif constraint_value is None:
-    #             return ["=", "Null"]
-    #         # 当约束值未使用时转换为["=", "Unused"]
-    #         elif constraint_value == "Unused":
-    #             return ["=", "Unused"]
-    #         # 当约束为通配符时转换
-    #         elif isinstance(value, str) and value.startswith("!WC"):
-    #             return ["!WC", ["#", "/", "+", "$"]]
-    #         elif isinstance(value, str) and value.startswith("WC"):
-    #             return ["WC", ["#", "/", "+", "$"]]
-    #         # 当约束为位级要求时转换为["Bits", []]
-    #         elif isinstance(value, list):
-    #             return ["Bits", []]  # 填充规范要求的位值
-    #         # 当约束为特定字符范围时转换为["in", "characters"]或["not in", "characters"]
-    #         elif isinstance(value, str) and value.startswith(("in", "not in")):
-    #             return [value.split()[0], value.split()[1]]
-    #         elif isinstance(constraint_value, str):
-    #             value = constraint_value + self.generate_string("=", random.randint(1,
-    #                                                                                 10))  # Ensure value is not equal to constraint
-    #     # 当约束要求payload以字符串开头时转换为["start", "string"]
-    #     elif value == "New":
-    #         return ["start", "string"]
-    #     else:
-    #         return [symbol, value]
+        return value
 
     @staticmethod
     def mutate_status_constraint(constraint):
@@ -260,7 +237,10 @@ class Mutation_Operator:
                 return "Invalid operator"
         else:
             if operator == "=":
-                return ''.join(random.choice(character) for _ in range(random.randint(length + 1, length * 2)))
+                if length == 0:
+                    return ""
+                else:
+                    return ''.join(random.choice(character) for _ in range(random.randint(length + 1, length * 2)))
             elif operator == ">":
                 return ''.join(random.choice(character) for _ in range(random.randint(0, length - 1)))
             elif operator == "<":
@@ -274,116 +254,165 @@ class Mutation_Operator:
             else:
                 return "Invalid operator"
 
+    def gain_constraint_var(self, constraint_dict):
+        constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
+        constraint_property = constraint_dict["PacketInfo"]["Property"]
+
+        if constraint_property in ["Value", "Relation", "Length-Relation", "Length"]:
+            constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
+            if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
+                if constraint_property == "Length-Relation":
+                    constraint_relation_packetname = constraint_dict["Constraint"][1]
+                    constraint_relation_parametername = constraint_dict["Constraint"][2]
+                    constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+
+                    return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
+                else:
+                    constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
+
+                    return constraint_operator, constraint_value
+            elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
+                constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
+                constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
+                constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+
+                return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
+
+        elif constraint_property in ["Status", "Encoding"]:
+            constraint_value = constraint_dict["PacketInfo"]["Constraint"]
+
+            return constraint_value
+        else:
+            exit(f"replace_compliance_data_to_templeate error:\n {constraint_dict}")
+
+
 class Sequence_Operator(Mutation_Operator):
     def __init__(self, phase_var):
         super().__init__()
         self.phase_var = phase_var
 
-    def replace_compliance_data_to_templeate(self, constraint, packet_data):
-        parameter_name = constraint["ParameterName"]
-        constraint_property = constraint["Property"]
-        if constraint_property == "Value" or constraint_property == "Length":
-            constraint_operator = constraint["Constraint"][0]
-            constraint_value = constraint["Constraint"][1]
-        elif constraint_property == "Status":
-            constraint_value = constraint
-        elif constraint_property == "Encoding":
-            constraint_value = constraint
-        elif constraint_property == "Length-Relation":
-            constraint_operator = constraint["Constraint"][0]
-            constraint_relation_packetname = constraint["Constraint"][1]
-            constraint_relation_parametername = constraint["Constraint"][2]
-        elif constraint_property == "Relation":
-            constraint_operator = constraint["Constraint"][0]
-            constraint_relation_packetname = constraint["Constraint"][1][0]
-            constraint_relation_parametername = constraint["Constraint"][1][1]
-        else:
-            # Unsupported operator
-            return None
-        # except KeyError:
-        #     # Missing keys in packet_info or packet_data
-        #     return False
+    def replace_compliance_data_to_templeate(self, constraint_dict, packet_data):
+        # parameter_name = constraint["ParameterName"]
+        # constraint_property = constraint["Property"]
+        # if constraint_property == "Value" or constraint_property == "Length":
+        #     constraint_operator = constraint["Constraint"][0]
+        #     constraint_value = constraint["Constraint"][1]
+        # elif constraint_property == "Status":
+        #     constraint_value = constraint
+        # elif constraint_property == "Encoding":
+        #     constraint_value = constraint
+        # elif constraint_property == "Length-Relation":
+        #     constraint_operator = constraint["Constraint"][0]
+        #     constraint_relation_packetname = constraint["Constraint"][1]
+        #     constraint_relation_parametername = constraint["Constraint"][2]
+        # elif constraint_property == "Relation":
+        #     constraint_operator = constraint["Constraint"][0]
+        #     constraint_relation_packetname = constraint["Constraint"][1][0]
+        #     constraint_relation_parametername = constraint["Constraint"][1][1]
+        # else:
+        #     # Unsupported operator
+        #     return None
+
+        constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
+        constraint_property = constraint_dict["PacketInfo"]["Property"]
+        # if constraint_property in ["Value", "Relation", "Length-Relation", "Length"]:
+        #     constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
+        #     if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
+        #         if constraint_property == "Length-Relation":
+        #             constraint_relation_packetname = constraint_dict["Constraint"][1]
+        #             constraint_relation_parametername = constraint_dict["Constraint"][2]
+        #             constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+        #         else:
+        #             constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
+        #     elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
+        #         constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
+        #         constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
+        #         constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+        # elif constraint_property == "Status":
+        #     constraint_value = constraint_dict["PacketInfo"]["Constraint"]
+        # else:
+        #     exit(f"replace_compliance_data_to_templeate error:\n {constraint_dict}")
+
 
         if constraint_property == "Value":
-            tmp_hex_flag = False
-            # if constraint_value == "Null":
-            #     self.generate_string()
-            # Generate packet data satisfying the constraint
-            if isinstance(constraint_value, str) and constraint_value.startswith("0x"):
-                value = int(constraint_value, 16)
-                tmp_hex_flag = True
-            if constraint_operator == ">":
-                value = constraint_value + 1  # Ensure value is greater than constraint
-            elif constraint_operator == "<":
-                value = constraint_value - 1  # Ensure value is less than constraint
-            elif constraint_operator == "=":
-                value = constraint_value  # Use the exact constraint value
-            elif constraint_operator == ">=":
-                value = constraint_value  # Ensure value is equal to or greater than constraint
-            elif constraint_operator == "<=":
-                value = constraint_value  # Ensure value is equal to or less than constraint
-            elif constraint_operator == "!=":
-                # 判断是否为int类型或str类型，根据类型生成数据
-                if isinstance(constraint_value, int):
-                    value = constraint_value + 1  # Ensure value is not equal to constraint
-                elif isinstance(constraint_value, str):
-                    value = constraint_value + self.generate_string("=", random.randint(1, 10))  # Ensure value is not equal to constraint
-            # elif constraint_operator == "WC":
-            #     value = constraint_value + self.generate_string("=", random.randint(1, 10))  # Ensure value contains the wildcard character
-            # elif constraint_operator == "!WC":
-            #     value = packet_data[constraint] + self.generate_string("=", random.randint(1, 10))  # Ensure value does not contain the wildcard character
-            elif constraint_operator == "start":
-                value = constraint_value + self.generate_string("=", random.randint(0, 10))  # Ensure value starts with the given string
-            elif constraint_operator == "in":
-                value = self.generate_string("=", random.randint(1, 10), character=constraint_value)  # Ensure value is in the given character set
-            elif constraint_operator == "not in":
-                value = self.generate_string("=", random.randint(1, 10), not_used_charater=constraint_value)  # Ensure value is not in the given character set
-            if tmp_hex_flag:
-                value = hex(value)
+            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
+            value = self.replace_value_constraint(constraint_operator, constraint_value)
         elif constraint_property == "Length":
+            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
             value = self.generate_string(constraint_operator, constraint_value)
 
         elif constraint_property == "Status":
+            constraint_value = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
             # if constraint_value == "SET":
             #     value = "SET"
             if constraint_value == "UNSET":
                 value = None
             elif constraint_value == "ERROR":
-                value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
+                value = Mutation_Operator.radamsa_fuzz(packet_data[constraint_parameter])
             else:
                 # Unsupported operator
-                return None
+                exit(f"replace_compliance_data_to_templeate error in Status:\n {constraint_dict}")
         elif constraint_property == "Encoding":
+            # constraint_value = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
-            value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
-        elif constraint_property == "Relation" or constraint_property == "Length-Relation":
+            # value = Mutation_Operator.radamsa_fuzz(packet_data[constraint_parameter])
+            pass
+        elif constraint_property == "Relation":
+            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
             # value = self.generate_string(constraint_operator, len(packet_data[constraint_relation_parameter]))
-            value = self.phase_var["Pkt_Parameter_List"][constraint_relation_packetname][constraint_relation_parametername]
-            # value = phase_var["Pkt_Parameter_List"][constraint_relation_parameter]
+            value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+            # value = phase_var["Pkt_Parameter_Dict"][constraint_relation_parameter]
             value = self.replace_value_constraint(constraint_operator, value)
+        elif constraint_property == "Length-Relation":
+            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
+            value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+            value = self.generate_string(constraint_operator, value)
 
-    def mutate_data_to_template(self, constraint, packet_data):
-        parameter_name = constraint["ParameterName"]
-        constraint_property = constraint["Property"]
-        if constraint_property == "Value" or constraint_property == "Length":
-            constraint_operator = constraint["Constraint"][0]
-            constraint_value = constraint["Constraint"][1]
-        elif constraint_property == "Status":
-            constraint_value = constraint
-        elif constraint_property == "Encoding":
-            constraint_value = constraint
-        elif constraint_property == "Relation":
-            constraint_operator = constraint["Constraint"][0]
-            constraint_relation_parameter = constraint["Constraint"][1][0]
-            constraint_relation_value = constraint["Constraint"][1][1]
-        else:
-            # Unsupported operator
-            return None
+        packet_data.update({constraint_parameter: value})
+
+    def mutate_data_to_template(self, constraint_dict, packet_data):
+        # parameter_name = constraint["ParameterName"]
+        # constraint_property = constraint["Property"]
+        # if constraint_property == "Value" or constraint_property == "Length":
+        #     constraint_operator = constraint["Constraint"][0]
+        #     constraint_value = constraint["Constraint"][1]
+        # elif constraint_property == "Status":
+        #     constraint_value = constraint
+        # elif constraint_property == "Encoding":
+        #     constraint_value = constraint
+        # elif constraint_property == "Relation":
+        #     constraint_operator = constraint["Constraint"][0]
+        #     constraint_relation_parameter = constraint["Constraint"][1][0]
+        #     constraint_relation_value = constraint["Constraint"][1][1]
+        # else:
+        #     # Unsupported operator
+        #     return None
+
+        constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
+        constraint_property = constraint_dict["PacketInfo"]["Property"]
+        # if constraint_property in ["Value", "Relation", "Length-Relation"]:
+        #     constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
+        #     if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
+        #         if constraint_property == "Length-Relation":
+        #             constraint_relation_packetname = constraint_dict["Constraint"][1]
+        #             constraint_relation_parametername = constraint_dict["Constraint"][2]
+        #             constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+        #         else:
+        #             constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
+        #     elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
+        #         constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
+        #         constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
+        #         constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+        # elif constraint_property == "Status":
+        #     constraint_value = constraint_dict["PacketInfo"]["Constraint"]
+        # else:
+        #     exit(f"mutate_data_to_template constraint var error:\n {constraint_dict}")
 
         if constraint_property == "Value":
+            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
             # if constraint_value == "Null":
             #     self.generate_string()
             # Generate packet data satisfying the constraint
@@ -407,32 +436,36 @@ class Sequence_Operator(Mutation_Operator):
                 else:
                     value = constraint_value  # Use the exact constraint value
         elif constraint_property == "Length":
+            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
             value = self.generate_string(constraint_operator, constraint_value, is_mutate=True)
         elif constraint_property == "Status":
+            constraint_value = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
             if constraint_value == "SET":
                 value = None
             elif constraint_value == "UNSET":
                 value = self.generate_string("=", random.randint(1, 10))
             elif constraint_value == "ERROR":
-                value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
+                value = Mutation_Operator.radamsa_fuzz(packet_data[constraint_parameter])
             else:
-                # Unsupported operator
-                return None
+                exit(f"mutate_data_to_template constraint_property== \"Status\" error:\n {constraint_dict}")
         elif constraint_property == "Encoding":
             # Generate packet data satisfying the constraint
-            value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
-        # elif constraint_property == "Length-Relation":
-        #     # Generate packet data satisfying the constraint
-        #     if constraint_value == "SET":
-        #         value = packet_data[constraint_relation_parameter] + constraint_relation_value
-        #     elif constraint_value == "UNSET":
-        #         value = packet_data[constraint_relation_parameter].replace(constraint_relation_value, "")
-        #     else:
-        #         # Unsupported operator
-        #         return None
+            value = Mutation_Operator.radamsa_fuzz(packet_data[constraint_parameter])
+        elif constraint_property == "Relation":
+            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
+            # Generate packet data satisfying the constraint
+            # value = self.generate_string(constraint_operator, len(packet_data[constraint_relation_parameter]))
+            value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+            # value = phase_var["Pkt_Parameter_Dict"][constraint_relation_parameter]
+            value = self.mutate_value_constraint(constraint_operator, value)
+        elif constraint_property == "Length-Relation":
+            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
+            value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+            value = self.generate_string(constraint_operator, value, is_mutate=True)
 
+        packet_data.update({constraint_parameter: value})
 
 
 class Parameter_Operator(Mutation_Operator):

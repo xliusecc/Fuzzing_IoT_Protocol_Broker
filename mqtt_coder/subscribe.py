@@ -77,13 +77,20 @@ class SubscribePayload(Packet):
             self.payload.append(subscription_options)
 
 class SubscribeVariableHeader(Packet):
-    def __init__(self, protocol_version):
+    def __init__(self, fuzz_mode, packet_parameters, protocol_version):
         super().__init__()
 
-        self.packet_identifier = self.toBinaryData(None, 2, True)
+        if fuzz_mode == "state_fuzz":
+            self.packet_identifier = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
+            self.payload.append(self.packet_identifier)
+        else:
+            self.packet_identifier = self.toBinaryData(None, 2, True)
+            self.payload.append(self.packet_identifier)
+
+        # self.packet_identifier = self.toBinaryData(None, 2, True)
         self.payload.append(self.packet_identifier)
 
-        self.properties = Properties([0x0b, 0x26])
+        self.properties = Properties([0x0b, 0x26], packet_parameters)
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
 
@@ -95,7 +102,7 @@ class Subscribe(Packet):
             protocol_version = random.randint(3, 5)
 
         self.fixed_header = "82"
-        self.variable_header = SubscribeVariableHeader(protocol_version)
+        self.variable_header = SubscribeVariableHeader(fuzz_mode, packet_parameters, protocol_version)
         self.subscribe_payload = SubscribePayload(fuzz_mode, packet_parameters, protocol_version)
 
         remaining_length = self.variable_header.getByteLength() + self.subscribe_payload.getByteLength()

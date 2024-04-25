@@ -107,3 +107,100 @@ line 800
                 "Qos": "Any",
                 "Action": "SendingPacket"
             }
+
+AUTH Constraint:
+    {
+        "RAW": "Bits 3,2,1 and 0 of the Fixed Header of the AUTH packet are reserved and MUST all be set to 0. The Client or Server MUST treat any other value as malformed and close the Network Connection.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "AUTH",
+                    "ParameterName": "Reserved_Bits",
+                    "Property": "Value",
+                    "Constraint": ["!=", [0, 0, 0, 0]]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP"
+            }
+        ]
+    },
+    {
+        "RAW": "The Client responds to an AUTH packet from the Server by sending a further AUTH packet. This packet MUST contain a Reason Code of 0x18 (Continue authentication).",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "AUTH"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "AUTH",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constraint": [
+                        "=",
+                        "0x18"
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            }
+        ]
+    },
+    {
+        "RAW": "If the Client does not include an Authentication Method in the CONNECT, the Server MUST NOT send an AUTH packet, and it MUST NOT send an Authentication Method in the CONNACK packet.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "Authentication_Method",
+                    "Property": "Status",
+                    "Constraint": "UNSET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "AUTH"
+                },
+                "Qos": "Any",
+                "Action": "StopSending"
+            }
+        ]
+    },
+    {
+        "RAW": "If the Client does not include an Authentication Method in the CONNECT, the Client MUST NOT send an AUTH packet to the Server.",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "Authentication_Method",
+                    "Property": "Status",
+                    "Constraint": "UNSET"
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Client",
+                "PacketInfo": {
+                    "PacketName": "AUTH"
+                },
+                "Qos": "Any",
+                "Action": "StopSending"
+            }
+        ]
+    },

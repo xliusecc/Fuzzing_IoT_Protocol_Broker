@@ -225,11 +225,12 @@ class Basic_Phase_Model:
                     states.append(to_state)
         return states
 
-    def get_next_trigger(self, current_state, existing_trigger_list, trigger_token=None):
+    def get_next_trigger(self, current_state, existing_trigger_list, trigger_token=None, duplicate_flag=False):
         triggers = self.get_trigger(current_state)
         triggers_list = []
         # print("================================")
         # print(triggers)
+        tmp_counter = 0
         for trigger_name, to_state in triggers.items():
             trigger_obj = self.triggers[trigger_name]
             # # 判断是不是退出边
@@ -273,7 +274,10 @@ class Basic_Phase_Model:
                             continue
             else:
                 if trigger_obj.constraint_token == trigger_token:
-                    return trigger_obj
+                    if duplicate_flag:
+                        continue
+                    else:
+                        return trigger_obj
                 elif trigger_obj.mode != "compliance":
                     continue
                 else:
@@ -385,13 +389,13 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
         self.add_state(self.C_AUTH)
         self.add_state(self.CCASP)
 
-        self.add_transition(self.Init_Phase, self.CONNECT)
-        self.add_transition(self.CONNECT, self.CONNACK)
-        self.add_transition(self.CONNACK, self.Exit_Phase)
-        self.add_transition(self.CONNECT, self.S_AUTH)
-        self.add_transition(self.S_AUTH, self.C_AUTH)
-        self.add_transition(self.C_AUTH, self.CONNACK)
-        self.add_transition(self.CCASP, self.Exit_Phase, constraint={"Object": "Server", "PacketName": "CCASP"})
+        self.add_transition(self.Init_Phase, self.CONNECT, qos="Any")
+        self.add_transition(self.CONNECT, self.CONNACK, qos="Any")
+        self.add_transition(self.CONNACK, self.Exit_Phase, qos="Any")
+        # self.add_transition(self.CONNECT, self.S_AUTH, qos="Any")
+        # self.add_transition(self.S_AUTH, self.C_AUTH, qos="Any")
+        # self.add_transition(self.C_AUTH, self.CONNACK, qos="Any")
+        self.add_transition(self.CCASP, self.Exit_Phase, qos="Any", constraint={"Object": "Server", "PacketName": "CCASP"})
 
     def assign_constraint_start_state(self):
         # 将所有的mode为mutated的trigger按照trigger的constraint_token进行分组,每组存入一个列表，将所有的列表存入一个字典
@@ -831,9 +835,9 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         self.add_state(self.Ping_Phase)
         self.add_state(self.Any_Phase)
 
-        self.add_transition(self.Init_Phase, self.Publish_Phase)
-        # self.add_transition(self.Init_Phase, self.Auth_Phase)
-        self.add_transition(self.Init_Phase, self.Subscribe_Phase)
+        # self.add_transition(self.Init_Phase, self.Publish_Phase)
+        self.add_transition(self.Init_Phase, self.Auth_Phase)
+        # self.add_transition(self.Init_Phase, self.Subscribe_Phase)
         # self.add_transition(self.Init_Phase, self.Unsubscribe_Phase)
         self.add_transition(self.Auth_Phase, self.Publish_Phase)
         self.add_transition(self.Auth_Phase, self.Subscribe_Phase)
@@ -906,6 +910,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 dist_pkt_constraint = constraint[1]
 
                 Phase_Triger.trigger_num += 1
+
                 # triger_obj = Phase_Triger(name="phase_to_packet", source_packet_constraint=src_pkt_constraint, dist_packet_constraint=dist_pkt_constraint)
                 #
                 # if from_state_phase not in self.transitions:
@@ -951,6 +956,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         constraint = {}
         constraint.update({"Object": spec["Object"]})
         constraint.update(spec["PacketInfo"])
+        constraint.update({"Action": spec["Action"]})
         return constraint
 
     def handle_auth_packet(self, packet):
@@ -1037,8 +1043,6 @@ class MQTT_Interprocedual(Basic_Phase_Model):
     def generate_mqtt_in_phase_interaction(self, phase_state_obj, init_constraint=None, exit_constraint=None):
         """
         在Phase内部遍历模型，返回Phase内的trigger列表。
-        TODO: 1.保证合规序列的Qos一致性
-              2.保证CLIENT发送合规数据包后，SERVER的响应数据包也是合规的
         """
         in_phase_constraint_token = set()  # PUBLISH Phase中存在跨节点的约束
         in_phase_mqtt_messages = []
@@ -1056,6 +1060,10 @@ class MQTT_Interprocedual(Basic_Phase_Model):
             # TODO: 修正constraint -> Phase_Name
             in_phase_state.set_state(init_constraint)
             in_phase_mqtt_messages.append(init_constraint)
+        tmp_flag = False
+
+
+        tmp_trigger_list = []
 
         trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, in_phase_constraint_token)
         in_phase_state.trigger(trigger)
@@ -1067,15 +1075,33 @@ class MQTT_Interprocedual(Basic_Phase_Model):
             # while in_phase_state.current_state is not in_phase_state.states["Phase_Exit"] and \
             #         in_phase_state.current_state is not in_phase_state.states["Phase_CCASP"]:
             while in_phase_state.current_state is not in_phase_state.states["Phase_Exit"]:
+                # 判断是否为图上的环
+                if len(tmp_trigger_list) > 2:
+                    tmp_flag = True
+                elif trigger in tmp_trigger_list:
+                    tmp_trigger_list.append(trigger)
+                elif trigger not in tmp_trigger_list:
+                    tmp_trigger_list = []
+                    tmp_trigger_list.append(trigger)
+
                 in_phase_mqtt_messages.append(trigger)
 
                 # if trigger.begin_constraint_flag:
                 #     trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, trigger_token=trigger.constraint_token)
                 # else:
                 #     trigger = in_phase_state.get_next_trigger(in_phase_state.current_state)
+                if tmp_flag:
+                    trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, in_phase_constraint_token,
+                                                              trigger_token=trigger.constraint_token, duplicate_flag=tmp_flag)
+                    tmp_flag = False
+                else:
+                    trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, in_phase_constraint_token,
+                                                              trigger_token=trigger.constraint_token)
 
-                trigger = in_phase_state.get_next_trigger(in_phase_state.current_state, in_phase_constraint_token,
-                                                          trigger_token=trigger.constraint_token)
+
+
+
+
                 in_phase_state.trigger(trigger)
 
             return {in_phase_state.in_phase_qos: in_phase_mqtt_messages}
@@ -1137,7 +1163,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         trigger = self.get_next_trigger(self.current_state)
         # 触发转换
         self.trigger(trigger)
-        mqtt_messages.append(self.generate_mqtt_in_phase_interaction(self.current_state))
+        # mqtt_messages.append(self.generate_mqtt_in_phase_interaction(self.current_state))
 
         # 遍历模型，直到curent_state为Exit_Phase
         while self.current_state != self.states["Phase_Exit"]:
@@ -1198,11 +1224,12 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 #     print(trigger)
                 #     print(trigger_obj.constraint)
                 #     exit(1)
+                # label = str(trigger_obj.trigger_num) + "\n" + dict_pprint(trigger_obj.constraints)
                 if trigger_obj.mode == "phase_to_phase":
-                    dot.edge(from_state.state_name(), to_state.state_name(), label=str(trigger_obj.trigger_num) + "\n" + dict_pprint(trigger_obj.constraints),
+                    dot.edge(from_state.state_name(), to_state.state_name(), label=trigger_obj.trigger_name(),
                              color='green')
                 else:
-                    dot.edge(from_state.state_name(), to_state.state_name(), label=str(trigger_obj.trigger_num) + "\n" + dict_pprint(trigger_obj.constraints),
+                    dot.edge(from_state.state_name(), to_state.state_name(), label=trigger_obj.trigger_name(),
                              color='red')
                 # if "Object" in trigger:
                 #     dot.edge(from_state.state_name(), to_state.state_name(), label=trigger, color='red')
