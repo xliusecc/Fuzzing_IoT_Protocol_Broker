@@ -22,11 +22,11 @@ class Seeds_Pool:
             # "PUBCOMP": [],
             "SUBSCRIBE": [],
             # "SUBACK": [],
-            "UNSUBSCRIBE": []
+            "UNSUBSCRIBE": [],
             # "UNSUBACK": [],
             # "PINGREQ": [],
             # "PINGRESP": [],
-            # "DISCONNECT": []
+            "DISCONNECT": []
         }
 
         self.saved_pool = []

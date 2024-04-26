@@ -53,8 +53,8 @@ generator = BinaryDataGenerator()
 
 # 示例 1: 生成带有标识符和长度的二进制数据，value为整数
 identifier = 0xABCD
-byteLength = 4
-value_int = 12345
+byteLength = 1
+value_int = 12
 binary_data_with_id_length_and_value_int = generator.toBinaryData(identifier, byteLength, value=value_int)
 print("Binary Data with Identifier, Length, and Integer Value:")
 print(binary_data_with_id_length_and_value_int)

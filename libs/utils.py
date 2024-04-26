@@ -372,6 +372,16 @@ def get_seed_from_constraint(seed_list, constraint):
     return random.choice(seed)
 
 
+def hex_encode(pkt):
+    hex_bytes = bytearray()
+    for char in pkt:
+        if char.isdigit() or char in string.ascii_letters:
+            hex_bytes.extend(char.encode())
+        else:
+            hex_bytes.extend(char.encode('utf-8').hex().encode())
+    return hex_bytes
+
+
 # restart_mqtt_broker('mosquitto -c /etc/mosquitto/conf.d/mos.conf')
 if __name__ == '__main__':
     p = start_mqtt_broker('mosquitto -c /etc/mosquitto/conf.d/mos.conf')

@@ -23,13 +23,17 @@ class Packet:
     def toString(self):
         return "".join(self.toList())
 
+    # def getByteLength(self):
+    #     lenFloat = len(self.toString()) / 2
+    #     try:
+    #         assert math.ceil(lenFloat) == math.floor(lenFloat)
+    #     except:
+    #         global_var.length_error = 1
+    #     return int(lenFloat)
+
     def getByteLength(self):
-        lenFloat = len(self.toString()) / 2
-        try:
-            assert math.ceil(lenFloat) == math.floor(lenFloat)
-        except:
-            global_var.length_error = 1
-        return int(lenFloat)
+        byte_length = len(self.toString().encode('utf-8'))
+        return byte_length
 
     def toVariableByte(self, byteString):
         varByte = ""
@@ -53,8 +57,10 @@ class Packet:
         self.payload.insert(0, payload_length)
 
     def getAlphanumHexString(self, stringLength, userstring = None):
+        # if userstring is not None:
+        #     return ["%.2x" % ord(s) for s in userstring]
         if userstring is not None:
-            return ["%.2x" % ord(s) for s in userstring]
+            return [f"{b:02x}" for b in userstring.encode("utf-8")]
 
         alphanum = string.ascii_letters + string.digits
         return ["%.2x" % ord(random.choice(alphanum)) for i in range(stringLength)]

@@ -25,6 +25,7 @@ class Fuzzing_Var:
         self.dos_count = 0
         self.crash_count = 0
         self.current_proc = None
+        self.radamsa_fuzz_flag = False
 
         self.counter = {
             "connectionrefused": 0,
@@ -100,7 +101,8 @@ class MQSpecFuzzer:
                     packet_name = pkt_constraint["PacketInfo"]["PacketName"]
                 pkt = self.gain_packet(pkt_constraint, response_constraint)
                 print(f"{packet_name}: {pkt}")
-                pkt_bytearray = bytearray.fromhex(pkt)
+                # pkt_bytearray = bytearray.fromhex(pkt)
+                pkt_bytearray = hex_encode(pkt)
         # print("********************************")
         # qos, phase = phase_list
         # for phase in phase_list:
@@ -199,7 +201,7 @@ class MQSpecFuzzer:
         qos = self.Phase_State_Var["Qos"]
 
         tmp_seed_list = []
-        if packet_name not in ["CONNECT", "DISCONNECT"]:
+        if packet_name not in ["CONNECT", "DISCONNECT", "PUBREL"]:
             for seed_template in self.seed_pool.pool[packet_name]:
                 # 找到列表中qos相符的种子
                 if seed_template["Qos"] == qos:
@@ -246,7 +248,8 @@ class MQSpecFuzzer:
 
         # if random.random() < sequence_mutation_rate:
             # self.terminal_fuzzing_flag = True
-        mutator.mutate_data_to_template(constraint, parameter_dict)
+        if mutator.mutate_data_to_template(constraint, parameter_dict) == -1:
+            self.Fuzzing_Var.radamsa_fuzz_flag = True
         # else:
         #     mutator.replace_compliance_data_to_templeate(constraint, parameter_dict)
 
@@ -300,15 +303,17 @@ class MQSpecFuzzer:
                     packet_name = constraint["PacketInfo"]["PacketName"]
                     parameter_dict = self.select_seed(packet_name)
                 # 这里进行序列变异
-                elif response_constraint["PacketInfo"]["Action"] == "CCASP":
+                elif isinstance(response_constraint["PacketInfo"], dict) and response_constraint["PacketInfo"]["Action"] == "CCASP":
                     packet_name = constraint["PacketInfo"]["PacketName"]
                     parameter_dict = self.select_seed(packet_name, constraint)
                     self.sequence_parameter_replace(parameter_dict, constraint)
+                    # self.sequence_mutator(parameter_dict, constraint)
                 else:
                     packet_name = constraint["PacketInfo"]["PacketName"]
                     parameter_dict = self.select_seed(packet_name)
                     # 根据约束条件进行变异
-                    self.sequence_mutator(parameter_dict, constraint)
+                    # self.sequence_mutator(parameter_dict, constraint)
+                    self.sequence_parameter_replace(parameter_dict, constraint)
         else:
             # 这里进行参数变异
             packet_name = constraint["PacketInfo"]
@@ -337,21 +342,28 @@ class MQSpecFuzzer:
 
         # 生成数据包
         if packet_name == "CONNECT":
-            return connect.Connect("state_fuzz", parameter_dict).toString()
+            pkt = connect.Connect("state_fuzz", parameter_dict).toString()
         elif packet_name == "PUBLISH":
-            return publish.Publish("state_fuzz", parameter_dict).toString()
+            pkt = publish.Publish("state_fuzz", parameter_dict).toString()
         elif packet_name == "PUBREL":
-            return pubrel.Pubrel("state_fuzz", parameter_dict).toString()
+            pkt = pubrel.Pubrel("state_fuzz", parameter_dict).toString()
         elif packet_name == "SUBSCRIBE":
-            return subscribe.Subscribe("state_fuzz", parameter_dict).toString()
+            pkt = subscribe.Subscribe("state_fuzz", parameter_dict).toString()
         elif packet_name == "UNSUBSCRIBE":
-            return unsubscribe.Unsubscribe("state_fuzz", parameter_dict).toString()
+            pkt = unsubscribe.Unsubscribe("state_fuzz", parameter_dict).toString()
         elif packet_name == "PINGREQ":
-            return pingreq.Pingreq().toString()
+            pkt = pingreq.Pingreq().toString()
         elif packet_name == "DISCONNECT":
-            return disconnect.Disconnect().toString()
+            pkt = disconnect.Disconnect("state_fuzz", parameter_dict).toString()
         else:
             raise ValueError("Invalid Packet Name")
+
+        if self.Fuzzing_Var.radamsa_fuzz_flag is True:
+            # 对整个数据包进行Radamsa变异，然后终止Fuzz
+            mutator = Mutation_Operator()
+            pkt = mutator.radamsa_fuzz(pkt)
+
+        return pkt
 
     def match_pkt_and_response(self, phase_obj_list):
         """

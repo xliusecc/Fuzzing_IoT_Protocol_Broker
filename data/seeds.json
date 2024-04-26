@@ -549,10 +549,12 @@
     "PUBREL": [
         {
             "Packet_Identifier": 0,
-            "Reason_Code": [
-                0,
-                0
-            ]
+            "Reason_Code": 0
+        }
+    ],
+    "DISCONNECT": [
+        {
+            "Reason_Code": 0
         }
     ]
 }

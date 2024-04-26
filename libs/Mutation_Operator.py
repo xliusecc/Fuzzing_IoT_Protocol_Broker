@@ -261,7 +261,7 @@ class Mutation_Operator:
         if constraint_property in ["Value", "Relation", "Length-Relation", "Length"]:
             constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
             if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
-                if constraint_property == "Length-Relation":
+                if constraint_property in ["Length-Relation", "Relation"]:
                     constraint_relation_packetname = constraint_dict["Constraint"][1]
                     constraint_relation_parametername = constraint_dict["Constraint"][2]
                     constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
@@ -314,6 +314,8 @@ class Sequence_Operator(Mutation_Operator):
         #     return None
 
         constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
+        if constraint_parameter in ["FixedHeader", "Reserved_Bits"]:
+            return 1
         constraint_property = constraint_dict["PacketInfo"]["Property"]
         # if constraint_property in ["Value", "Relation", "Length-Relation", "Length"]:
         #     constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
@@ -345,9 +347,13 @@ class Sequence_Operator(Mutation_Operator):
         elif constraint_property == "Status":
             constraint_value = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
-            # if constraint_value == "SET":
-            #     value = "SET"
-            if constraint_value == "UNSET":
+            if constraint_value == "SET":
+                # value = "SET"
+                if constraint_value is not None:
+                    value = constraint_value
+                else:
+                    value = self.generate_string("=", random.randint(1, 10))
+            elif constraint_value == "UNSET":
                 value = None
             elif constraint_value == "ERROR":
                 value = Mutation_Operator.radamsa_fuzz(packet_data[constraint_parameter])
@@ -392,6 +398,8 @@ class Sequence_Operator(Mutation_Operator):
         #     return None
 
         constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
+        if constraint_parameter in ["FixedHeader", "Reserved_Bits"]:
+            return 1
         constraint_property = constraint_dict["PacketInfo"]["Property"]
         # if constraint_property in ["Value", "Relation", "Length-Relation"]:
         #     constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
@@ -466,6 +474,7 @@ class Sequence_Operator(Mutation_Operator):
             value = self.generate_string(constraint_operator, value, is_mutate=True)
 
         packet_data.update({constraint_parameter: value})
+        return 0
 
 
 class Parameter_Operator(Mutation_Operator):
