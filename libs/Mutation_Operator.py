@@ -262,8 +262,8 @@ class Mutation_Operator:
             constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
             if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
                 if constraint_property in ["Length-Relation", "Relation"]:
-                    constraint_relation_packetname = constraint_dict["Constraint"][1]
-                    constraint_relation_parametername = constraint_dict["Constraint"][2]
+                    constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1][0]
+                    constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][1][1]
                     constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
 
                     return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
@@ -357,6 +357,8 @@ class Sequence_Operator(Mutation_Operator):
                 value = None
             elif constraint_value == "ERROR":
                 value = Mutation_Operator.radamsa_fuzz(packet_data[constraint_parameter])
+            elif constraint_value == "Unacknowledged":
+                value = constraint_dict["PacketInfo"]["ParameterName"]
             else:
                 # Unsupported operator
                 exit(f"replace_compliance_data_to_templeate error in Status:\n {constraint_dict}")

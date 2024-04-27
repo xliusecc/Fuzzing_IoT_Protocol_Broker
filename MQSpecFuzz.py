@@ -231,11 +231,11 @@ class MQSpecFuzzer:
         selected_test_case = template
 
         if "Packet_Identifier" in selected_seed:
-            selected_seed["Packet_Identifier"] = self.Phase_State_Var["Packet_Identifier"]
+            selected_test_case["Packet_Identifier"] = self.Phase_State_Var["Packet_Identifier"]
         if "Qos" in selected_seed:
-            selected_seed["Qos"] = self.Phase_State_Var["Qos"]
+            selected_test_case["Qos"] = self.Phase_State_Var["Qos"]
         if "ClientID" in selected_seed:
-            selected_seed["ClientID"] = self.Socket_Var["ClientID"]
+            selected_test_case["ClientID"] = self.Socket_Var["ClientID"]
 
         # if "ClientID" in selected_seed:
         #     self.Phase_State_Var["ClientID"] = selected_seed["ClientID"]
