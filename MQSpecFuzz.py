@@ -57,7 +57,7 @@ class MQSpecFuzzer:
         self.client_id_list = []
 
         self.Fuzzing_Var = Fuzzing_Var()
-        # self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
+        self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
 
         self.Socket_Var = {
             "Client_ID": None,
@@ -66,7 +66,8 @@ class MQSpecFuzzer:
         self.Phase_State_Var = {
             "Qos": None,
             "Packet_Identifier": None,
-            "Pkt_Parameter_List": []
+            "Pkt_Parameter_Dict": { }
+            # "Pkt_Parameter_List": []
         }
 
         self.sequence_mutate_flag = False
@@ -103,18 +104,6 @@ class MQSpecFuzzer:
                 print(f"{packet_name}: {pkt}")
                 # pkt_bytearray = bytearray.fromhex(pkt)
                 pkt_bytearray = hex_encode(pkt)
-        # print("********************************")
-        # qos, phase = phase_list
-        # for phase in phase_list:
-        #     print("---------------------")
-        #     # print("Phase: ", i)
-        #     for trigger_obj in phase:
-        #         print(f"trigger num: {trigger_obj.trigger_num}")
-        #         print(f"trigger token: {trigger_obj.constraint_token}")
-        #         constraint = trigger_obj.get_trigger_constraint()
-        #         pprint(constraint)
-        #         print("\n")
-        # pprint(phase_list)
 
     def start_fuzzing(self):
         self.Fuzzing_Var.current_pkt_bytearray = ""
@@ -126,13 +115,14 @@ class MQSpecFuzzer:
         s.settimeout(0.1)
 
         try:
-            s.connect((config["sut-info"]["host"], config["sut-info"]["port"]))
+            s.connect((config["sut-info"]["host"], int(config["sut-info"]["port"])))
         except ConnectionRefusedError:
             print('socket connect fail...retrying')
 
         self.Socket_Var["ClientID"] = self.generate_mqtt_id("ClientID")
         for matched_dict in pkt_and_response_list:
-            QoS, pair_list = matched_dict.items()
+            QoS = list(matched_dict.keys())[0]
+            pair_list = matched_dict[QoS]
 
             self.set_phase_state_var(QoS)
             for pair in pair_list:
@@ -145,9 +135,10 @@ class MQSpecFuzzer:
                 else:
                     packet_name = pkt_constraint["PacketInfo"]["PacketName"]
                 pkt = self.gain_packet(pkt_constraint, response_constraint)
-                pkt_bytearray = bytearray.fromhex(pkt)
-                self.Fuzzing_Var.current_pkt_bytearray += pkt_bytearray
-                response_code = self.send_and_recv(s, pkt_bytearray, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
+                # pkt_bytearray = bytearray.fromhex(pkt)
+                pkt_bytearray = hex_encode(pkt)
+                self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
+                response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
                 crash_state = self.handel_crash(response_code)
                 # 没有发生crash，解析数据包
                 if crash_state == 0:
@@ -155,8 +146,6 @@ class MQSpecFuzzer:
                     self.decoder.compare_packet_with_constraint(response_constraint)
                     if self.decoder.compare_error_flag:
                         self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
-
-
                 # response_parser_result = self.parse_ack_packet(response_constraint, response_pkt)
                 # self.multi_arm_bandit(response_parser_result)
 
@@ -177,7 +166,13 @@ class MQSpecFuzzer:
         # qos_list = [x for x in tmp_qos_list if isinstance(x, int)]
         self.Phase_State_Var["Qos"] = qos
         self.Phase_State_Var["Packet_Identifier"] = self.generate_mqtt_id("Packet_Identifier")
-        self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
+        # TODO: 正式测试时修改
+        self.Phase_State_Var["Pkt_Parameter_Dict"] = {
+            "PUBCOMP": {
+                "Packet_Identifier": "rxdecdfvgtbhyjnmk"
+            }
+        }
+        # self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
 
     def generate_interaction_sequence(self):
         phase_obj_list = self.ipm_obj.generate_mqtt_sequence()
@@ -293,40 +288,43 @@ class MQSpecFuzzer:
         replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
 
     def gain_packet(self, constraint, response_constraint):
-        if self.sequence_mutate_flag:
-            # 根据参数进行修改或变异
-            if constraint["Mode"] == "compliance":
-                packet_name = constraint["PacketInfo"]
-                parameter_dict = self.select_seed(packet_name)
-            else:
-                if "ParameterName" not in constraint["PacketInfo"]:
-                    packet_name = constraint["PacketInfo"]["PacketName"]
-                    parameter_dict = self.select_seed(packet_name)
-                # 这里进行序列变异
-                elif isinstance(response_constraint["PacketInfo"], dict) and response_constraint["PacketInfo"]["Action"] == "CCASP":
-                    packet_name = constraint["PacketInfo"]["PacketName"]
-                    parameter_dict = self.select_seed(packet_name, constraint)
-                    self.sequence_parameter_replace(parameter_dict, constraint)
-                    # self.sequence_mutator(parameter_dict, constraint)
-                else:
-                    packet_name = constraint["PacketInfo"]["PacketName"]
-                    parameter_dict = self.select_seed(packet_name)
-                    # 根据约束条件进行变异
-                    # self.sequence_mutator(parameter_dict, constraint)
-                    self.sequence_parameter_replace(parameter_dict, constraint)
-        else:
-            # 这里进行参数变异
+        # if self.sequence_mutate_flag:
+        # 根据参数进行修改或变异
+        if constraint["Mode"] == "compliance":
             packet_name = constraint["PacketInfo"]
             parameter_dict = self.select_seed(packet_name)
-            # 进行参数约束变异或Radamsa变异
             self.parameter_mutator(parameter_dict, packet_name)
+        else:
+            if "ParameterName" not in constraint["PacketInfo"]:
+                packet_name = constraint["PacketInfo"]["PacketName"]
+                parameter_dict = self.select_seed(packet_name)
+            # 这里进行序列变异
+            elif isinstance(response_constraint["PacketInfo"], dict) and response_constraint["PacketInfo"]["Action"] == "CCASP":
+                packet_name = constraint["PacketInfo"]["PacketName"]
+                parameter_dict = self.select_seed(packet_name, constraint)
+                self.sequence_parameter_replace(parameter_dict, constraint)
+                # self.sequence_mutator(parameter_dict, constraint)
+            else:
+                packet_name = constraint["PacketInfo"]["PacketName"]
+                parameter_dict = self.select_seed(packet_name)
+                # 根据约束条件进行变异
+                # self.sequence_mutator(parameter_dict, constraint)
+                self.sequence_parameter_replace(parameter_dict, constraint)
+        # else:
+        #     # 这里进行参数变异
+        #     packet_name = constraint["PacketInfo"]
+        #     parameter_dict = self.select_seed(packet_name)
+        #     # 进行参数约束变异或Radamsa变异
+        #     self.parameter_mutator(parameter_dict, packet_name)
+        #
+        #     if packet_name == "DISCONNECT" and self.terminal_fuzzing_flag is False:
+        #         # TODO: 生成一些插入的数据包
+        #         pass
 
-            if packet_name == "DISCONNECT" and self.terminal_fuzzing_flag is False:
-                # TODO: 生成一些插入的数据包
-                pass
+
         # 删除parameter_dict中长度为0的字段
         # parameter_dict = {k: v for k, v in parameter_dict.items() if v}
-        para_list = ["ClientId"]
+        para_list = ["ClientId"]   # 白名单，与种子列表有关，请谨慎添加种子列表中没有的字段
         for key in list(parameter_dict.keys()):
             if key in para_list:
                 continue
@@ -342,19 +340,19 @@ class MQSpecFuzzer:
 
         # 生成数据包
         if packet_name == "CONNECT":
-            pkt = connect.Connect("state_fuzz", parameter_dict).toString()
+            pkt = connect.Connect("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
         elif packet_name == "PUBLISH":
-            pkt = publish.Publish("state_fuzz", parameter_dict).toString()
+            pkt = publish.Publish("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
         elif packet_name == "PUBREL":
-            pkt = pubrel.Pubrel("state_fuzz", parameter_dict).toString()
+            pkt = pubrel.Pubrel("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
         elif packet_name == "SUBSCRIBE":
-            pkt = subscribe.Subscribe("state_fuzz", parameter_dict).toString()
+            pkt = subscribe.Subscribe("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
         elif packet_name == "UNSUBSCRIBE":
-            pkt = unsubscribe.Unsubscribe("state_fuzz", parameter_dict).toString()
+            pkt = unsubscribe.Unsubscribe("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
         elif packet_name == "PINGREQ":
             pkt = pingreq.Pingreq().toString()
         elif packet_name == "DISCONNECT":
-            pkt = disconnect.Disconnect("state_fuzz", parameter_dict).toString()
+            pkt = disconnect.Disconnect("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
         else:
             raise ValueError("Invalid Packet Name")
 
@@ -479,14 +477,14 @@ class MQSpecFuzzer:
 
     def handel_crash(self, response_code):
         proc_status = self.Fuzzing_Var.current_proc.poll()
-
+        print(proc_status)
         if proc_status is None:
             pass
         elif proc_status <= 0 or response_code == -1:
             print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
             print(self.Fuzzing_Var.current_pkt_bytearray)
 
-            save_as_pcap(self.Fuzzing_Var.current_pkt_bytearray, config["crash_log_path"])
+            save_as_pcap(self.Fuzzing_Var.current_pkt_bytearray, config["crash_pcap_path"])
 
             print('\033[31mlogging crash packet\033[0m')
             log_crash = open(config["crash_log_file"], 'a')
@@ -532,7 +530,7 @@ if __name__ == "__main__":
     # result = parse_ack_packet("323000102f646576696365732f6d652f7374616511a67b226d7367223a2022746869732069732061207061796c6f6164227d")
     # pprint(result)
     Fuzzer = MQSpecFuzzer()
-    # Fuzzer.generate_interaction_sequence()
     for i in range(1):
         print(f"\n\n{i}\n\n")
-        Fuzzer.testing_traverse_ipm()
+        # Fuzzer.testing_traverse_ipm()
+        Fuzzer.start_fuzzing()

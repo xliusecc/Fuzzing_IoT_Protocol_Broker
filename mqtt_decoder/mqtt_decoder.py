@@ -1,5 +1,6 @@
 from mqtt_decoder.parse_initializer import ParseInitializer
 
+
 class MQTT_Decoder:
     def __init__(self, payload, protocol_version = 0, phase_var = None):
         self.phase_var = phase_var
@@ -97,13 +98,14 @@ class MQTT_Decoder:
         constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
         constraint_property = constraint_dict["PacketInfo"]["Property"]
 
-        if constraint_property in ["Value", "Length"]:
+        if constraint_property in ["Value", "Relation", "Length-Relation", "Length"]:
             constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
             if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
-                if constraint_property == "Length-Relation":
-                    constraint_relation_packetname = constraint_dict["Constraint"][1]
-                    constraint_relation_parametername = constraint_dict["Constraint"][2]
-                    constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+                if constraint_property in ["Length-Relation", "Relation"]:
+                    constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1][0]
+                    constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][1][1]
+                    constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][
+                        constraint_relation_parametername]
 
                     return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
                 else:
@@ -113,7 +115,8 @@ class MQTT_Decoder:
             elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
                 constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
                 constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
-                constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+                constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][
+                    constraint_relation_parametername]
 
                 return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
 
@@ -122,7 +125,7 @@ class MQTT_Decoder:
 
             return constraint_value
         else:
-            exit(f"replace_compliance_data_to_templeate error:\n {constraint_dict}")
+            exit(f"compare_packet_with_constraint gain_constraint_var error:\n {constraint_dict}")
 
     def compare_packet_with_constraint(self, constraint_dict):
         self.handle_network_response()
@@ -133,24 +136,37 @@ class MQTT_Decoder:
 
         constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
         constraint_property = constraint_dict["PacketInfo"]["Property"]
-        if constraint_property in ["Value", "Relation", "Length-Relation"]:
-            constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
-            if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
-                if constraint_property == "Length-Relation":
-                    constraint_relation_packetname = constraint_dict["Constraint"][1]
-                    constraint_relation_parametername = constraint_dict["Constraint"][2]
-                    constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
-                else:
-                    constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
-            elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
-                constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
-                constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
-                constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+        # if constraint_property in ["Value", "Relation", "Length-Relation"]:
+        #     constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
+        #     if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
+        #         if constraint_property == "Length-Relation":
+        #             constraint_relation_packetname = constraint_dict["Constraint"][1]
+        #             constraint_relation_parametername = constraint_dict["Constraint"][2]
+        #             constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+        #         else:
+        #             constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
+        #     elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
+        #         constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
+        #         constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
+        #         constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
+        # elif constraint_property == "Status":
+        #     constraint_value = constraint_dict["PacketInfo"]["Constraint"]
+        # else:
+        #     self.compare_fail_flag = True
+        #     return
+        if constraint_property in ["Value", "Length"]:
+            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
+            # 处理json中的16进制数
+            if isinstance(constraint_value, str) and constraint_value.startswith("0x") and len(constraint_value) < 5:
+                value = int(constraint_value, 16)
         elif constraint_property == "Status":
-            constraint_value = constraint_dict["PacketInfo"]["Constraint"]
+            constraint_value = self.gain_constraint_var(constraint_dict)
+        elif constraint_property == "Encoding":
+            pass
+        elif constraint_property in ["Relation", "Length-Relation"]:
+            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
         else:
-            self.compare_fail_flag = True
-            return
+            exit(f"compare_packet_with_constraint constraint_property error:\n {constraint_dict}")
 
         if constraint_parameter in packet_dict:
             packet_value = packet_dict[constraint_parameter]
@@ -202,6 +218,10 @@ class MQTT_Decoder:
 
 
     def check_relation(self, operator, packet_value, constraint_value):
+        # 处理json中的16进制数
+        if isinstance(packet_value, str) and packet_value.startswith("0x") and len(packet_value) < 5:
+            packet_value = int(packet_value, 16)
+
         if operator == "<":
             return packet_value < constraint_value
         elif operator == "<=":

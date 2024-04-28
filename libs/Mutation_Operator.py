@@ -147,7 +147,7 @@ class Mutation_Operator:
         # if constraint_value == "Null":
         #     self.generate_string()
         # Generate packet data satisfying the constraint
-        if isinstance(constraint_value, str) and constraint_value.startswith("0x"):
+        if isinstance(constraint_value, str) and constraint_value.startswith("0x") and len(constraint_value) < 4:
             value = int(constraint_value, 16)
             tmp_hex_flag = True
         if constraint_operator == ">":
@@ -683,6 +683,7 @@ class Parameter_Operator(Mutation_Operator):
     def mutate_data_to_template(self, constraint, packet_data):
         parameter_name = constraint["ParameterName"]
         constraint_property = constraint["Property"]
+        radamsa_mutator = Mutation_Operator
         if constraint_property == "Value" or constraint_property == "Length":
             constraint_operator = constraint["Constraint"][0]
             constraint_value = constraint["Constraint"][1]
@@ -731,13 +732,13 @@ class Parameter_Operator(Mutation_Operator):
             elif constraint_value == "UNSET":
                 value = self.generate_string("=", random.randint(1, 10))
             elif constraint_value == "ERROR":
-                value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
+                value = radamsa_mutator.radamsa_fuzz(packet_data[parameter_name])
             else:
                 # Unsupported operator
                 return None
         elif constraint_property == "Encoding":
             # Generate packet data satisfying the constraint
-            value = Mutation_Operator.radamsa_fuzz(packet_data[parameter_name])
+            value = radamsa_mutator.radamsa_fuzz(packet_data[parameter_name])
         # elif constraint_property == "Length-Relation":
         #     # Generate packet data satisfying the constraint
         #     if constraint_value == "SET":

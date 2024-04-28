@@ -543,6 +543,7 @@
             "Topic": "my_topic",
             "Qos": 1,
             "TopicNums": 1,
+            "Packet_Identifier": 1234,
             "Subscription_Identifier": 1
         }
     ],

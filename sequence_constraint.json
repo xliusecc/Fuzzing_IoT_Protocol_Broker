@@ -785,7 +785,9 @@
                 "Object": "Client",
                 "PacketInfo": {
                     "PacketName": "PUBREL",
-                    "ParameterName": "Packet_Identifier"
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constraint": "SET"
                 },
                 "Qos": 2,
                 "Action": "SendingPacket"

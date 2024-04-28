@@ -22,7 +22,7 @@
     },
     "init_seeds_file": "./data/seeds.json",
     "mqtt_template_file": "./data/mqtt_v5_template.json",
-    "parameter_constraints_json_path": "./parameter_constraints.json",
+    "parameter_constraints_json_path": "./parameter_constraint.json",
     "mqtt_broker_start_cmd": "mosquitto -c /etc/mosquitto/mosquitto.conf -p 1883 -v",
     "crash_pcap_path": "./data/crash_pcap/",
     "crash_log_file": "./data/crash/crash.log",
