@@ -19,11 +19,9 @@ def goc(dic, key):
     return dic[key]
 
 
-def save_as_pcap(raw, path):
-    # 获取当前Fuzzing的持续时间
-    current_time = datetime.datetime.now()
-    fuzzing_duration = current_time - state_var.start_fuzz_time
-    file_name = path + str(fuzzing_duration.microseconds)
+def save_as_pcap(raw, path, fuzz_during_time):
+
+    file_name = path + fuzz_during_time
 
     # 创建pcap数据包
     # mqtt_binary = bytes.fromhex(raw)
@@ -46,20 +44,20 @@ def send_and_recv(sock, raw, delay_time=2):
     except ConnectionRefusedError:
         print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
         print(raw)
-        save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionrefused/')
-        state_var.total_protocol_error += 1
+        # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionrefused/')
+        # state_var.total_protocol_error += 1
         sock.close()
         return 1
     except ConnectionResetError:
         print('\033[31mConnection closed after sending the payload\033[0m')
-        save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionreset/')
-        state_var.total_protocol_error += 1
+        # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionreset/')
+        # state_var.total_protocol_error += 1
         sock.close()
         return -1
     except BrokenPipeError:
         print('\033[31mBrokenPipeError: [Errno 32] Broken pipe\033[0m')
-        save_as_pcap(state_var.log_for_pkt, './data/log_pkt/brokenpipe/')
-        state_var.total_protocol_error += 1
+        # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/brokenpipe/')
+        # state_var.total_protocol_error += 1
         sock.close()
         return -1
     except OSError:
@@ -93,14 +91,14 @@ def send_and_recv(sock, raw, delay_time=2):
         #     # state_var.total_protocol_error += 1
         #     sock.close()
         #     return 0
-        except ConnectionResetError:
-            print('\033[31mConnection closed after sending the payload\033[0m')
-            state_var.total_protocol_error += 1
-            sock.close()
-            return -1
+        # except ConnectionResetError:
+        #     print('\033[31mConnection closed after sending the payload----\033[0m')
+        #     # state_var.total_protocol_error += 1
+        #     sock.close()
+        #     return -1
     else:
         print('\033[31mError:\t\t\tBroker was not ready for reading.Shutdown this sock\033[0m')
-        save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
+        # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
         state_var.total_protocol_error += 1
         state_var.dos_count += 1
         sock.close()
@@ -214,7 +212,7 @@ def start_mqtt_broker(broker_exe):
         proc = subprocess.Popen(broker_exe.split(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         print(proc)
         print("Waiting for broker to start")
-        time.sleep(10)
+        time.sleep(3)
         while True:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             try:
@@ -223,7 +221,8 @@ def start_mqtt_broker(broker_exe):
                 print('start success')
                 break
             except ConnectionRefusedError:
-                time.sleep(0.1)
+                time.sleep(0.5)
+                print("trying...")
         return proc
 
     except FileNotFoundError:
@@ -345,7 +344,7 @@ def send_and_ret_response(sock, raw, delay_time=2):
             sock.close()
             return 'TO'
         except ConnectionResetError:
-            print('\033[31mConnection closed after sending the payload\033[0m')
+            print('\033[31mConnection closed after sending the payload--\033[0m')
             state_var.total_protocol_error += 1
             sock.close()
             return 'CCASP'

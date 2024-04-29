@@ -8,6 +8,7 @@ from libs.utils import *
 import json
 from pprint import pprint
 
+
 def load_config(config_path='./config.json'):
     with open(config_path) as f:
         config = json.load(f)
@@ -38,10 +39,17 @@ class Fuzzing_Var:
         self.current_pkt_bytearray = ""
         self.current_response_pkt = ""
 
+    # def get_fuzzing_during_time(self):
+    #     during_time = datetime.datetime.now() - self.start_fuzzing_time
+    #     return during_time.strftime("%d%H%M%S")
+        # return during_time
     def get_fuzzing_during_time(self):
         during_time = datetime.datetime.now() - self.start_fuzzing_time
-        # return during_time.strftime("%d%H%M%S")
-        return during_time
+        days, seconds = during_time.days, during_time.seconds
+        hours = seconds // 3600
+        minutes = (seconds % 3600) // 60
+        seconds = (seconds % 60)
+        return "{:02d}{:02d}{:02d}{:02d}".format(days, hours, minutes, seconds)
 
 
 class MQSpecFuzzer:
@@ -112,6 +120,7 @@ class MQSpecFuzzer:
         pkt_and_response_list = self.match_pkt_and_response(phase_list)
 
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.settimeout(0.1)
 
         try:
@@ -121,6 +130,8 @@ class MQSpecFuzzer:
 
         self.Socket_Var["ClientID"] = self.generate_mqtt_id("ClientID")
         for matched_dict in pkt_and_response_list:
+            if self.terminal_fuzzing_flag:
+                break
             QoS = list(matched_dict.keys())[0]
             pair_list = matched_dict[QoS]
 
@@ -139,15 +150,19 @@ class MQSpecFuzzer:
                 pkt_bytearray = hex_encode(pkt)
                 self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
                 response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
+                # response_code = send_and_recv(s, pkt_bytearray)
                 crash_state = self.handel_crash(response_code)
                 # 没有发生crash，解析数据包
-                if crash_state == 0:
+                if crash_state == 0 and response_code == 0:
                     self.decoder = MQTT_Decoder(self.Fuzzing_Var.current_response_pkt, protocol_version=self.Socket_Var["MQTT_Version"])
                     self.decoder.compare_packet_with_constraint(response_constraint)
                     if self.decoder.compare_error_flag:
                         self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
                 # response_parser_result = self.parse_ack_packet(response_constraint, response_pkt)
                 # self.multi_arm_bandit(response_parser_result)
+                if response_code == -1:
+                    self.terminal_fuzzing_flag = True
+
 
     def save_seed(self):
         pass
@@ -484,13 +499,14 @@ class MQSpecFuzzer:
             print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
             print(self.Fuzzing_Var.current_pkt_bytearray)
 
-            save_as_pcap(self.Fuzzing_Var.current_pkt_bytearray, config["crash_pcap_path"])
+            fuzz_during_time = self.Fuzzing_Var.get_fuzzing_during_time()
+            save_as_pcap(self.Fuzzing_Var.current_pkt_bytearray, config["crash_pcap_path"], fuzz_during_time)
 
             print('\033[31mlogging crash packet\033[0m')
             log_crash = open(config["crash_log_file"], 'a')
             # now_time = datetime.datetime.now()
             # log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time).strftime('%Y-%m-%d %H:%M:%S'))
-            log_crash.write('%s\n' % self.Fuzzing_Var.get_fuzzing_during_time())
+            log_crash.write('%s\n' % fuzz_during_time)
             log_crash.write('%s\n' % self.Fuzzing_Var.current_pkt_bytearray)
             log_crash.close()
 

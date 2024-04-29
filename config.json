@@ -1,6 +1,6 @@
 {
     "sut-info": {
-        "host": "127.0.0.1",
+        "host": "localhost",
         "user": "root",
         "password": "123456",
         "port": "1883",
@@ -23,7 +23,7 @@
     "init_seeds_file": "./data/seeds.json",
     "mqtt_template_file": "./data/mqtt_v5_template.json",
     "parameter_constraints_json_path": "./parameter_constraint.json",
-    "mqtt_broker_start_cmd": "mosquitto -c /etc/mosquitto/mosquitto.conf -p 1883 -v",
+    "mqtt_broker_start_cmd": "mosquitto -c /etc/mosquitto/conf.d/mos.conf -p 1883 -v",
     "crash_pcap_path": "./data/crash_pcap/",
     "crash_log_file": "./data/crash/crash.log",
     "dos_pcap_path": "./data/dos_pcap/",

@@ -8,6 +8,22 @@
             "CleanStart": 1,
             "Reserved": 0,
             "ClientId": "my_client_id",
+            "Username": "test1",
+            "Password": "testpassword",
+            "WillTopic": "",
+            "WillPayload": "",
+            "Willqos": 0
+        }
+    ],
+    "CONNECT-": [
+        {
+            "UsernameFlag": 1,
+            "PasswordFlag": 1,
+            "WillretainFlag": 0,
+            "WillFlag": 0,
+            "CleanStart": 1,
+            "Reserved": 0,
+            "ClientId": "my_client_id",
             "WillTopic": "",
             "WillPayload": "",
             "Willqos": 0,
