@@ -147,21 +147,28 @@ class MQSpecFuzzer:
                     packet_name = pkt_constraint["PacketInfo"]["PacketName"]
                 pkt = self.gain_packet(pkt_constraint, response_constraint)
                 # pkt_bytearray = bytearray.fromhex(pkt)
-                pkt_bytearray = hex_encode(pkt)
+                # pkt_bytearray = hex_encode(pkt)
+                # pkt_bytearray = binascii.unhexlify(pkt + '0' if len(pkt) % 2!= 0 else '')
+                pkt_bytearray = binascii.unhexlify(pkt)
+                print(f"{packet_name}: {pkt_bytearray}")
+                # pkt_bytearray = bytearray.fromhex(pkt)
+                # pkt_bytearray = b'\x10D\x00\x04MQTT\x04\xd6\x0be\x00\x05fake1\x00\x11/devices/me/state\x00\ti am test\x00\x05test1\x00\x0ctestpassword'
                 self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
+                print(f"{packet_name}: {pkt}")
+                print(f"{packet_name}: {pkt_bytearray}")
                 response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
-                # response_code = send_and_recv(s, pkt_bytearray)
-                crash_state = self.handel_crash(response_code)
-                # 没有发生crash，解析数据包
-                if crash_state == 0 and response_code == 0:
-                    self.decoder = MQTT_Decoder(self.Fuzzing_Var.current_response_pkt, protocol_version=self.Socket_Var["MQTT_Version"])
-                    self.decoder.compare_packet_with_constraint(response_constraint)
-                    if self.decoder.compare_error_flag:
-                        self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
-                # response_parser_result = self.parse_ack_packet(response_constraint, response_pkt)
-                # self.multi_arm_bandit(response_parser_result)
-                if response_code == -1:
-                    self.terminal_fuzzing_flag = True
+                # # response_code = send_and_recv(s, pkt_bytearray)
+                # crash_state = self.handel_crash(response_code)
+                # # 没有发生crash，解析数据包
+                # if crash_state == 0 and response_code == 0:
+                #     self.decoder = MQTT_Decoder(self.Fuzzing_Var.current_response_pkt, protocol_version=self.Socket_Var["MQTT_Version"])
+                #     self.decoder.compare_packet_with_constraint(response_constraint)
+                #     if self.decoder.compare_error_flag:
+                #         self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
+                # # response_parser_result = self.parse_ack_packet(response_constraint, response_pkt)
+                # # self.multi_arm_bandit(response_parser_result)
+                # if response_code == -1:
+                #     self.terminal_fuzzing_flag = True
 
 
     def save_seed(self):
@@ -308,7 +315,7 @@ class MQSpecFuzzer:
         if constraint["Mode"] == "compliance":
             packet_name = constraint["PacketInfo"]
             parameter_dict = self.select_seed(packet_name)
-            self.parameter_mutator(parameter_dict, packet_name)
+            # self.parameter_mutator(parameter_dict, packet_name)
         else:
             if "ParameterName" not in constraint["PacketInfo"]:
                 packet_name = constraint["PacketInfo"]["PacketName"]
@@ -356,6 +363,7 @@ class MQSpecFuzzer:
         # 生成数据包
         if packet_name == "CONNECT":
             pkt = connect.Connect("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+            # pkt = connect.Connect("state_fuzz", parameter_dict, protocol_version=3).toString()
         elif packet_name == "PUBLISH":
             pkt = publish.Publish("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
         elif packet_name == "PUBREL":

@@ -23,17 +23,17 @@ class Packet:
     def toString(self):
         return "".join(self.toList())
 
-    # def getByteLength(self):
-    #     lenFloat = len(self.toString()) / 2
-    #     try:
-    #         assert math.ceil(lenFloat) == math.floor(lenFloat)
-    #     except:
-    #         global_var.length_error = 1
-    #     return int(lenFloat)
-
     def getByteLength(self):
-        byte_length = len(self.toString().encode('utf-8'))
-        return byte_length
+        lenFloat = len(self.toString()) / 2
+        try:
+            assert math.ceil(lenFloat) == math.floor(lenFloat)
+        except:
+            global_var.length_error = 1
+        return int(lenFloat)
+
+    # def getByteLength(self):
+    #     byte_length = len(self.toString().encode('utf-8'))
+    #     return byte_length
 
     def toVariableByte(self, byteString):
         varByte = ""
@@ -57,10 +57,13 @@ class Packet:
         self.payload.insert(0, payload_length)
 
     def getAlphanumHexString(self, stringLength, userstring = None):
-        # if userstring is not None:
-        #     return ["%.2x" % ord(s) for s in userstring]
         if userstring is not None:
-            return [f"{b:02x}" for b in userstring.encode("utf-8")]
+            return ["%.2x" % ord(s) for s in userstring]
+        # if userstring is not None:
+        #     return [f"{b:02x}" for b in userstring.encode("utf-8")]
+        # if userstring is not None:
+        #     encoded_string = userstring.encode('utf-8')
+        #     return ["%.2x" % byte for byte in encoded_string]
 
         alphanum = string.ascii_letters + string.digits
         return ["%.2x" % ord(random.choice(alphanum)) for i in range(stringLength)]
@@ -77,6 +80,15 @@ class Packet:
         if identifier is None:
             return ["%.4x" % len(userstring), userstring]
         return ["%.2x" % identifier, "%.4x" % len(userstring), userstring]
+    # def toEncodedString(self, identifier, stringLength, userstring=None):
+    #     if userstring is None:
+    #         userstring = self.getAlphanumHexString(stringLength)
+    #     else:
+    #         userstring = self.getAlphanumHexString(stringLength, userstring)
+    #     userstring_str = "".join(userstring)  # Join the list of hexadecimal strings into a single string
+    #     if identifier is None:
+    #         return ["%.4x" % len(userstring_str), userstring_str]
+    #     return ["%.2x" % identifier, "%.4x" % len(userstring_str), userstring_str]
 
     # identifier: a 1-byte integer
     # string1Length/string2Length: 2-byte integers

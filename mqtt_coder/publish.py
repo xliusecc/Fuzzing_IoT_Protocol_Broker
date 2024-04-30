@@ -94,6 +94,7 @@ class Publish(Packet):
             publish_msg = packet_parameters['Msg']
             self.publish_message_length = len(publish_msg)
             self.publish_message = self.getAlphanumHexString(self.publish_message_length, userstring=publish_msg)
+            # self.publish_message = ''.join(["%.2x" % ord(c) for c in publish_msg])
 
         # elif 'value' in template['fields'] and template['fields']['value']['values'] is not None:
         #     publish_msg = binascii.unhexlify(random.choice(tuple(template['fields']['value']['values']))).decode()
