@@ -4,15 +4,15 @@
             "UsernameFlag": 1,
             "PasswordFlag": 1,
             "WillretainFlag": 0,
-            "WillFlag": 0,
+            "WillFlag": 1,
             "CleanStart": 1,
             "Reserved": 0,
             "ClientId": "my_client_id",
             "Username": "test1",
             "Password": "testpassword",
-            "WillTopic": "",
-            "WillPayload": "",
-            "Willqos": 0
+            "WillTopic": "/devices/me/state",
+            "WillPayload": "i am test",
+            "Willqos": 1
         }
     ],
     "CONNECT-": [
