@@ -65,7 +65,7 @@ class MQSpecFuzzer:
         self.client_id_list = []
 
         self.Fuzzing_Var = Fuzzing_Var()
-        self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
+        # self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
 
         self.Socket_Var = {
             "Client_ID": None,
@@ -93,7 +93,7 @@ class MQSpecFuzzer:
         pkt_and_response_list = self.match_pkt_and_response(phase_list)
         pprint(pkt_and_response_list)
 
-        self.Socket_Var["ClientID"] = self.generate_mqtt_id("ClientID")
+        self.Socket_Var["ClientId"] = self.generate_mqtt_id("ClientId")
         for matched_dict in pkt_and_response_list:
             QoS = list(matched_dict.keys())[0]
             pair_list = matched_dict[QoS]
@@ -128,7 +128,7 @@ class MQSpecFuzzer:
         except ConnectionRefusedError:
             print('socket connect fail...retrying')
 
-        self.Socket_Var["ClientID"] = self.generate_mqtt_id("ClientID")
+        self.Socket_Var["ClientId"] = self.generate_mqtt_id("ClientId")
         for matched_dict in pkt_and_response_list:
             if self.terminal_fuzzing_flag:
                 break
@@ -251,8 +251,8 @@ class MQSpecFuzzer:
             selected_test_case["Packet_Identifier"] = self.Phase_State_Var["Packet_Identifier"]
         if "Qos" in selected_seed:
             selected_test_case["Qos"] = self.Phase_State_Var["Qos"]
-        if "ClientID" in selected_seed:
-            selected_test_case["ClientID"] = self.Socket_Var["ClientID"]
+        if "ClientId" in selected_seed:
+            selected_test_case["ClientId"] = self.Socket_Var["ClientId"]
 
         # if "ClientID" in selected_seed:
         #     self.Phase_State_Var["ClientID"] = selected_seed["ClientID"]
@@ -297,7 +297,7 @@ class MQSpecFuzzer:
                 if client_id not in self.packet_identifier_list:
                     self.packet_identifier_list.append(client_id)
                     return client_id
-            elif id_name == "ClientID":
+            elif id_name == "ClientId":
                 if client_id not in self.client_id_list:
                     self.client_id_list.append(client_id)
                     return client_id

@@ -148,7 +148,27 @@
             "User_Property": {}
         }
     ],
-    "PUBLISH": [
+    "PUBLISH" : [
+        {
+            "Msg": "{\"msg\": \"this is a payload\"}",
+            "Topic": "/devices/me/state",
+            "Qos": 1,
+            "Retain": 0
+        },
+        {
+            "Msg": "{\"msg\": \"this is a payload\"}",
+            "Topic": "/devices/me/state",
+            "Qos": 0,
+            "Retain": 0
+        },
+        {
+            "Msg": "{\"msg\": \"this is a payload\"}",
+            "Topic": "/devices/me/state",
+            "Qos": 2,
+            "Retain": 0
+        }
+    ],
+    "PUBLISH-": [
         {
             "Msg": "kiufyjhgtfdsrggf",
             "Topic": "my_topic",
@@ -261,7 +281,21 @@
             "Content_Type": "text/plain"
         }
     ],
-    "SUBSCRIBE": [
+    "SUBSCRIBE" : [
+        {
+            "Topic": "/devices/me/state",
+            "Qos": 1
+        },
+        {
+            "Topic": "/devices/me/state",
+            "Qos": 0
+        },
+        {
+            "Topic": "/devices/me/state",
+            "Qos": 2
+        }
+    ],
+    "SUBSCRIBE-": [
         {
             "Topic": "my_topic",
             "Qos": 1,
@@ -501,7 +535,21 @@
             "User_Property": {}
         }
     ],
-    "UNSUBSCRIBE": [
+    "UNSUBSCRIBE" : [
+        {
+            "Topic": "/devices/me/state",
+            "Qos": 1
+        },
+        {
+            "Topic": "/devices/me/state",
+            "Qos": 0
+        },
+        {
+            "Topic": "/devices/me/state",
+            "Qos": 2
+        }
+    ],
+    "UNSUBSCRIBE-": [
         {
             "Topic": "my_topic",
             "Qos": 0,

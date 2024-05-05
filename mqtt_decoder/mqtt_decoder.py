@@ -132,7 +132,10 @@ class MQTT_Decoder:
         packet_dict_G = self.parser_initalizer.parser.G_fields
         packet_dict_H = self.parser_initalizer.parser.H_fields
 
-        packet_dict = dict(packet_dict_H.items() + packet_dict_G.items())
+        # packet_dict = dict(packet_dict_H.items() + packet_dict_G.items())
+        packet_dict = {**packet_dict_H, **packet_dict_G}
+
+        return packet_dict
 
         constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
         constraint_property = constraint_dict["PacketInfo"]["Property"]

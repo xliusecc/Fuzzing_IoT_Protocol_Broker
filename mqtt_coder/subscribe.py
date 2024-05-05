@@ -80,12 +80,12 @@ class SubscribeVariableHeader(Packet):
     def __init__(self, fuzz_mode, packet_parameters, protocol_version):
         super().__init__()
 
-        if fuzz_mode == "state_fuzz":
-            self.packet_identifier = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
-            self.payload.append(self.packet_identifier)
-        else:
-            self.packet_identifier = self.toBinaryData(None, 2, True)
-            self.payload.append(self.packet_identifier)
+        # if fuzz_mode == "state_fuzz":
+        #     self.packet_identifier = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
+        #     self.payload.append(self.packet_identifier)
+        # else:
+        self.packet_identifier = self.toBinaryData(None, 2, True)
+        self.payload.append(self.packet_identifier)
 
         # self.packet_identifier = self.toBinaryData(None, 2, True)
         self.payload.append(self.packet_identifier)
