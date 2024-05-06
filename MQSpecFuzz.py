@@ -68,7 +68,7 @@ class MQSpecFuzzer:
         # self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
 
         self.Socket_Var = {
-            "Client_ID": None,
+            "Client_Id": None,
             "MQTT_Version": config["sut-info"]["version"]
         }
         self.Phase_State_Var = {
@@ -188,13 +188,15 @@ class MQSpecFuzzer:
         # qos_list = [x for x in tmp_qos_list if isinstance(x, int)]
         self.Phase_State_Var["Qos"] = qos
         self.Phase_State_Var["Packet_Identifier"] = self.generate_mqtt_id("Packet_Identifier")
-        # TODO: 正式测试时修改
-        self.Phase_State_Var["Pkt_Parameter_Dict"] = {
-            "PUBCOMP": {
-                "Packet_Identifier": "rxdecdfvgtbhyjnmk"
-            }
-        }
-        # self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
+
+        # 离线测试时启用
+        # self.Phase_State_Var["Pkt_Parameter_Dict"] = {
+        #     "PUBCOMP": {
+        #         "Packet_Identifier": "rxdecdfvgtbhyjnmk"
+        #     }
+        # }
+
+        self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
 
     def generate_interaction_sequence(self):
         phase_obj_list = self.ipm_obj.generate_mqtt_sequence()
@@ -366,10 +368,13 @@ class MQSpecFuzzer:
             # pkt = connect.Connect("state_fuzz", parameter_dict, protocol_version=3).toString()
         elif packet_name == "PUBLISH":
             pkt = publish.Publish("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+            # pkt = publish.Publish("state_fuzz", parameter_dict, protocol_version=3).toString()
         elif packet_name == "PUBREL":
             pkt = pubrel.Pubrel("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+            # pkt = pubrel.Pubrel("state_fuzz", parameter_dict, protocol_version=3).toString()
         elif packet_name == "SUBSCRIBE":
             pkt = subscribe.Subscribe("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+            # pkt = subscribe.Subscribe("state_fuzz", parameter_dict, protocol_version=3).toString()
         elif packet_name == "UNSUBSCRIBE":
             pkt = unsubscribe.Unsubscribe("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
         elif packet_name == "PINGREQ":

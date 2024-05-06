@@ -45,7 +45,7 @@ class SubscribePayload(Packet):
             # else:
             #     topicLength = random.randint(0, 30)
             #     topic = self.toEncodedString(None, topicLength)
-            self.payload.append(topic_name)
+                self.payload.append(topic_name)
 
             # if "QOS" in template["fields"] and template['fields']['QOS']['values'] is not None:
             #     topic_qos = random.choice(tuple(template['fields']['QOS']['values']))
@@ -88,7 +88,7 @@ class SubscribeVariableHeader(Packet):
         self.payload.append(self.packet_identifier)
 
         # self.packet_identifier = self.toBinaryData(None, 2, True)
-        self.payload.append(self.packet_identifier)
+        # self.payload.append(self.packet_identifier)
 
         self.properties = Properties([0x0b, 0x26], packet_parameters)
         if protocol_version == 5:

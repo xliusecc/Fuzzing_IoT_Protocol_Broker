@@ -8,14 +8,14 @@ class PubrelVariableHeader(Packet):
     def __init__(self, fuzz_mode, packet_parameters, protocol_version):
         super().__init__()
         if fuzz_mode == "state_fuzz":
-            self.packet_identifier = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
+            # self.packet_identifier = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
             self.reason_code = self.fromValuetoBinaryData(None, 1, True, packet_parameters["Reason_Code"])
-            self.payload.append(self.packet_identifier)
+            # self.payload.append(self.packet_identifier)
         else:
-            self.packet_identifier = self.toBinaryData(None, 2, True)
-            self.payload.append(self.packet_identifier)
-
             self.reason_code = self.toBinaryData(None, 1, True)
+
+        self.packet_identifier = self.toBinaryData(None, 2, True)
+        self.payload.append(self.packet_identifier)
 
         if protocol_version == 5:
             self.payload.append(self.reason_code)
@@ -31,7 +31,7 @@ class Pubrel(Packet):
         if protocol_version is None:
             protocol_version = random.randint(3, 5)
 
-        self.fixed_header = "60"
+        self.fixed_header = "62"
         self.variable_header = PubrelVariableHeader(fuzz_mode, packet_parameters, protocol_version)
         remaining_length = self.variable_header.getByteLength()
 

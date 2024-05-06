@@ -17,8 +17,10 @@ class PublishFixedHeader(Packet):
         self.retain = random.getrandbits(1)
 
         if packet_parameters:
-            self.qos = packet_parameters['Qos']
-            self.retain = packet_parameters['Retain']
+            # self.qos = packet_parameters['Qos']
+            self.qos = 1
+            # self.retain = packet_parameters['Retain']
+            self.retain = 0
         
         payload_tmp = [0b11, self.dup, (self.qos >> 1) & 1, self.qos & 1, self.retain]
 
@@ -59,13 +61,13 @@ class PublishVariableHeader(Packet):
         #     #print('gen_critical encoded topic', topic_name)
 
         self.payload.append(self.topic_name)
-        if fuzz_mode == "state_fuzz":
-            self.packet_id = self.fromValuetoBinaryData(None, 2, True,
-                                                                packet_parameters["Packet_Identifier"])
-            # self.payload.append(self.packet_id)
-        else:
-            self.packet_id = self.toBinaryData(None, 2, True, 8)
-            # self.payload.append(self.packet_id)
+        # if fuzz_mode == "state_fuzz":
+        #     self.packet_id = self.fromValuetoBinaryData(None, 2, True,
+        #                                                         packet_parameters["Packet_Identifier"])
+        #     # self.payload.append(self.packet_id)
+        # else:
+        self.packet_id = self.toBinaryData(None, 2, True, 8)
+        # self.payload.append(self.packet_id)
 
         # self.packet_id = self.toBinaryData(None, 2, True, 8)
         if qos > 0:

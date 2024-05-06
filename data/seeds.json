@@ -153,19 +153,22 @@
             "Msg": "{\"msg\": \"this is a payload\"}",
             "Topic": "/devices/me/state",
             "Qos": 1,
-            "Retain": 0
+            "Retain": 0,
+            "Packet_Identifier": ""
         },
         {
             "Msg": "{\"msg\": \"this is a payload\"}",
             "Topic": "/devices/me/state",
             "Qos": 0,
-            "Retain": 0
+            "Retain": 0,
+            "Packet_Identifier": ""
         },
         {
             "Msg": "{\"msg\": \"this is a payload\"}",
             "Topic": "/devices/me/state",
             "Qos": 2,
-            "Retain": 0
+            "Retain": 0,
+            "Packet_Identifier": ""
         }
     ],
     "PUBLISH-": [
@@ -284,15 +287,30 @@
     "SUBSCRIBE" : [
         {
             "Topic": "/devices/me/state",
-            "Qos": 1
+            "Qos": 1,
+            "NoLocal": 1,
+            "RetainAsPublished": 0,
+            "RetainHandling": 0,
+            "TopicNums": 1,
+            "Packet_Identifier": ""
         },
         {
             "Topic": "/devices/me/state",
-            "Qos": 0
+            "Qos": 0,
+            "NoLocal": 1,
+            "RetainAsPublished": 0,
+            "RetainHandling": 0,
+            "TopicNums": 1,
+            "Packet_Identifier": ""
         },
         {
             "Topic": "/devices/me/state",
-            "Qos": 2
+            "Qos": 2,
+            "NoLocal": 1,
+            "RetainAsPublished": 0,
+            "RetainHandling": 0,
+            "TopicNums": 1,
+            "Packet_Identifier": ""
         }
     ],
     "SUBSCRIBE-": [
@@ -538,15 +556,21 @@
     "UNSUBSCRIBE" : [
         {
             "Topic": "/devices/me/state",
-            "Qos": 1
+            "Qos": 1,
+            "TopicNums": 1,
+            "Packet_Identifier": ""
         },
         {
             "Topic": "/devices/me/state",
-            "Qos": 0
+            "Qos": 0,
+            "TopicNums": 1,
+            "Packet_Identifier": ""
         },
         {
             "Topic": "/devices/me/state",
-            "Qos": 2
+            "Qos": 2,
+            "TopicNums": 1,
+            "Packet_Identifier": ""
         }
     ],
     "UNSUBSCRIBE-": [

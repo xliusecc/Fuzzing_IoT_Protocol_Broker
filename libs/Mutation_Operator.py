@@ -350,13 +350,17 @@ class Sequence_Operator(Mutation_Operator):
             if constraint_value == "SET":
                 # value = "SET"
                 if constraint_value is not None:
-                    value = constraint_value
+                    # value = constraint_value
+                    # pass
+                    value = packet_data[constraint_parameter]
                 else:
-                    value = self.generate_string("=", random.randint(1, 10))
+                    # value = self.generate_string("=", random.randint(1, 10))
+                    velue = ""
             elif constraint_value == "UNSET":
                 value = None
             elif constraint_value == "ERROR":
-                value = Mutation_Operator.radamsa_fuzz(packet_data[constraint_parameter])
+                mutator = Mutation_Operator()
+                value = mutator.radamsa_fuzz(packet_data[constraint_parameter])
             elif constraint_value == "Unacknowledged":
                 value = constraint_dict["PacketInfo"]["ParameterName"]
             else:
@@ -366,7 +370,8 @@ class Sequence_Operator(Mutation_Operator):
             # constraint_value = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
             # value = Mutation_Operator.radamsa_fuzz(packet_data[constraint_parameter])
-            pass
+            # pass
+            value = packet_data[constraint_parameter]
         elif constraint_property == "Relation":
             constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
             # Generate packet data satisfying the constraint
