@@ -1,4 +1,5 @@
 from mqtt_decoder.parse_initializer import ParseInitializer
+from func_timeout import func_set_timeout
 
 
 class MQTT_Decoder:
@@ -67,9 +68,13 @@ class MQTT_Decoder:
     #         except ValueError:
     #             index += 2
 
+    @func_set_timeout(0.1)
     def handle_network_response(self):
         if len(self.payload) == 0:
-            return
+            return -1
+
+        if self.payload == b'':
+            return -1
 
         if self.protocol_version == 0:
             self.protocol_version = self.determine_protocol_version(self.payload)
@@ -128,14 +133,54 @@ class MQTT_Decoder:
             exit(f"compare_packet_with_constraint gain_constraint_var error:\n {constraint_dict}")
 
     def compare_packet_with_constraint(self, constraint_dict):
-        self.handle_network_response()
+        status_code = self.handle_network_response()
+        if status_code == -1:
+            self.compare_fail_flag = True
+            return
         packet_dict_G = self.parser_initalizer.parser.G_fields
         packet_dict_H = self.parser_initalizer.parser.H_fields
 
         # packet_dict = dict(packet_dict_H.items() + packet_dict_G.items())
         packet_dict = {**packet_dict_H, **packet_dict_G}
 
-        return packet_dict
+        # return packet_dict
+        # 没有变异的情况下，仅判断数据包类型
+        if packet_dict["FixedHeader"] == "e0":
+            packetname = "DISCONNECT"
+        elif packet_dict["FixedHeader"] == "d0":
+            packetname = "PINGREQ"
+        elif packet_dict["FixedHeader"] == "c0":
+            packetname = "PINGRESP"
+        elif packet_dict["FixedHeader"] == "f0":
+            packetname = "AUTH"
+        elif packet_dict["FixedHeader"] == "b0":
+            packetname = "SUBACK"
+        elif packet_dict["FixedHeader"] == "a0":
+            packetname = "UNSUBACK"
+        elif packet_dict["FixedHeader"] == "90":
+            packetname = "PUBACK"
+        elif packet_dict["FixedHeader"] == "40":
+            packetname = "PUBCOMP"
+        elif packet_dict["FixedHeader"] == "50":
+            packetname = "PUBREC"
+        elif packet_dict["FixedHeader"] == "62":
+            packetname = "PUBREL"
+        elif packet_dict["FixedHeader"] == "30":
+            packetname = "PUBLISH"
+        elif packet_dict["FixedHeader"] == "20":
+            packetname = "CONNACK"
+        elif packet_dict["FixedHeader"] == "10":
+            packetname = "CONNECT"
+        else:
+            self.compare_fail_flag = True
+            return
+
+        if packetname == constraint_dict["PacketInfo"]["PacketName"]:
+            if "ParameterName" not in constraint_dict["PacketInfo"]:
+                return
+        else:
+            self.compare_fail_flag = True
+            return
 
         constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
         constraint_property = constraint_dict["PacketInfo"]["Property"]

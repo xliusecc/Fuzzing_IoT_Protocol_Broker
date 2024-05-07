@@ -61,12 +61,12 @@ class PublishVariableHeader(Packet):
         #     #print('gen_critical encoded topic', topic_name)
 
         self.payload.append(self.topic_name)
-        # if fuzz_mode == "state_fuzz":
-        #     self.packet_id = self.fromValuetoBinaryData(None, 2, True,
-        #                                                         packet_parameters["Packet_Identifier"])
-        #     # self.payload.append(self.packet_id)
-        # else:
-        self.packet_id = self.toBinaryData(None, 2, True, 8)
+        if fuzz_mode == "state_fuzz":
+            # self.packet_id = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
+            self.packet_id = packet_parameters["Packet_Identifier"]
+            # self.payload.append(self.packet_id)
+        else:
+            self.packet_id = self.toBinaryData(None, 2, True, 8)
         # self.payload.append(self.packet_id)
 
         # self.packet_id = self.toBinaryData(None, 2, True, 8)

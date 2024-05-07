@@ -14,7 +14,8 @@ class PubrelVariableHeader(Packet):
         else:
             self.reason_code = self.toBinaryData(None, 1, True)
 
-        self.packet_identifier = self.toBinaryData(None, 2, True)
+        # self.packet_identifier = self.toBinaryData(None, 2, True)
+        self.packet_identifier = packet_parameters["Packet_Identifier"]
         self.payload.append(self.packet_identifier)
 
         if protocol_version == 5:

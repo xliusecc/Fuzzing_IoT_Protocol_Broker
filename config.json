@@ -1,4 +1,9 @@
 {
+    "fuzzing_setting": {
+        "use_setting": "fuzzing_time",
+        "fuzzing_time": 24,
+        "fuzzing_round": 10000
+    },
     "sut-info": {
         "host": "localhost",
         "user": "root",

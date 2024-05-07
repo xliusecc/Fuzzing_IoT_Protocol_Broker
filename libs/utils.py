@@ -380,6 +380,23 @@ def hex_encode(pkt):
             hex_bytes.extend(char.encode('utf-8').hex().encode())
     return hex_bytes
 
+def toBinaryData(identifier, byteLength, omitLength=False, maxBits=8, minValue=0):
+
+    if identifier is None:
+        fullData = ["%.4x" % byteLength,
+                    ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
+        if omitLength:
+            return fullData[1]
+        else:
+            return fullData
+    else:
+        fullData = ["%.2x" % identifier, "%.4x" % byteLength,
+                    ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
+        if omitLength:
+            return [fullData[0], fullData[2]]
+        else:
+            return fullData
+
 
 # restart_mqtt_broker('mosquitto -c /etc/mosquitto/conf.d/mos.conf')
 if __name__ == '__main__':

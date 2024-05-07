@@ -7,6 +7,7 @@ from libs.utils import *
 
 import json
 from pprint import pprint
+from func_timeout import FunctionTimedOut
 
 
 def load_config(config_path='./config.json'):
@@ -157,18 +158,19 @@ class MQSpecFuzzer:
                 print(f"{packet_name}: {pkt}")
                 print(f"{packet_name}: {pkt_bytearray}")
                 response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
-                # # response_code = send_and_recv(s, pkt_bytearray)
                 # crash_state = self.handel_crash(response_code)
                 # # 没有发生crash，解析数据包
-                # if crash_state == 0 and response_code == 0:
+                # if crash_state == 0 and response_code == 0 and response_constraint is not None:
                 #     self.decoder = MQTT_Decoder(self.Fuzzing_Var.current_response_pkt, protocol_version=self.Socket_Var["MQTT_Version"])
-                #     self.decoder.compare_packet_with_constraint(response_constraint)
+                #     try:
+                #         self.decoder.compare_packet_with_constraint(response_constraint)
+                #     except FunctionTimedOut:
+                #         self.decoder.compare_fail_flag = True
                 #     if self.decoder.compare_error_flag:
                 #         self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
-                # # response_parser_result = self.parse_ack_packet(response_constraint, response_pkt)
                 # # self.multi_arm_bandit(response_parser_result)
-                # if response_code == -1:
-                #     self.terminal_fuzzing_flag = True
+                if response_code == -1:
+                    self.terminal_fuzzing_flag = True
 
 
     def save_seed(self):
@@ -291,15 +293,13 @@ class MQSpecFuzzer:
         id_length = 12
 
         while True:
-            # 生成随机的 ClientID
-            client_id = ''.join(random.choices(string.ascii_letters + string.digits, k=id_length))
-
-            # 检查是否重复
             if id_name == "Packet_Identifier":
-                if client_id not in self.packet_identifier_list:
-                    self.packet_identifier_list.append(client_id)
-                    return client_id
+                packet_id = toBinaryData(None, 2, True)
+                if packet_id not in self.packet_identifier_list:
+                    self.packet_identifier_list.append(packet_id)
+                    return packet_id
             elif id_name == "ClientId":
+                client_id = ''.join(random.choices(string.ascii_letters + string.digits, k=id_length))
                 if client_id not in self.client_id_list:
                     self.client_id_list.append(client_id)
                     return client_id
@@ -483,7 +483,7 @@ class MQSpecFuzzer:
             try:
                 recv = sock.recv(1024)
                 print('\033[32mresponse: %s\033[0m' % binascii.hexlify(recv))
-                self.Fuzzing_Var.current_response_pkt = binascii.hexlify(recv)
+                self.Fuzzing_Var.current_response_pkt = str(binascii.hexlify(recv))
                 return 0
             except socket.timeout:
                 print('\033[31mtime out!\033[0m')  # 会发生吗？
@@ -505,7 +505,9 @@ class MQSpecFuzzer:
 
     def handel_crash(self, response_code):
         proc_status = self.Fuzzing_Var.current_proc.poll()
-        print(proc_status)
+        # TODO: RESET THIS AFTER TEST
+        # proc_status = None
+        # print(proc_status)
         if proc_status is None:
             pass
         elif proc_status <= 0 or response_code == -1:
@@ -558,8 +560,19 @@ if __name__ == "__main__":
 
     # result = parse_ack_packet("323000102f646576696365732f6d652f7374616511a67b226d7367223a2022746869732069732061207061796c6f6164227d")
     # pprint(result)
-    Fuzzer = MQSpecFuzzer()
-    for i in range(1):
-        print(f"\n\n{i}\n\n")
-        # Fuzzer.testing_traverse_ipm()
-        Fuzzer.start_fuzzing()
+    if config["fuzzing_setting"]["use_setting"] == "fuzzing_time":
+        max_run_time = config["fuzzing_setting"]["fuzzing_time"]  # 单位hours
+        start_time = time.time()  # 记录程序开始时间
+        Fuzzer = MQSpecFuzzer()
+        max_run_seconds = max_run_time * 60 * 60
+        while True:
+            Fuzzer.start_fuzzing()
+            if time.time() - start_time > max_run_seconds:
+                exit(f"Fuzzer finished after {max_run_time} hours")
+    else:
+        max_run_rounds = config["fuzzing_setting"]["fuzzing_round"]
+        Fuzzer = MQSpecFuzzer()
+        for i in range(1):
+            print(f"\n\n{i}\n\n")
+            # Fuzzer.testing_traverse_ipm()
+            Fuzzer.start_fuzzing()
