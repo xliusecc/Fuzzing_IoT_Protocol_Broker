@@ -1,8 +1,9 @@
 {
     "fuzzing_setting": {
-        "use_setting": "fuzzing_time",
-        "fuzzing_time": 24,
-        "fuzzing_round": 10000
+        "use_setting": "fuzzing_round",
+        "fuzzing_time": 0.1,
+        "fuzzing_round": 10000,
+        "enable_save_response_to_csv": true
     },
     "sut-info": {
         "host": "localhost",
@@ -32,5 +33,6 @@
     "crash_pcap_path": "./data/crash_pcap/",
     "crash_log_file": "./data/crash/crash.log",
     "dos_pcap_path": "./data/dos_pcap/",
-    "dos_log_file": "./data/dos.log"
+    "dos_log_file": "./data/dos.log",
+    "compliance_response_path": "./data/compliance_response/response.csv"
 }

@@ -132,7 +132,7 @@ class MQTT_Decoder:
         else:
             exit(f"compare_packet_with_constraint gain_constraint_var error:\n {constraint_dict}")
 
-    def compare_packet_with_constraint(self, constraint_dict):
+    def compare_packet_with_constraint(self, constraint_dict, phase_var):
         status_code = self.handle_network_response()
         if status_code == -1:
             self.compare_fail_flag = True
@@ -175,12 +175,26 @@ class MQTT_Decoder:
             self.compare_fail_flag = True
             return
 
-        if packetname == constraint_dict["PacketInfo"]["PacketName"]:
-            if "ParameterName" not in constraint_dict["PacketInfo"]:
+        # 将解析结果添加进全局测试变量
+        phase_var["Pkt_Parameter_Dict"].update({packetname: packet_dict})
+
+        if "ParameterName" not in constraint_dict["PacketInfo"]:
+            if packetname == constraint_dict["PacketInfo"]:
+                return
+            else:
+                self.compare_fail_flag = True
                 return
         else:
-            self.compare_fail_flag = True
-            return
+            if packetname != constraint_dict["PacketInfo"]["PacketName"]:
+                self.compare_fail_flag = True
+                return
+
+        # if packetname == constraint_dict["PacketInfo"]["PacketName"]:
+        #     if "ParameterName" not in constraint_dict["PacketInfo"]:
+        #         return
+        # else:
+        #     self.compare_fail_flag = True
+        #     return
 
         constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
         constraint_property = constraint_dict["PacketInfo"]["Property"]

@@ -374,6 +374,9 @@ class Sequence_Operator(Mutation_Operator):
             value = packet_data[constraint_parameter]
         elif constraint_property == "Relation":
             constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
+            # for debug
+            # if constraint_relation_packetname == "PUBCOMP":
+            #     print("debug")
             # Generate packet data satisfying the constraint
             # value = self.generate_string(constraint_operator, len(packet_data[constraint_relation_parameter]))
             value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]

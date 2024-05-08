@@ -1,5 +1,5 @@
 from libs.IPM_Packet import MQTT_Interprocedual
-from libs.Mutation_Operator import Parameter_Operator, Mutation_Operator, Response_Parser, Sequence_Operator
+from libs.Mutation_Operator import Parameter_Operator, Mutation_Operator, Sequence_Operator
 from mqtt_decoder.mqtt_decoder import MQTT_Decoder
 from mqtt_coder import connect, connack, publish, puback, pubrec, pubrel, pubcomp, subscribe, suback, unsubscribe, unsuback, pingreq, pingresp, disconnect
 from libs.Seed_Selection import Seeds_Pool
@@ -8,6 +8,7 @@ from libs.utils import *
 import json
 from pprint import pprint
 from func_timeout import FunctionTimedOut
+from time import sleep
 
 
 def load_config(config_path='./config.json'):
@@ -28,6 +29,7 @@ class Fuzzing_Var:
         self.crash_count = 0
         self.current_proc = None
         self.radamsa_fuzz_flag = False
+        self.fuzz_iter_count = 0
 
         self.counter = {
             "connectionrefused": 0,
@@ -66,7 +68,7 @@ class MQSpecFuzzer:
         self.client_id_list = []
 
         self.Fuzzing_Var = Fuzzing_Var()
-        # self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
+        self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
 
         self.Socket_Var = {
             "Client_Id": None,
@@ -115,7 +117,9 @@ class MQSpecFuzzer:
                 pkt_bytearray = hex_encode(pkt)
 
     def start_fuzzing(self):
+        self.terminal_fuzzing_flag = False
         self.Fuzzing_Var.current_pkt_bytearray = ""
+        self.Fuzzing_Var.fuzz_iter_count += 1
 
         phase_list = self.generate_interaction_sequence()
         pkt_and_response_list = self.match_pkt_and_response(phase_list)
@@ -150,7 +154,14 @@ class MQSpecFuzzer:
                 # pkt_bytearray = bytearray.fromhex(pkt)
                 # pkt_bytearray = hex_encode(pkt)
                 # pkt_bytearray = binascii.unhexlify(pkt + '0' if len(pkt) % 2!= 0 else '')
-                pkt_bytearray = binascii.unhexlify(pkt)
+                try:
+                    pkt_bytearray = binascii.unhexlify(pkt)
+                except:
+                    # constraint -> compliance -> pakcetinfo -> packetname
+                    response_constraint["Mode"] = "compliance"
+                    response_constraint["PacketInfo"] = response_constraint["PacketInfo"]["PacketName"]
+                    pkt = self.gain_packet(pkt_constraint, None)
+                    pkt_bytearray = binascii.unhexlify(pkt)
                 print(f"{packet_name}: {pkt_bytearray}")
                 # pkt_bytearray = bytearray.fromhex(pkt)
                 # pkt_bytearray = b'\x10D\x00\x04MQTT\x04\xd6\x0be\x00\x05fake1\x00\x11/devices/me/state\x00\ti am test\x00\x05test1\x00\x0ctestpassword'
@@ -158,19 +169,20 @@ class MQSpecFuzzer:
                 print(f"{packet_name}: {pkt}")
                 print(f"{packet_name}: {pkt_bytearray}")
                 response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
-                # crash_state = self.handel_crash(response_code)
-                # # 没有发生crash，解析数据包
-                # if crash_state == 0 and response_code == 0 and response_constraint is not None:
-                #     self.decoder = MQTT_Decoder(self.Fuzzing_Var.current_response_pkt, protocol_version=self.Socket_Var["MQTT_Version"])
-                #     try:
-                #         self.decoder.compare_packet_with_constraint(response_constraint)
-                #     except FunctionTimedOut:
-                #         self.decoder.compare_fail_flag = True
+                crash_state = self.handel_crash(response_code)
+                # 没有发生crash，解析数据包
+                if crash_state == 0 and response_code == 0 and response_constraint is not None:
+                    self.decoder = MQTT_Decoder(self.Fuzzing_Var.current_response_pkt, protocol_version=self.Socket_Var["MQTT_Version"])
+                    try:
+                        self.decoder.compare_packet_with_constraint(response_constraint, self.Phase_State_Var)
+                    except FunctionTimedOut:
+                        self.decoder.compare_fail_flag = True
                 #     if self.decoder.compare_error_flag:
                 #         self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
                 # # self.multi_arm_bandit(response_parser_result)
                 if response_code == -1:
                     self.terminal_fuzzing_flag = True
+        s.close()
 
 
     def save_seed(self):
@@ -309,7 +321,10 @@ class MQSpecFuzzer:
         根据约束条件替换参数
         """
         replacer = Sequence_Operator(self.Phase_State_Var)
-        replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
+        try:
+            replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
+        except:
+            pass
 
     def gain_packet(self, constraint, response_constraint):
         # if self.sequence_mutate_flag:
@@ -449,24 +464,32 @@ class MQSpecFuzzer:
         except ConnectionRefusedError:
             print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
             print(self.Fuzzing_Var.current_pkt_bytearray)
+            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "ConnectionRefusedError", config["compliance_response_path"])
             # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionrefused/')
             # self.Fuzzing_Var.crash_count += 1
             sock.close()
             return 1
         except ConnectionResetError:
             print('\033[31mConnection closed after sending the payload\033[0m')
+            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "ConnectionResetError", config["compliance_response_path"])
             # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionreset/')
             self.Fuzzing_Var.counter["connectionreset"] += 1
             sock.close()
             return -1
         except BrokenPipeError:
             print('\033[31mBrokenPipeError: [Errno 32] Broken pipe\033[0m')
+            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "BrokenPipeError", config["compliance_response_path"])
             # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/brokenpipe/')
             self.Fuzzing_Var.counter["brokenpipe"] += 1
             sock.close()
             return -1
         except OSError:
             print('\033[31mOSError: [Errno 22] Invalid argument\033[0m')
+            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "OSError", config["compliance_response_path"])
             print('\033[31mError packets:\033[0m', self.Fuzzing_Var.current_pkt_bytearray)
             sock.close()
             # self.Fuzzing_Var.total_protocol_error += 1
@@ -484,14 +507,23 @@ class MQSpecFuzzer:
                 recv = sock.recv(1024)
                 print('\033[32mresponse: %s\033[0m' % binascii.hexlify(recv))
                 self.Fuzzing_Var.current_response_pkt = str(binascii.hexlify(recv))
+                if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+                    compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
+                                               self.Fuzzing_Var.current_response_pkt, config["compliance_response_path"])
                 return 0
             except socket.timeout:
                 print('\033[31mtime out!\033[0m')  # 会发生吗？
+                if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+                    compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
+                                               "time out!", config["compliance_response_path"])
                 self.Fuzzing_Var.counter["timeout"] += 1
                 sock.close()
                 return -1
             except ConnectionResetError:
                 print('\033[31mConnection closed after sending the payload\033[0m')
+                if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+                    compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
+                                               "ConnectionResetError", config["compliance_response_path"])
                 self.Fuzzing_Var.counter["connectionreset"] += 1
                 sock.close()
                 return -1
@@ -500,6 +532,9 @@ class MQSpecFuzzer:
             # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
             self.Fuzzing_Var.counter["timeout"] += 1
             self.Fuzzing_Var.dos_count += 1
+            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
+                                           "timeout", config["compliance_response_path"])
             sock.close()
             return -1
 
@@ -510,7 +545,7 @@ class MQSpecFuzzer:
         # print(proc_status)
         if proc_status is None:
             pass
-        elif proc_status <= 0 or response_code == -1:
+        elif proc_status <= 0 or response_code == 1:
             print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
             print(self.Fuzzing_Var.current_pkt_bytearray)
 
@@ -526,7 +561,8 @@ class MQSpecFuzzer:
             log_crash.close()
 
             self.Fuzzing_Var.crash_count += 1
-            # state_var.dos_count = 0
+            self.Fuzzing_Var.dos_count = 0
+            self.Fuzzing_Var.current_proc.kill()
             self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
 
             return 1
@@ -569,10 +605,11 @@ if __name__ == "__main__":
             Fuzzer.start_fuzzing()
             if time.time() - start_time > max_run_seconds:
                 exit(f"Fuzzer finished after {max_run_time} hours")
+            # sleep(3)
     else:
         max_run_rounds = config["fuzzing_setting"]["fuzzing_round"]
         Fuzzer = MQSpecFuzzer()
-        for i in range(1):
+        for i in range(max_run_rounds):
             print(f"\n\n{i}\n\n")
             # Fuzzer.testing_traverse_ipm()
             Fuzzer.start_fuzzing()

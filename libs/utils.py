@@ -355,9 +355,15 @@ def send_and_ret_response(sock, raw, delay_time=2):
         sock.close()
         return 'BNR'
 
+# ==========以下为合规性分析实验代码==========
 
-def get_mutate_parameter(mutate_space):
-    pass
+
+def compliance_response_to_csv(fuzz_iter_index, pkt_raw, response_raw, csv_path):
+    # 将参数值分四列写入pkt_response.csv文件
+    with open(csv_path, 'a') as f:
+        writer = csv.writer(f)
+        writer.writerow([str(fuzz_iter_index), repr(pkt_raw), response_raw])
+    f.close()
 
 
 def get_seed_from_constraint(seed_list, constraint):
