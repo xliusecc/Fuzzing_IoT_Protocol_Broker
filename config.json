@@ -2,8 +2,8 @@
     "fuzzing_setting": {
         "use_setting": "fuzzing_round",
         "fuzzing_time": 0.1,
-        "fuzzing_round": 10000,
-        "enable_save_response_to_csv": true
+        "fuzzing_round": 1000,
+        "enable_save_response_to_csv": false
     },
     "sut-info": {
         "host": "localhost",

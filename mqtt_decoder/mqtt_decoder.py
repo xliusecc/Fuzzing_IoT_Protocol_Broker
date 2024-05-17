@@ -68,7 +68,7 @@ class MQTT_Decoder:
     #         except ValueError:
     #             index += 2
 
-    @func_set_timeout(0.1)
+    # @func_set_timeout(0.1)
     def handle_network_response(self):
         if len(self.payload) == 0:
             return -1
@@ -143,7 +143,7 @@ class MQTT_Decoder:
         # packet_dict = dict(packet_dict_H.items() + packet_dict_G.items())
         packet_dict = {**packet_dict_H, **packet_dict_G}
 
-        # return packet_dict
+        return packet_dict
         # 没有变异的情况下，仅判断数据包类型
         if packet_dict["FixedHeader"] == "e0":
             packetname = "DISCONNECT"

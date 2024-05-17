@@ -1,5 +1,5 @@
 {
-    "CONNECT": [
+    "CONNECT-": [
         {
             "UsernameFlag": 1,
             "PasswordFlag": 1,
@@ -15,7 +15,7 @@
             "Willqos": 1
         }
     ],
-    "CONNECT-": [
+    "CONNECT": [
         {
             "UsernameFlag": 1,
             "PasswordFlag": 1,

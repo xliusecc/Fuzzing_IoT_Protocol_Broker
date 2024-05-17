@@ -18,6 +18,7 @@ def load_config(config_path='./config.json'):
 
 
 config = load_config()
+debug_info_file = './data/debug_for_constraint.json'
 
 
 class Fuzzing_Var:
@@ -83,6 +84,7 @@ class MQSpecFuzzer:
 
         self.sequence_mutate_flag = False
         self.terminal_fuzzing_flag = False
+        self.current_seed_template = None
 
     def load_sequence_constraint(self, sequence_constraint_path):
         with open(sequence_constraint_path, "r") as f:
@@ -157,11 +159,13 @@ class MQSpecFuzzer:
                 try:
                     pkt_bytearray = binascii.unhexlify(pkt)
                 except:
-                    # constraint -> compliance -> pakcetinfo -> packetname
-                    response_constraint["Mode"] = "compliance"
-                    response_constraint["PacketInfo"] = response_constraint["PacketInfo"]["PacketName"]
-                    pkt = self.gain_packet(pkt_constraint, None)
-                    pkt_bytearray = binascii.unhexlify(pkt)
+                    debug_for_constraint_gen_pkt(self.current_seed_template, debug_info_file)
+                    exit("binascii.unhexlify(pkt) error")
+                    # # constraint -> compliance -> pakcetinfo -> packetname
+                    # response_constraint["Mode"] = "compliance"
+                    # response_constraint["PacketInfo"] = response_constraint["PacketInfo"]["PacketName"]
+                    # pkt = self.gain_packet(pkt_constraint, None)
+                    # pkt_bytearray = binascii.unhexlify(pkt)
                 print(f"{packet_name}: {pkt_bytearray}")
                 # pkt_bytearray = bytearray.fromhex(pkt)
                 # pkt_bytearray = b'\x10D\x00\x04MQTT\x04\xd6\x0be\x00\x05fake1\x00\x11/devices/me/state\x00\ti am test\x00\x05test1\x00\x0ctestpassword'
@@ -370,12 +374,14 @@ class MQSpecFuzzer:
             v = parameter_dict[key]
             if isinstance(v, (str, dict)) and len(v) == 0:
                 del parameter_dict[key]
-
+        # if response_constraint is not None:
         self.Phase_State_Var["Pkt_Parameter_Dict"].update({packet_name: parameter_dict})
 
         pprint(f"packetname: {packet_name} \n parameter_dict:\n{parameter_dict}")
         if parameter_dict is None:
             exit(f"gain_packet in gain_packet error: \n packet_name: {packet_name} \n constraint: {constraint} \n")
+
+        self.current_seed_template = parameter_dict
 
         # 生成数据包
         if packet_name == "CONNECT":
@@ -510,6 +516,7 @@ class MQSpecFuzzer:
                 if config["fuzzing_setting"]["enable_save_response_to_csv"]:
                     compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
                                                self.Fuzzing_Var.current_response_pkt, config["compliance_response_path"])
+                self.Fuzzing_Var.dos_count = 0
                 return 0
             except socket.timeout:
                 print('\033[31mtime out!\033[0m')  # 会发生吗？
@@ -567,7 +574,7 @@ class MQSpecFuzzer:
 
             return 1
 
-        if self.Fuzzing_Var.dos_count > 15:
+        if self.Fuzzing_Var.dos_count > 4:
             print("\033[31mDOS!!!FOLLOWING PACKETS CAUSED DOS!!!\033[0m")
             print(self.Fuzzing_Var.current_pkt_bytearray)
             print('\033[31mlogging dos packet\033[0m')

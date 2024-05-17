@@ -362,7 +362,9 @@ class Sequence_Operator(Mutation_Operator):
                 mutator = Mutation_Operator()
                 value = mutator.radamsa_fuzz(packet_data[constraint_parameter])
             elif constraint_value == "Unacknowledged":
-                value = constraint_dict["PacketInfo"]["ParameterName"]
+                # value = constraint_dict["PacketInfo"]["ParameterName"]
+                packet_name = constraint_dict["PacketInfo"]["PacketName"]
+                value = self.phase_var[packet_name][constraint_parameter]
             else:
                 # Unsupported operator
                 exit(f"replace_compliance_data_to_templeate error in Status:\n {constraint_dict}")

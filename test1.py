@@ -51,67 +51,69 @@ class BinaryDataGenerator:
 # 创建一个 BinaryDataGenerator 的实例
 generator = BinaryDataGenerator()
 
-# 示例 1: 生成带有标识符和长度的二进制数据，value为整数
-identifier = 0xABCD
-byteLength = 1
-value_int = 12
-binary_data_with_id_length_and_value_int = generator.toBinaryData(identifier, byteLength, value=value_int)
-print("Binary Data with Identifier, Length, and Integer Value:")
-print(binary_data_with_id_length_and_value_int)
+print(generator.toBinaryData(None, 1, True, 0))
 
-# 示例 2: 生成带有标识符和长度的二进制数据，value为字符串
-value_str = "Hello"
-binary_data_with_id_length_and_value_str = generator.toBinaryData(identifier, byteLength, value=value_str)
-print("\nBinary Data with Identifier, Length, and String Value:")
-print(binary_data_with_id_length_and_value_str)
-
-# 示例 3: 生成不带标识符但包含长度的二进制数据，value为整数
-byteLength = 8
-value_int = 98765
-binary_data_with_length_and_value_int = generator.toBinaryData(None, byteLength, value=value_int)
-print("\nBinary Data with Length and Integer Value:")
-print(binary_data_with_length_and_value_int)
-
-# 示例 4: 生成不带标识符但包含长度的二进制数据，value为字符串
-value_str = "World"
-binary_data_with_length_and_value_str = generator.toBinaryData(None, byteLength, value=value_str)
-print("\nBinary Data with Length and String Value:")
-print(binary_data_with_length_and_value_str)
-
-# 示例 5: 生成不带长度和标识符的二进制数据，value为整数
-omitLength = True
-value_int = 54321
-binary_data_without_length_and_id_and_value_int = generator.toBinaryData(0x1234, byteLength, omitLength, value=value_int)
-print("\nBinary Data without Length, Identifier, and Integer Value:")
-print(binary_data_without_length_and_id_and_value_int)
-
-# 示例 6: 生成不带长度和标识符的二进制数据，value为字符串
-value_str = "OpenAI"
-binary_data_without_length_and_id_and_value_str = generator.toBinaryData(0x5678, byteLength, omitLength, value=value_str)
-print("\nBinary Data without Length, Identifier, and String Value:")
-print(binary_data_without_length_and_id_and_value_str)
-
-# 将生成的数据还原
-value_int_decoded = generator.decode_value(['3039'])
-print("\nDecoded Integer Value:")
-print(value_int_decoded)
-
-value_decode_2 = generator.decode_value(['48', '65', '6c', '6c', '6f'])
-print("\nDecoded String Value:")
-print(value_decode_2)
-
-value_decode_3 = generator.decode_value(['181cd'])
-print("\nDecoded Integer Value:")
-print(value_decode_3)
-
-value_decode_4 = generator.decode_value(['57', '6f', '72', '6c', '64'])
-print("\nDecoded String Value:")
-print(value_decode_4)
-
-value_decode_5 = generator.decode_value(['d431'])
-print("\nDecoded Integer Value:")
-print(value_decode_5)
-
-value_decode_6 = generator.decode_value(['4f', '70', '65', '6e', '41', '49'])
-print("\nDecoded String Value:")
-print(value_decode_6)
+# # 示例 1: 生成带有标识符和长度的二进制数据，value为整数
+# identifier = 0xABCD
+# byteLength = 1
+# value_int = 12
+# binary_data_with_id_length_and_value_int = generator.toBinaryData(identifier, byteLength, value=value_int)
+# print("Binary Data with Identifier, Length, and Integer Value:")
+# print(binary_data_with_id_length_and_value_int)
+#
+# # 示例 2: 生成带有标识符和长度的二进制数据，value为字符串
+# value_str = "Hello"
+# binary_data_with_id_length_and_value_str = generator.toBinaryData(identifier, byteLength, value=value_str)
+# print("\nBinary Data with Identifier, Length, and String Value:")
+# print(binary_data_with_id_length_and_value_str)
+#
+# # 示例 3: 生成不带标识符但包含长度的二进制数据，value为整数
+# byteLength = 8
+# value_int = 98765
+# binary_data_with_length_and_value_int = generator.toBinaryData(None, byteLength, value=value_int)
+# print("\nBinary Data with Length and Integer Value:")
+# print(binary_data_with_length_and_value_int)
+#
+# # 示例 4: 生成不带标识符但包含长度的二进制数据，value为字符串
+# value_str = "World"
+# binary_data_with_length_and_value_str = generator.toBinaryData(None, byteLength, value=value_str)
+# print("\nBinary Data with Length and String Value:")
+# print(binary_data_with_length_and_value_str)
+#
+# # 示例 5: 生成不带长度和标识符的二进制数据，value为整数
+# omitLength = True
+# value_int = 54321
+# binary_data_without_length_and_id_and_value_int = generator.toBinaryData(0x1234, byteLength, omitLength, value=value_int)
+# print("\nBinary Data without Length, Identifier, and Integer Value:")
+# print(binary_data_without_length_and_id_and_value_int)
+#
+# # 示例 6: 生成不带长度和标识符的二进制数据，value为字符串
+# value_str = "OpenAI"
+# binary_data_without_length_and_id_and_value_str = generator.toBinaryData(0x5678, byteLength, omitLength, value=value_str)
+# print("\nBinary Data without Length, Identifier, and String Value:")
+# print(binary_data_without_length_and_id_and_value_str)
+#
+# # 将生成的数据还原
+# value_int_decoded = generator.decode_value(['3039'])
+# print("\nDecoded Integer Value:")
+# print(value_int_decoded)
+#
+# value_decode_2 = generator.decode_value(['48', '65', '6c', '6c', '6f'])
+# print("\nDecoded String Value:")
+# print(value_decode_2)
+#
+# value_decode_3 = generator.decode_value(['181cd'])
+# print("\nDecoded Integer Value:")
+# print(value_decode_3)
+#
+# value_decode_4 = generator.decode_value(['57', '6f', '72', '6c', '64'])
+# print("\nDecoded String Value:")
+# print(value_decode_4)
+#
+# value_decode_5 = generator.decode_value(['d431'])
+# print("\nDecoded Integer Value:")
+# print(value_decode_5)
+#
+# value_decode_6 = generator.decode_value(['4f', '70', '65', '6e', '41', '49'])
+# print("\nDecoded String Value:")
+# print(value_decode_6)

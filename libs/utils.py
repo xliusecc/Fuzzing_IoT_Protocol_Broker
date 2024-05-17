@@ -6,6 +6,7 @@ import datetime
 import random
 import csv
 import string
+import json
 
 # from libs.config import config
 from libs import state_var
@@ -287,6 +288,12 @@ def socket_handle(sock, pakcet_string, delay_time=2):
     else:
         print('\033[31mError:\t\t\tBroker was not ready for reading.Shutdown this sock\033[0m')
         return -1
+
+
+def debug_for_constraint_gen_pkt(seed_template, json_file):
+    # 将seed_template以追加写入的方式存储到json文件中
+    with open(json_file, 'a') as f:
+        json.dump(seed_template, f)
 
 
 # ========以下代码为参数变异概率推断组件实现=========
