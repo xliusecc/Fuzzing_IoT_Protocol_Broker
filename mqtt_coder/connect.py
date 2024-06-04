@@ -10,7 +10,7 @@ class ConnectFlags(Packet):
     def __init__(self, packet_parameters, fuzz_mode):
         if fuzz_mode == 'state_fuzz':
             self.username_flag = packet_parameters['UsernameFlag']
-        elif fuzz_mode == "gen_connect_fuzz":
+        else:
             self.username_flag = random.getrandbits(1)
         # elif fuzz_mode == "random_connect_fuzz":
         #     if 'usernameflag' in template['fields'] and template['fields']['usernameflag']['values'] is not None:
@@ -26,7 +26,7 @@ class ConnectFlags(Packet):
 
         if fuzz_mode == 'state_fuzz':
             self.password_flag = packet_parameters['PasswordFlag']
-        elif fuzz_mode == "gen_connect_fuzz":
+        else:
             self.password_flag = random.getrandbits(1)
         # elif fuzz_mode == "random_connect_fuzz":
         #     if 'passwordflag' in template['fields'] and template['fields']['passwordflag']['values'] is not None:
@@ -42,7 +42,7 @@ class ConnectFlags(Packet):
 
         if fuzz_mode == 'state_fuzz':
             self.will_retain = packet_parameters['WillretainFlag'] #MPInspector似乎不支持该选项
-        elif fuzz_mode == "gen_connect_fuzz":
+        else:
             self.will_retain = random.getrandbits(1)
         # elif fuzz_mode == "random_connect_fuzz":
         #     if 'willretainflag' in template['fields'] and template['fields']['willretainflag']['values'] is not None:
@@ -58,7 +58,7 @@ class ConnectFlags(Packet):
 
         if fuzz_mode == 'state_fuzz':
             self.will_qos = packet_parameters['Willqos']
-        elif fuzz_mode == "gen_connect_fuzz":
+        else:
             self.will_qos = random.getrandbits(1)
         # elif fuzz_mode == "random_connect_fuzz":
         #     if 'willQOSflag' in template['fields'] and template['fields']['willQOSflag']['values'] is not None:
@@ -74,7 +74,7 @@ class ConnectFlags(Packet):
 
         if fuzz_mode == 'state_fuzz':
             self.will_flag = packet_parameters['WillFlag']
-        elif fuzz_mode == "gen_connect_fuzz":
+        else:
             self.will_flag = random.getrandbits(1)
         # elif fuzz_mode == "random_connect_fuzz":
         #     if 'willflag' in template['fields'] and template['fields']['willflag']['values'] is not None:
@@ -90,7 +90,7 @@ class ConnectFlags(Packet):
 
         if fuzz_mode == 'state_fuzz':
             self.clean_start = packet_parameters['CleanStart']
-        elif fuzz_mode == "gen_connect_fuzz":
+        else:
             self.clean_start = random.getrandbits(1)
         # elif fuzz_mode == "random_connect_fuzz":
         #     if 'cleansess' in template['fields'] and template['fields']['cleansess']['values'] is not None:
@@ -106,7 +106,7 @@ class ConnectFlags(Packet):
 
         if fuzz_mode == 'state_fuzz':
             self.reserved = packet_parameters['Reserved']
-        elif fuzz_mode == "gen_connect_fuzz":
+        else:
             self.reserved = random.getrandbits(1)
         # elif fuzz_mode == "random_connect_fuzz":
         #     if 'reserved' in template['fields'] and template['fields']['reserved']['values'] is not None:
@@ -156,7 +156,7 @@ class ConnectVariableHeader(Packet):
         # for key, value in packet_parameters.items():
         #     if key in white_list_dict:
         #         white_list.append(value)
-        self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16], packet_parameters)
+        self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16], packet_parameters, fuzz_mode)
 
         self.payload = [self.name, self.protocol_version, self.flags.toList(), self.keepalive]
 
@@ -169,7 +169,7 @@ class ConnectPayload(Packet):
             clientId = packet_parameters['ClientId']
             self.clientid_len = len(clientId)
             self.clientid = self.toEncodedString(None, self.clientid_len, clientId)
-        elif fuzz_mode == 'gen_connect_fuzz':
+        else:
             self.clientid_len = random.randint(0, 30)
             self.clientid = self.toEncodedString(None, self.clientid_len)   
         # else:
@@ -181,21 +181,21 @@ class ConnectPayload(Packet):
         #     else:
         #         self.clientid_len = random.randint(0, 30)
         #         self.clientid = self.toEncodedString(None, self.clientid_len)
-        white_list_dict = {
-            "Will_Delay_Interval": 0x18,
-            "Payload_Format_Indicator": 0x01,
-            "Message_Expiry_Interval": 0x02,
-            "Content_Type": 0x03,
-            "Response_Topic": 0x08,
-            "Correlation_Data": 0x09,
-            "User_Property": 0x26
-        }
-        white_list = []
-        for key, value in packet_parameters.items():
-            if key in white_list_dict:
-                white_list.append(value)
+        # white_list_dict = {
+        #     "Will_Delay_Interval": 0x18,
+        #     "Payload_Format_Indicator": 0x01,
+        #     "Message_Expiry_Interval": 0x02,
+        #     "Content_Type": 0x03,
+        #     "Response_Topic": 0x08,
+        #     "Correlation_Data": 0x09,
+        #     "User_Property": 0x26
+        # }
+        # white_list = []
+        # for key, value in packet_parameters.items():
+        #     if key in white_list_dict:
+        #         white_list.append(value)
 
-        self.will_properties = Properties(white_list, packet_parameters)
+        self.will_properties = Properties([0x18, 0x01, 0x02, 0x03, 0x08, 0x09, 0x26], packet_parameters, fuzz_mode)
 
         if fuzz_mode == 'state_fuzz':
             if "WillTopic" in packet_parameters:
@@ -212,7 +212,7 @@ class ConnectPayload(Packet):
                 else:
                     self.will_payload_length = len(will_payload)
                     self.will_payload = self.toEncodedString(None, self.will_payload_length, will_payload)
-        elif fuzz_mode == 'gen_connect_fuzz':
+        else:
             self.will_topic_length = random.randint(0, 30)
             self.will_topic = self.toEncodedString(None, self.will_topic_length)
             self.will_payload_length = random.randint(0, 30)
@@ -237,7 +237,7 @@ class ConnectPayload(Packet):
             username = packet_parameters['Username']
             self.username_length = len(username)
             self.username = self.toEncodedString(None, self.username_length, username)
-        elif fuzz_mode == 'gen_connect_fuzz':
+        else:
             self.username_length = random.randint(0, 30)
             self.username = self.toEncodedString(None, self.username_length)   
         # else:
@@ -262,7 +262,7 @@ class ConnectPayload(Packet):
             password = packet_parameters['Password']
             self.password_length = len(password)
             self.password = self.toEncodedString(None, self.password_length, password)
-        elif fuzz_mode == 'gen_connect_fuzz':
+        else:
             self.password_length = random.randint(0, 30)
             self.password = self.toEncodedString(None, self.password_length)   
         # else:

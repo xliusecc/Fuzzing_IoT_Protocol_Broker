@@ -33,7 +33,9 @@ class UnsubscribePayload(Packet):
                 topic_name = packet_parameters['Topic']
                 topic_name_length = len(topic_name)
                 topic_name = self.toEncodedString(None, topic_name_length, topic_name)
-            # else:
+            else:
+                topicLength = random.randint(0, 30)
+                topic_name = self.toEncodedString(None, topicLength)
             #     topic_name = fuzzer_engine.gen_topic_critical_bytes()
             #     topic_name_length = len(topic_name)
             #     topic_name = self.toEncodedString(None, topic_name_length, topic_name)
@@ -53,7 +55,7 @@ class UnsubscribeVariableHeader(Packet):
             self.packet_identifier = self.toBinaryData(None, 2, True)
             self.payload.append(self.packet_identifier)
 
-        self.properties = Properties([0x26], packet_parameters)
+        self.properties = Properties([0x26], packet_parameters, fuzz_mode)
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
 
@@ -70,11 +72,11 @@ class Unsubscribe(Packet):
 
         remaining_length = self.variable_header.getByteLength() + self.unsubscribe_payload.getByteLength()
 
-        if global_var.length_error == 1:
-            self.payload = 'error'
-            global_var.length_error = 0
-        else:
-            self.payload = self.payload = [self.fixed_header, self.toVariableByte("%x" % remaining_length), self.variable_header.toString(), self.unsubscribe_payload.toString()]
+        # if global_var.length_error == 1:
+        #     self.payload = 'error'
+        #     global_var.length_error = 0
+        # else:
+        self.payload = self.payload = [self.fixed_header, self.toVariableByte("%x" % remaining_length), self.variable_header.toString(), self.unsubscribe_payload.toString()]
         
         
 if __name__ == "__main__":

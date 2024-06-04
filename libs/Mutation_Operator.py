@@ -6,6 +6,148 @@ from subprocess import Popen, PIPE, STDOUT
 from mqtt_decoder_mqttcodec.mqtt_decoder import decode_mqtt_packet
 
 
+class Mutation_Space:
+    def __init__(self):
+        self.ms_parameters_energy = dict()
+        self.E = 1
+
+        self.current_mutate_var = {
+            "status": False,
+            "packet": None,
+            "parameter": None,
+            "event": None
+        }
+
+        self.ms_parameters_energy['PUBLISH'] = {
+            'Msg': float(),
+            'Topic': float(),
+            'Qos': float(),
+            'Retain': float(),
+            'Dup': float()
+        }
+        self.ms_parameters_energy['SUBSCRIBE'] = {
+            'Topic': float(),
+            'Qos': float(),
+            'TopicNums': float(),
+            'NoLocal': float(),
+            'RetainAsPublished': float(),
+            'RetainHandling': float()
+        }
+        self.ms_parameters_energy['UNSUBSCRIBE'] = {
+            'Topic': float(),
+            'Qos': float(),
+            'TopicNums': float()
+        }
+        self.ms_parameters_energy['CONNECT'] = {
+            'UsernameFlag': float(),
+            'PasswordFlag': float(),
+            'WillretainFlag': float(),
+            'WillFlag': float(),
+            'CleanStart': float(),
+            'Reserved': float(),
+            'ClientId': float(),
+            'WillTopic': float(),
+            'WillPayload': float(),
+            'Willqos': float()
+        }
+        self.ms_parameters_energy['PUBREL'] = {
+            'Reason_Code': float(),
+            'Packet_Identifier': float()
+        }
+        self.ms_parameters_energy['DISCONNECT'] = {
+            'Reason_Code': float()
+        }
+
+        # 获取每个数据包的参数数量
+        for pkt_name in self.ms_parameters_energy.keys():
+            parameter_num = len(self.ms_parameters_energy[pkt_name])
+            # 为每个参数分配初始能量
+            for parameter_name in self.ms_parameters_energy[pkt_name].keys():
+                self.ms_parameters_energy[pkt_name][parameter_name] = self.E / parameter_num
+
+    def update_mutation_energy(self, pkt_name, parameter_name, event, alpha=0.02, beta=0.01):
+        """
+        Updates the mutation energy for a given parameter based on an event.
+
+        Args:
+            pkt_name (str): Name of the packet to update.
+            parameter_name (str): Name of the parameter to update.
+            event (str): "A" for increasing mutation energy, "B" for decreasing.
+            alpha (float, optional): Factor by which to increase mutation energy (for event A). Defaults to 0.2.
+            beta (float, optional): Factor by which to decrease mutation energy (for event B). Defaults to 0.1.
+        """
+        parameter_energy_dict = self.ms_parameters_energy[pkt_name]
+
+        if parameter_name not in parameter_energy_dict:
+            raise ValueError("Invalid parameter name: {}".format(parameter_name))
+
+        total_energy = sum(parameter_energy_dict.values())
+
+        if event == "Increasing_Energy":
+            parameter_energy_dict[parameter_name] += alpha
+        elif event == "Decreasing_Energy":
+            parameter_energy_dict[parameter_name] -= beta
+        else:
+            raise ValueError("Invalid event: {}".format(event))
+
+        # Update remaining parameters proportionally to maintain total energy
+        for param, energy in parameter_energy_dict.items():
+            if param != parameter_name:
+                delta = (alpha * energy) / (total_energy - parameter_energy_dict[parameter_name])
+                parameter_energy_dict[param] += delta if event == "Increasing_Energy" else -delta
+
+                # Ensure energy stays within valid range (0 to 1)
+                parameter_energy_dict[param] = max(0.01, min(parameter_energy_dict[param], 0.99))
+
+    def select_random_parameter(self, pkt_name):
+        """
+        Selects a random parameter from the Mutation_Space based on normalized mutation energy distribution.
+
+        Returns:
+            str: The selected parameter name.
+        """
+        parameter_energy_dict = self.ms_parameters_energy[pkt_name]
+
+        # Normalize mutation energy values to sum to 1
+        normalized_energy = {param: energy / sum(parameter_energy_dict.values()) for param, energy in
+                             parameter_energy_dict.items()}
+
+        # Generate a random number between 0 and 1
+        random_value = random.random()
+
+        # Accumulate normalized energy until reaching the random value
+        accumulated_energy = 0
+        for param, energy in normalized_energy.items():
+            accumulated_energy += energy
+            if accumulated_energy >= random_value:
+                return param
+
+        # If no parameter is selected due to rounding errors, return the first parameter
+        return list(parameter_energy_dict.keys())[0]
+
+    def parse_response(self, response_code, response_raw):
+        if response_code == -1:
+            self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Decreasing_Energy")
+        elif response_raw == b"":
+            self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Increasing_Energy")
+        elif response_raw.startswith(b''):
+            pass
+        else:
+            exit(f"unexpect response_raw: {response_raw}")
+
+        self.current_mutate_var = {
+            "status": False,
+            "packet": None,
+            "parameter": None,
+            "event": None
+        }
+
+    def display_mutation_energy(self):
+        for pkt_name, pkt_energy in self.ms_parameters_energy.items():
+            print(f"{pkt_name}:")
+            for parameter_name, parameter_energy in pkt_energy.items():
+                print(f"    {parameter_name}: {parameter_energy}")
+
 class Mutation_Operator:
     def __init__(self):
         pass
@@ -14,15 +156,31 @@ class Mutation_Operator:
 
         p = Popen(['./radamsa'], stdout=PIPE, stdin=PIPE, stderr=STDOUT)
 
-        try:
-            if isinstance(orinal_value, int):
-                fuzzed_str = p.communicate(input=str(orinal_value).encode())[0].decode(errors='replace')
-            else:
-                fuzzed_str = p.communicate(input=orinal_value.encode())[0].decode(errors='replace')
-        except UnicodeDecodeError:
-            fuzzed_str = orinal_value
+        # try:
+        if isinstance(orinal_value, int):
+            fuzzed_str = p.communicate(input=str(orinal_value).encode())[0].decode(errors='replace')
+            try:
+                fuzzed_str = int(fuzzed_str)
+            except ValueError:
+                pass
+        elif isinstance(orinal_value, list):
+            fuzzed_list = []
+            for value_index in range(len(orinal_value) - 1):
+                if isinstance(orinal_value[value_index], int):
+                    fuzzed_list.append(p.communicate(input=str(orinal_value[value_index]).encode())[0].decode(errors='replace'))
+                else:
+                    fuzzed_list.append(p.communicate(input=orinal_value[value_index].encode())[0].decode(errors='replace'))
+            return fuzzed_list
+        else:
+            fuzzed_str = p.communicate(input=orinal_value.encode())[0].decode(errors='replace')
+        # except UnicodeDecodeError:
+        #     fuzzed_str = orinal_value
 
         return fuzzed_str
+
+    def mutate_parameter_by_radamsa(self, seed_dict, parameter_name):
+        # 通过radamsa对数据进行模糊
+        seed_dict[parameter_name] = self.radamsa_fuzz(seed_dict[parameter_name])
 
     def parse_parameter_constraint(self, parameter_constraint_dict, seed_template):
         # 检查Pre_Condition和Specification的关系
@@ -62,6 +220,40 @@ class Mutation_Operator:
                     mutation_value = constraint
             # 获取变异类型
             mutation_type = Pre_Conditions[0]
+
+    def process_hex_and_list(self, constraint_value):
+        # 处理json中的16进制数
+        if isinstance(constraint_value, str) and len(constraint_value) < 5:
+            value = int(constraint_value, 16)
+            if value == 0 or value == 1:
+                constraint_value = value
+            else:
+                constraint_value = str(value)
+        elif isinstance(constraint_value, list):
+            if len(constraint_value) == 1:
+                constraint_value = self.hex_to_string(constraint_value[0])
+            else:
+                return None
+
+        return constraint_value
+
+    def hex_to_string(self, hex_str):
+        # 将十六进制字符串转换为字节数组
+        bytes_object = bytes.fromhex(hex_str)
+        # 将字节数组转换为字符串
+        string = bytes_object.decode("utf-8")
+        return string
+
+    def is_hex_string(self, s):
+        # 检查字符串是否以 "0x" 开头并且后面的字符是有效的十六进制字符
+        if s.startswith("0x") or s.startswith("0X"):
+            s = s[2:]  # 去掉 "0x" 前缀
+        try:
+            int(s, 16)
+            return True
+        except ValueError:
+            return False
+
     def mutate_data_to_template(self, constraint, packet_data):
         parameter_name = constraint["ParameterName"]
         constraint_property = constraint["Property"]
@@ -147,9 +339,16 @@ class Mutation_Operator:
         # if constraint_value == "Null":
         #     self.generate_string()
         # Generate packet data satisfying the constraint
-        if isinstance(constraint_value, str) and constraint_value.startswith("0x") and len(constraint_value) < 4:
-            value = int(constraint_value, 16)
+        if self.is_hex_string(constraint_value):
+            value = self.process_hex_and_list(constraint_value)
+        # if value is None:
+        #     pass
+        # else:
+            constraint_value = value
             tmp_hex_flag = True
+        # if isinstance(constraint_value, str) and constraint_value.startswith("0x") and len(constraint_value) < 4:
+        #     value = int(constraint_value, 16)
+        #     tmp_hex_flag = True
         if constraint_operator == ">":
             value = constraint_value + 1  # Ensure value is greater than constraint
         elif constraint_operator == "<":
@@ -183,29 +382,9 @@ class Mutation_Operator:
         else:
             exit(f"replace_value_constraint error: {constraint_operator}")
         if tmp_hex_flag:
-            value = hex(value)
+            value = str(value)
 
         return value
-
-    @staticmethod
-    def mutate_status_constraint(constraint):
-        value = constraint[1]
-
-        # 当约束对象为ParameterName时转换
-        if isinstance(value, str) and value.startswith("ParameterName"):
-            return ["SET", "UNSET", "ERROR"]  # 参数存在、不存在、或不符合规范
-        # 当约束对象为PacketName时转换
-        elif isinstance(value, str) and value.startswith("PacketName"):
-            return ["Acknowledged", "Unacknowledged"]  # Packet成功确认或未确认
-        else:
-            return constraint
-
-    @staticmethod
-    def mutate_encoding_constraint(constraint):
-        value = constraint[1]
-
-        # Encoding约束只能为UTF-8，不需要转换
-        return ["UTF-8"]
 
     def generate_string(self, operator, length, character=None, not_used_charater=None, is_mutate = False):
         if character is None:
@@ -693,7 +872,7 @@ class Parameter_Operator(Mutation_Operator):
     def mutate_data_to_template(self, constraint, packet_data):
         parameter_name = constraint["ParameterName"]
         constraint_property = constraint["Property"]
-        radamsa_mutator = Mutation_Operator
+        radamsa_mutator = Mutation_Operator()
         if constraint_property == "Value" or constraint_property == "Length":
             constraint_operator = constraint["Constraint"][0]
             constraint_value = constraint["Constraint"][1]
@@ -729,7 +908,7 @@ class Parameter_Operator(Mutation_Operator):
                 value = constraint_value + 1  # Ensure value is equal to or less than constraint
             elif constraint_operator == "!=":
                 if constraint_value == "Null":
-                    value = None
+                    value = ""
                 else:
                     value = constraint_value  # Use the exact constraint value
         elif constraint_property == "Length":
@@ -761,6 +940,11 @@ class Parameter_Operator(Mutation_Operator):
         else:
             # Unsupported operator
             return None
+
+        # Construct the packet data
+        packet_data[parameter_name] = value
+        # packet_data = {parameter_name: value}
+        return packet_data
 
 
 class Response_Parser(Parameter_Operator):

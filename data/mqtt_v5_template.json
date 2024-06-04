@@ -27,7 +27,7 @@
         "Topic": "",
         "Qos": "",
         "Retain": "",
-        "Dup": "",
+        "Dup": 0,
         "Packet_Identifier": "",
         "Payload_Format_Indicator": "",
         "Message_Expiry_Interval": "",

@@ -3,7 +3,7 @@ import sys
 sys.path.append("generators")
 
 from mqtt_coder.connect import Connect
-from mqtt_coder.auth import Auth
+from mqtt_coder.auth_temp import Auth
 
 from mqtt_coder.packet import sendToBroker
 

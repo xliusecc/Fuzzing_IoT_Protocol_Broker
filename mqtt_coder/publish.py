@@ -12,15 +12,20 @@ class PublishFixedHeader(Packet):
 
         #self.dup = random.getrandbits(1)
         #self.qos = min(2, random.getrandbits(2))
-        self.dup = 0    #MPinspector不支持
-        self.qos = 0
-        self.retain = random.getrandbits(1)
+        # self.dup = 0    #MPinspector不支持
+        # self.qos = 0
+        # self.retain = random.getrandbits(1)
 
         if packet_parameters:
-            # self.qos = packet_parameters['Qos']
-            self.qos = 1
-            # self.retain = packet_parameters['Retain']
-            self.retain = 0
+            self.qos = packet_parameters['Qos']
+            # self.qos = 1
+            self.retain = packet_parameters['Retain']
+            self.dup = packet_parameters['Dup']
+            # self.retain = 0
+        else:
+            self.retain = random.getrandbits(1)
+            self.dup = random.getrandbits(1)
+            self.qos = min(2, random.getrandbits(2))
         
         payload_tmp = [0b11, self.dup, (self.qos >> 1) & 1, self.qos & 1, self.retain]
 
@@ -52,13 +57,10 @@ class PublishVariableHeader(Packet):
             topic_name = packet_parameters['Topic']
             self.topic_name_length = len(topic_name)
             self.topic_name = self.toEncodedString(None, self.topic_name_length, topic_name)
-
-        # else:
-        #     topic_name = fuzzer_engine.gen_topic_critical_bytes()
-        #     #print('gen_critical topic', topic_name)
-        #     self.topic_name_length = len(topic_name)
-        #     self.topic_name = self.toEncodedString(None, self.topic_name_length, topic_name)
-        #     #print('gen_critical encoded topic', topic_name)
+        else:
+            self.topic_name_length = random.randint(0, 30)
+            self.topic_name = self.toEncodedString(None, self.topic_name_length)
+            self.payload.append(self.topic_name)
 
         self.payload.append(self.topic_name)
         if fuzz_mode == "state_fuzz":
@@ -73,7 +75,7 @@ class PublishVariableHeader(Packet):
         if qos > 0:
             self.payload.append(self.packet_id)
 
-        self.properties = Properties([0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x0b, 0x03], packet_parameters)
+        self.properties = Properties([0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x0b, 0x03], packet_parameters, fuzz_mode)
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
     
@@ -109,17 +111,17 @@ class Publish(Packet):
         #
         #     self.publish_message_length = len(publish_msg)
         #     self.publish_message = self.getAlphanumHexString(self.publish_message_length, userstring=publish_msg)
-        # else:
-        #     self.publish_message_length = random.randint(0, 100)
-        #     self.publish_message = self.getAlphanumHexString(self.publish_message_length)
+        else:
+            self.publish_message_length = random.randint(0, 100)
+            self.publish_message = self.getAlphanumHexString(self.publish_message_length)
 
         remaining_length = self.variable_header.getByteLength() + self.publish_message_length
         
-        if global_var.length_error == 1:
-            self.payload = 'error'
-            global_var.length_error = 0
-        else:
-            self.payload = [self.fixed_header.toString(), self.toVariableByte("%x" % remaining_length), self.variable_header.toString(), self.publish_message]
+        # if global_var.length_error == 1:
+        #     self.payload = 'error'
+        #     global_var.length_error = 0
+        # else:
+        self.payload = [self.fixed_header.toString(), self.toVariableByte("%x" % remaining_length), self.variable_header.toString(), self.publish_message]
 
 if __name__ == "__main__":
     packetTest([Connect, Publish], 300)

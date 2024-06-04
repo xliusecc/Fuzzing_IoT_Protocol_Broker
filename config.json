@@ -20,7 +20,8 @@
             "phase_to_packet": 1
         },
         "parameter_mutation_rate": 0.3,
-        "sequence_mutation_rate" : 0.4
+        "sequence_mutation_rate" : 0.4,
+        "parameter_constraint_mutation_rate": 0.3
     },
     "time_settings": {
         "sleep_time": 0.02,

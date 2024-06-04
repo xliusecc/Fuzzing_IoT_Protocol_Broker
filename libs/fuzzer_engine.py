@@ -96,15 +96,15 @@ def generate_custom_mqtt_sequence():
 
 def mt_to_pkt(mt):
     if mt.ms_name == 'CONNECT':
-        return Connect('state_fuzz', mt.packet_parameters, mt.protocol_version).toString()
+        return Connect('state_fuzz', mt.ms_parameters_energy, mt.protocol_version).toString()
     elif mt.ms_name == 'DISCONNECT':
         return Disconnect().toString()
     elif mt.ms_name == 'PUBLISH':
-        return Publish('state_fuzz', mt.packet_parameters, mt.protocol_version).toString()
+        return Publish('state_fuzz', mt.ms_parameters_energy, mt.protocol_version).toString()
     elif mt.ms_name == 'SUBSCRIBE':
-        return Subscribe('state_fuzz', mt.packet_parameters, mt.protocol_version).toString()
+        return Subscribe('state_fuzz', mt.ms_parameters_energy, mt.protocol_version).toString()
     elif mt.ms_name == 'UNSUBSCRIBE':
-        return Unsubscribe('state_fuzz', mt.packet_parameters, mt.protocol_version).toString()
+        return Unsubscribe('state_fuzz', mt.ms_parameters_energy, mt.protocol_version).toString()
     else:
         return None
 
@@ -222,10 +222,10 @@ class MQTT_Mutator:
 class MQTT_Connect_Mutator:
     def __init__(self, Connect_Mutate_Space):
         self.connect_mutate_space = Connect_Mutate_Space
-        self.ori_paras = Connect_Mutate_Space.packet_parameters
+        self.ori_paras = Connect_Mutate_Space.ms_parameters_energy
 
     def select_mutate_parameters(self):
-        self.connect_mutate_space.packet_parameters = self.ori_paras
+        self.connect_mutate_space.ms_parameters_energy = self.ori_paras
         mutate_type = ['auth', 'other_para', 'will_para']
         selected_mutate_type = random.choice(mutate_type)
         if selected_mutate_type == 'auth':
@@ -239,13 +239,13 @@ class MQTT_Connect_Mutator:
         mutate_parameters = ['UsernameFlag', 'Username', 'Password', 'PasswordFlag']
         selected_parameters = random.sample(mutate_parameters, random.randint(1, 4))
         for selected_para in selected_parameters:
-            orinal_value = self.connect_mutate_space.packet_parameters[selected_para]
+            orinal_value = self.connect_mutate_space.ms_parameters_energy[selected_para]
             if selected_para in ('UsernameFlag', 'PasswordFlag'):
-                self.connect_mutate_space.packet_parameters.update(
+                self.connect_mutate_space.ms_parameters_energy.update(
                     {selected_para: self.num_mutate(orinal_value)}
                 )
             if selected_para in ('Username', 'Password'):
-                self.connect_mutate_space.packet_parameters.update(
+                self.connect_mutate_space.ms_parameters_energy.update(
                     {selected_para: self.radamsa_fuzz(orinal_value)}
                 )
 
@@ -253,13 +253,13 @@ class MQTT_Connect_Mutator:
         mutate_parameters = ['CleanStart', 'ClientID', 'Reserved']
         selected_parameters = random.sample(mutate_parameters, random.randint(1, 3))
         for selected_para in selected_parameters:
-            orinal_value = self.connect_mutate_space.packet_parameters[selected_para]
+            orinal_value = self.connect_mutate_space.ms_parameters_energy[selected_para]
             if selected_para == 'ClientID':
-                self.connect_mutate_space.packet_parameters.update(
+                self.connect_mutate_space.ms_parameters_energy.update(
                     {selected_para: self.radamsa_fuzz(orinal_value)}
                 )
             else:
-                self.connect_mutate_space.packet_parameters.update(
+                self.connect_mutate_space.ms_parameters_energy.update(
                     {selected_para: self.num_mutate(orinal_value)}
                 )
 
@@ -267,13 +267,13 @@ class MQTT_Connect_Mutator:
         mutate_parameters = ['WillFlag', 'Willqos', 'WillretainFlag', 'WillTopic', 'WillPayload']
         selected_parameters = random.sample(mutate_parameters, random.randint(1, 5))
         for selected_para in selected_parameters:
-            original_value = self.connect_mutate_space.packet_parameters[selected_para]
+            original_value = self.connect_mutate_space.ms_parameters_energy[selected_para]
             if selected_para in ('WillFlag', 'Willqos', 'WillretainFlag'):
-                self.connect_mutate_space.packet_parameters.update(
+                self.connect_mutate_space.ms_parameters_energy.update(
                     {selected_para: self.num_mutate(original_value)}
                 )
             else:
-                self.connect_mutate_space.packet_parameters.update(
+                self.connect_mutate_space.ms_parameters_energy.update(
                     {selected_para: self.radamsa_fuzz(original_value)}
                 )
 
@@ -352,11 +352,11 @@ class CoAP_Mutator:
         '''
         # 依据概率判断参数变异还是包变异
         if random.random() > 0.8:
-            keys_list = self.del_connect_info_from_parameters(self.mutate_space.packet_parameters.keys())
+            keys_list = self.del_connect_info_from_parameters(self.mutate_space.ms_parameters_energy.keys())
             fuzzed_parameter = random.choice(keys_list)
-            fuzzed_value = self.radamsa_fuzz(self.mutate_space.packet_parameters[fuzzed_parameter])
+            fuzzed_value = self.radamsa_fuzz(self.mutate_space.ms_parameters_energy[fuzzed_parameter])
             fuzzed_pkt = self.mutate_space.transfor_to_packet(
-                self.mutate_space.packet_parameters.update({fuzzed_parameter: fuzzed_value})
+                self.mutate_space.ms_parameters_energy.update({fuzzed_parameter: fuzzed_value})
             )
         else:
             print('pkt fuzz')

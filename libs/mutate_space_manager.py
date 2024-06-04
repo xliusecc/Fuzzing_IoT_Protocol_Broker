@@ -301,7 +301,7 @@ class Mutate_Space_Manager:
         for pkt_ms in packet_list:
             self.mutate_space.append(pkt_ms)
             self.msm_token += pkt_ms.ms_name
-            self.mutate_space[ms_index].ms_parameters['Index'] = ms_index + 1
+            self.mutate_space[ms_index].ms_parameters_energy['Index'] = ms_index + 1
             ms_index += 1
 
     def select_packet(self):
@@ -310,7 +310,7 @@ class Mutate_Space_Manager:
         for pkt in self.mutate_space:
             if pkt.ms_name == 'CONNECT':
                 continue
-            for count in range(pkt.ms_parameters['Index']):
+            for count in range(pkt.ms_parameters_energy['Index']):
                 packet_pool.append(pkt)
         selected_ms = random.choice(packet_pool)
         selected_ms.mutated_state = 1

@@ -11,8 +11,8 @@ class SubscribePayload(Packet):
         super().__init__()
         if fuzz_mode == 'state_fuzz':
             self.numTopics = packet_parameters['TopicNums']
-        # else:
-        #     self.numTopics = random.randint(0, 10)
+        else:
+            self.numTopics = random.randint(0, 10)
 
         for i in range(self.numTopics):
             # if fuzz_mode == 'radamsa_fuzz' or fuzz_mode == 'str_copy_fuzz':
@@ -33,10 +33,9 @@ class SubscribePayload(Packet):
                 topic_name = packet_parameters['Topic']
                 topic_name_length = len(topic_name)
                 topic_name = self.toEncodedString(None, topic_name_length, topic_name)
-            # else:
-            #     topic_name = fuzzer_engine.gen_topic_critical_bytes()
-            #     topic_name_length = len(topic_name)
-            #     topic_name = self.toEncodedString(None, topic_name_length, topic_name)
+            else:
+                topicLength = random.randint(0, 30)
+                topic_name = self.toEncodedString(None, topicLength)
 
             # if "topic" in template['fields'] and template['fields']['topic']['values'] is not None:
             #     topic_value = binascii.unhexlify(random.choice(tuple(template['fields']['topic']['values']))).decode()
@@ -45,7 +44,7 @@ class SubscribePayload(Packet):
             # else:
             #     topicLength = random.randint(0, 30)
             #     topic = self.toEncodedString(None, topicLength)
-                self.payload.append(topic_name)
+            self.payload.append(topic_name)
 
             # if "QOS" in template["fields"] and template['fields']['QOS']['values'] is not None:
             #     topic_qos = random.choice(tuple(template['fields']['QOS']['values']))
@@ -54,16 +53,16 @@ class SubscribePayload(Packet):
             if fuzz_mode == 'state_fuzz':
                 topic_qos = packet_parameters['Qos']
             else:
-                topic_qos = 0
+                topic_qos = random.randint(0, 2)
 
             if fuzz_mode == 'state_fuzz':
                 no_local = packet_parameters['NoLocal']
                 retain_as_published = packet_parameters['RetainAsPublished']
                 retain_handling = packet_parameters['RetainHandling']
-            # else:
-            #     no_local = random.randint(0, 1)
-            #     retain_as_published = random.randint(0, 1)
-            #     retain_handling = random.randint(0, 2)
+            else:
+                no_local = random.randint(0, 1)
+                retain_as_published = random.randint(0, 1)
+                retain_handling = random.randint(0, 2)
 
             if protocol_version < 5:
                 no_local = 0
@@ -91,7 +90,7 @@ class SubscribeVariableHeader(Packet):
         # self.packet_identifier = self.toBinaryData(None, 2, True)
         # self.payload.append(self.packet_identifier)
 
-        self.properties = Properties([0x0b, 0x26], packet_parameters)
+        self.properties = Properties([0x0b, 0x26], packet_parameters, fuzz_mode)
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
 
@@ -107,11 +106,11 @@ class Subscribe(Packet):
         self.subscribe_payload = SubscribePayload(fuzz_mode, packet_parameters, protocol_version)
 
         remaining_length = self.variable_header.getByteLength() + self.subscribe_payload.getByteLength()
-        if global_var.length_error == 1:
-            self.payload = 'error'
-            global_var.length_error = 0
-        else:
-            self.payload = [self.fixed_header, self.toVariableByte("%x" % remaining_length), self.variable_header.toString(), self.subscribe_payload.toString()]
+        # if global_var.length_error == 1:
+        #     self.payload = 'error'
+        #     global_var.length_error = 0
+        # else:
+        self.payload = [self.fixed_header, self.toVariableByte("%x" % remaining_length), self.variable_header.toString(), self.subscribe_payload.toString()]
         
 if __name__ == "__main__":
     packetTest([Connect, Subscribe], 300)

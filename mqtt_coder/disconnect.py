@@ -14,7 +14,7 @@ class DisconnectVariableHeader(Packet):
         if protocol_version == 5:
             self.payload.append(self.reason_code)
 
-        self.properties = Properties([0x11, 0x1f, 0x26, 0x1c], packet_parameters)
+        self.properties = Properties([0x11, 0x1f, 0x26, 0x1c], packet_parameters, fuzz_mode)
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
     

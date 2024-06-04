@@ -3,13 +3,14 @@ from func_timeout import func_set_timeout
 
 
 class MQTT_Decoder:
-    def __init__(self, payload, protocol_version = 0, phase_var = None):
+    def __init__(self, sending_pkt_name, payload, protocol_version = 0, phase_var = None):
         self.phase_var = phase_var
         self.protocol_version = protocol_version
         # self.protocol_version = 5
         self.network_response_log = {}
         self.payload = payload
         self.parser_initalizer = None
+        self.sending_pkt_name = sending_pkt_name
 
         self.parse_error_flag = False
         self.compare_error_flag = False
@@ -37,7 +38,30 @@ class MQTT_Decoder:
             except KeyError:
                 continue
 
+    def hex_to_string(self, hex_str):
+        # 将十六进制字符串转换为字节数组
+        bytes_object = bytes.fromhex(hex_str)
+        # 将字节数组转换为字符串
+        string = bytes_object.decode("utf-8")
+        return string
 
+    def process_hex_and_list(self, constraint_value):
+        # 处理json中的16进制数
+        if isinstance(constraint_value, str) and len(constraint_value) < 5:
+            value = int(constraint_value, 16)
+            if value == 0 or value == 1:
+                constraint_value = value
+            else:
+                constraint_value = str(value)
+        elif isinstance(constraint_value, list):
+            if len(constraint_value) == 1:
+                constraint_value = self.hex_to_string(constraint_value[0])
+            else:
+                pass
+                # exit(
+                #     f"error in mqtt_decoder.compare_packet_with_constraint: len of list > 1. constraint_value = {constraint_value}")
+
+        return constraint_value
     # Handle the network response -- log the request if
     # the response was unique.
     # A response is unique if its G field has never been seen before.
@@ -68,12 +92,12 @@ class MQTT_Decoder:
     #         except ValueError:
     #             index += 2
 
-    # @func_set_timeout(0.1)
+    @func_set_timeout(0.1)
     def handle_network_response(self):
         if len(self.payload) == 0:
             return -1
 
-        if self.payload == b'':
+        if self.payload == str(b''):
             return -1
 
         if self.protocol_version == 0:
@@ -109,8 +133,16 @@ class MQTT_Decoder:
                 if constraint_property in ["Length-Relation", "Relation"]:
                     constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1][0]
                     constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][1][1]
-                    constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][
-                        constraint_relation_parametername]
+                    try:
+                        constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][
+                            constraint_relation_parametername]
+                    except:
+                        print(f"gain_constraint_var error: {constraint_dict}")
+                        print(f'phase_var: {self.phase_var["Pkt_Parameter_Dict"]}')
+                        exit()
+
+                    if constraint_relation_parametername == "Packet_Identifier":
+                        constraint_value = [constraint_value[0:2], constraint_value[2:4]]
 
                     return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
                 else:
@@ -123,6 +155,9 @@ class MQTT_Decoder:
                 constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][
                     constraint_relation_parametername]
 
+                if constraint_relation_parametername == "Packet_Identifier":
+                    constraint_value = [constraint_value[0:2], constraint_value[2:4]]
+
                 return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
 
         elif constraint_property in ["Status", "Encoding"]:
@@ -132,7 +167,8 @@ class MQTT_Decoder:
         else:
             exit(f"compare_packet_with_constraint gain_constraint_var error:\n {constraint_dict}")
 
-    def compare_packet_with_constraint(self, constraint_dict, phase_var):
+    def compare_packet_with_constraint(self, constraint_dict):
+        # 根据计算场景
         status_code = self.handle_network_response()
         if status_code == -1:
             self.compare_fail_flag = True
@@ -143,7 +179,7 @@ class MQTT_Decoder:
         # packet_dict = dict(packet_dict_H.items() + packet_dict_G.items())
         packet_dict = {**packet_dict_H, **packet_dict_G}
 
-        return packet_dict
+        # return packet_dict
         # 没有变异的情况下，仅判断数据包类型
         if packet_dict["FixedHeader"] == "e0":
             packetname = "DISCONNECT"
@@ -176,7 +212,7 @@ class MQTT_Decoder:
             return
 
         # 将解析结果添加进全局测试变量
-        phase_var["Pkt_Parameter_Dict"].update({packetname: packet_dict})
+        self.phase_var["Pkt_Parameter_Dict"].update({packetname: packet_dict})
 
         if "ParameterName" not in constraint_dict["PacketInfo"]:
             if packetname == constraint_dict["PacketInfo"]:
@@ -218,15 +254,26 @@ class MQTT_Decoder:
         #     return
         if constraint_property in ["Value", "Length"]:
             constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
-            # 处理json中的16进制数
-            if isinstance(constraint_value, str) and constraint_value.startswith("0x") and len(constraint_value) < 5:
-                value = int(constraint_value, 16)
+            # # 处理json中的16进制数
+            # if isinstance(constraint_value, str) and len(constraint_value) < 5:
+            #     value = int(constraint_value, 16)
+            #     if value ==0 or value ==1:
+            #         constraint_value = value
+            #     else:
+            #         constraint_value = str(value)
+            # elif isinstance(constraint_value, list):
+            #     if len(constraint_value) == 1:
+            #         constraint_value = self.hex_to_string(constraint_value[0])
+            #     else:
+            #         exit(f"error in mqtt_decoder.compare_packet_with_constraint: len of list > 1. constraint_value = {constraint_value}")
+            constraint_value = self.process_hex_and_list(constraint_value)
         elif constraint_property == "Status":
             constraint_value = self.gain_constraint_var(constraint_dict)
         elif constraint_property == "Encoding":
             pass
         elif constraint_property in ["Relation", "Length-Relation"]:
             constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
+            constraint_value = self.process_hex_and_list(constraint_value)
         else:
             exit(f"compare_packet_with_constraint constraint_property error:\n {constraint_dict}")
 

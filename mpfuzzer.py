@@ -71,7 +71,7 @@ def mqtt_state_fuzzer(mqtt_state_machine, state_trans_rate, sequence_mutation_ra
             # 先选择mutator，得到变异后的参数字典
             if mutate_space_pkt.mutated_state == 1:
                 if mutate_space_pkt.ms_name in ['PUBLISH', 'SUBSCRIBE', 'UNSUBSCRIBE']:
-                    tmp_paras = mutate_space_pkt.packet_parameters
+                    tmp_paras = mutate_space_pkt.ms_parameters_energy
                     mutated_para = mutate_space_pkt.select_parameter()
                     mutated_value = MQTT_Mutator().select_mutator(mutated_para, tmp_paras[mutated_para])
                     tmp_paras[mutated_para] = mutated_value
@@ -132,7 +132,7 @@ def mqtt_connect_fuzzer():
 
     try:
         mqtt_connect_mutator.select_mutate_parameters()
-        pkt = generate_mqtt_connect_mutator_pkt(mqtt_connect_mutator.connect_mutate_space.packet_parameters)
+        pkt = generate_mqtt_connect_mutator_pkt(mqtt_connect_mutator.connect_mutate_space.ms_parameters_energy)
         pkt_bytearray = bytearray.fromhex(pkt)
         print('fuzz_mode: mqtt connect', '   ', '   Pkt:', pkt_bytearray)
         sock_status = send_and_recv(s, pkt_bytearray, delay_time=0.3)

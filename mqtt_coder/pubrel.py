@@ -15,13 +15,17 @@ class PubrelVariableHeader(Packet):
             self.reason_code = self.toBinaryData(None, 1, True)
 
         # self.packet_identifier = self.toBinaryData(None, 2, True)
-        self.packet_identifier = packet_parameters["Packet_Identifier"]
+        if fuzz_mode == "state_fuzz":
+            self.packet_identifier = packet_parameters["Packet_Identifier"]
+        else:
+            self.packet_identifier = self.toBinaryData(None, 2, True)
+
         self.payload.append(self.packet_identifier)
 
         if protocol_version == 5:
             self.payload.append(self.reason_code)
 
-        self.properties = Properties([0x1f, 0x26], packet_parameters)
+        self.properties = Properties([0x1f, 0x26], packet_parameters, fuzz_mode)
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
 

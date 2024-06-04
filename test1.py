@@ -4,7 +4,24 @@ class BinaryDataGenerator:
     def __init__(self):
         pass
 
-    def toBinaryData(self, identifier, byteLength, omitLength=False, value=None):
+    def toBinaryData(self, identifier, byteLength, omitLength=False, maxBits=8, minValue=0):
+
+        if identifier is None:
+            fullData = ["%.4x" % byteLength,
+                        ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
+            if omitLength:
+                return fullData[1]
+            else:
+                return fullData
+        else:
+            fullData = ["%.2x" % identifier, "%.4x" % byteLength,
+                        ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
+            if omitLength:
+                return [fullData[0], fullData[2]]
+            else:
+                return fullData
+
+    def toBinaryData2(self, identifier, byteLength, omitLength=False, value=None):
         if isinstance(value, int):
             byte_data = [value]
         elif isinstance(value, str):
@@ -24,6 +41,28 @@ class BinaryDataGenerator:
                 return [fullData[0], fullData[2]]
             else:
                 return fullData
+
+    def toBinaryData3(self, identifier, byteLength, omitLength=False, value=None):
+        if value is not None:
+            # 将字符串形式的value转换为整数
+            int_value = int(value)
+            # 生成指定长度的二进制数据
+            fullData = ["%.2x" % identifier, "%.4x" % byteLength,
+                        ["%.2x" % random.randint(0, int_value) for _ in range(byteLength)]]
+            if omitLength:
+                return [fullData[0], fullData[2]]
+            else:
+                return fullData
+        else:
+            # 如果没有指定value，则调用原来的toBinaryData函数
+            return self.toBinaryData(identifier, byteLength, omitLength)
+
+    def _int_to_hex(self, value, byteLength):
+        # Convert int value to hex string, padding with leading zeros if necessary
+        hex_str = "%x" % value
+        if len(hex_str) > byteLength * 2:
+            raise ValueError("Value too large for byteLength")
+        return hex_str.zfill(byteLength * 2)
 
     def encode_value(self, value):
         # 将输入的整数值转换为十六进制字符串
@@ -51,7 +90,9 @@ class BinaryDataGenerator:
 # 创建一个 BinaryDataGenerator 的实例
 generator = BinaryDataGenerator()
 
-print(generator.toBinaryData(None, 1, True, 0))
+print(generator.toBinaryData(0x17, 4, True, 8, 1))
+print(generator.toBinaryData2(0x17, 4, True, "2048"))
+print(generator.toBinaryData3(0x17, 4, True, "2048"))
 
 # # 示例 1: 生成带有标识符和长度的二进制数据，value为整数
 # identifier = 0xABCD
