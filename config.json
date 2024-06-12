@@ -2,7 +2,7 @@
     "fuzzing_setting": {
         "use_setting": "fuzzing_round",
         "fuzzing_time": 0.1,
-        "fuzzing_round": 1000,
+        "fuzzing_round": 10000,
         "enable_save_response_to_csv": false
     },
     "sut-info": {
@@ -21,7 +21,12 @@
         },
         "parameter_mutation_rate": 0.3,
         "sequence_mutation_rate" : 0.4,
-        "parameter_constraint_mutation_rate": 0.3
+        "parameter_constraint_mutation_rate": 0.3,
+        "parameter_mutator_select_rate": {
+            "single_radamsa_mutator": 0.6,
+            "multiple_radamsa_mutator": 0.3,
+            "add_fields": 0.1
+        }
     },
     "time_settings": {
         "sleep_time": 0.02,

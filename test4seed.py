@@ -288,7 +288,7 @@ def debug_4publish_seed():
 
 
 def debug_singal_seed():
-    packet_name = "SUBSCRIBE"
+    packet_name = "CONNECT"
     tmp = {'CleanStart': 1,
              'ClientId': 'dcfvghbjnkml',
              'Maximum_Packet_Size': 2048,
@@ -341,15 +341,52 @@ def debug_singal_seed():
              'Retain': 0,
              'Topic': 'my_topic'}
 
-    seed = {'Index': 0,
-             'NoLocal': 0,
-             'Packet_Identifier': ['1d', 'c0'],
-             'Qos': 1,
-             'RetainAsPublished': 0,
-             'RetainHandling': 0,
-             'Subscription_Identifier': 1,
-             'Topic': 'my_topic',
-             'TopicNums': 2147483}
+    # seed = {'Index': 0,
+    #          'NoLocal': 0,
+    #          'Packet_Identifier': ['1d', 'c0'],
+    #          'Qos': 1,
+    #          'RetainAsPublished': 0,
+    #          'RetainHandling': 0,
+    #          'Subscription_Identifier': 1,
+    #          'Topic': 'my_topic',
+    #          'TopicNums': 2147483}
+
+    seed = {'Assigned_Client_Identifier': 'ce$C*ZBnFwSRA',
+             'CleanStart': 1,
+             'ClientId': 'oZbAEnYSkDfy',
+             'Maximum_Packet_Size': '7772',
+             'Password': 'testpassword',
+             'PasswordFlag': 1,
+             'Payload_Format_Indicator': ['ee'],
+             'Reason_String': 'V[htk^<buL7Y|44oj',
+             'Receive_Maximum': ['89', '65'],
+             'Request_Problem_Information': ['eb'],
+             'Request_Response_Information': ['a3'],
+             'Reserved': 0,
+             'Server_Keep_Alive': ['47', 'e5'],
+             'Server_Reference': 'E]8',
+             'Session_Expiry_Interval': '99',
+             'Topic_Alias_Maximum': ['47', '64'],
+             'User_Property': {'\rq*4': 'x$\x0bd\x0b["QgCN*V ZJ8',
+                               '/%I=\r`FJp~0v4$TVVC ?!\\:F>uYKD+=2H}%)uLIJ9!CB9/eWhFSGkO#i7l/W{S"=cI+\x0bT=K~))3y+RMrAN$,oh:}k': 'V`EV77\\WE}ce\n'
+                                                                                                                                 'sw"<\\WhcfUkn1M6XF},3\x0b'
+                                                                                                                                 'zdL\n'
+                                                                                                                                 'pMZ\x0c'
+                                                                                                                                 'erq4\x0c'
+                                                                                                                                 '.",(rM',
+                               'C6S5ihu': 'JQWfUir_L~-Y#["mV>bti6=(o}wG~hZTT<\n'
+                                          '2?S{/43VP~\\.5!\x0c'
+                                          '|Kx]',
+                               "Hk[$m\t^/e~W5m@-u:i\x0b\x0c*#XJKg\raK'UDay`fu/D|wy^/=Ryz5VplYM{GJUY.t-l[i\tjMl": '\\F',
+                               '_%\x0b0CNE=d\';G8K.m(5z7~,pu}nT=hFK(#S-=\tZ)3P5vk@%^|;Gb}ws\\be@edCCK+u/="$K%E9A"y1I;H-w5\x0b\'3Mi4qJ': '.g=:_R*`Eg-8m@c0M}jz|^q]NUtA\r'
+                                                                                                                                        'ed/R={-Dgp;5lO$;/_0x$w'},
+             'Username': 'test1',
+             'UsernameFlag': 1,
+             'WillFlag': 0,
+             'WillPayload': '',
+             'WillTopic': '',
+             'Willqos': 0,
+             'WillretainFlag': 0}
 
     # if "Packet_Identifier" in seed:
     #     seed["Packet_Identifier"] = []

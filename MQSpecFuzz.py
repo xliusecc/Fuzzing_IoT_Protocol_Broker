@@ -7,9 +7,9 @@ from libs.utils import *
 
 import json
 from pprint import pprint
-from func_timeout import FunctionTimedOut
+from func_timeout import func_set_timeout, FunctionTimedOut
 from time import sleep
-
+import atexit
 
 def load_config(config_path='./config.json'):
     with open(config_path) as f:
@@ -41,6 +41,7 @@ class Fuzzing_Var:
 
         self.dos_tmp_pkt = ""
         self.current_pkt_bytearray = ""
+        self.current_pkt_hex = ""
         self.current_response_pkt = ""
 
     # def get_fuzzing_during_time(self):
@@ -54,6 +55,20 @@ class Fuzzing_Var:
         minutes = (seconds % 3600) // 60
         seconds = (seconds % 60)
         return "{:02d}{:02d}{:02d}{:02d}".format(days, hours, minutes, seconds)
+
+    def print_fuzzing_state_var_with_simple_ui(self):
+        print("Fuzzing_Var Information:")
+        print(f"Start Fuzzing Time     : {self.start_fuzzing_time}")
+        print(f"Total Fuzzing Times    : {self.total_fuzzing_times}")
+        # print(f"Total Protocol Error   : {self.total_protocol_error}")
+        print(f"DoS Count              : {self.dos_count}")
+        print(f"Crash Count            : {self.crash_count}")
+        # print(f"Current Process        : {self.current_proc}")
+        # print(f"Radamsa Fuzz Flag      : {self.radamsa_fuzz_flag}")
+        print(f"Fuzz Iteration Count   : {self.fuzz_iter_count}")
+        print("Counter:")
+        for key, value in self.counter.items():
+            print(f"  {key}             : {value}")
 
 
 class MQSpecFuzzer:
@@ -86,6 +101,8 @@ class MQSpecFuzzer:
         self.sequence_mutate_flag = False
         self.terminal_fuzzing_flag = False
         self.current_seed_template = None
+
+        # atexit.register(lambda: self.safe_exit())
 
     def load_sequence_constraint(self, sequence_constraint_path):
         with open(sequence_constraint_path, "r") as f:
@@ -168,6 +185,20 @@ class MQSpecFuzzer:
                     pkt += self.gain_packet(pkt_constraint, response_constraint)
                     pkt_bytearray = binascii.unhexlify(pkt)
                 # except Exception as e:
+                except FunctionTimedOut:
+                    if pkt_constraint["Mode"] == "compliance":
+                        pkt_constraint = {"PacketName": pkt_constraint["PacketInfo"]}
+                    else:
+                        pkt_constraint = {"PacketName": pkt_constraint["PacketInfo"]["PacketName"]}
+                    pkt = self.gain_packet(pkt_constraint, None, generate_mode=True)
+                    pkt_bytearray = binascii.unhexlify(pkt)
+
+                    self.parameter_mutation_space.current_mutate_var = {
+                        "status": False,
+                        "packet": None,
+                        "parameter": None,
+                        "event": None
+                    }
                 except:
                     if self.parameter_mutation_space.current_mutate_var["status"]:
                         self.parameter_mutation_space.current_mutate_var["event"] = -1
@@ -197,6 +228,7 @@ class MQSpecFuzzer:
                 # pkt_bytearray = bytearray.fromhex(pkt)
                 # pkt_bytearray = b'\x10D\x00\x04MQTT\x04\xd6\x0be\x00\x05fake1\x00\x11/devices/me/state\x00\ti am test\x00\x05test1\x00\x0ctestpassword'
                 self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
+                self.Fuzzing_Var.current_pkt_hex = pkt
                 print(f"{packet_name}: {pkt}")
                 print(f"{packet_name}: {pkt_bytearray}")
                 response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
@@ -329,6 +361,9 @@ class MQSpecFuzzer:
     def parameter_mutator(self, parameter_dict, packet_name):
         parameter_mutation_rate = config["mutation-settings"]["parameter_mutation_rate"]
         parameter_constraint_mutation_rate = config["mutation-settings"]["parameter_constraint_mutation_rate"]
+        single_radamsa_mutator_rate = config["mutation-settings"]["parameter_mutator_select_rate"]["single_radamsa_mutator"]
+        multiple_radamsa_mutator = config["mutation-settings"]["parameter_mutator_select_rate"]["multiple_radamsa_mutator"]
+        add_fields_rate = config["mutation-settings"]["parameter_mutator_select_rate"]["add_fields"]
         # 根据概率决定是否进行参数变异
         if random.random() < parameter_mutation_rate:
             mutator = Parameter_Operator(config)
@@ -336,13 +371,36 @@ class MQSpecFuzzer:
                 self.terminal_fuzzing_flag = True
                 mutator.mutate_from_constraint(packet_name, parameter_dict)
             else:
-                radamsa_parameter = self.parameter_mutation_space.select_random_parameter(packet_name)
+                X = random.random()
                 try:
-                    mutator.mutate_parameter_by_radamsa(parameter_dict, radamsa_parameter)
+                    if 0 < X < add_fields_rate:
+                        add_dict = mutator.mutate_by_add_fields(parameter_dict)
+                        # 合并参数字段，可能出现字段重复的情况
+                        # parameter_dict.update(add_dict)
+                    elif add_fields_rate < random.random() < single_radamsa_mutator_rate:
+                        radamsa_parameter = self.parameter_mutation_space.select_random_parameter(packet_name)
+                        mutator.mutate_parameter_by_radamsa(parameter_dict, radamsa_parameter)
+
+                        self.parameter_mutation_space.current_mutate_var["status"] = True
+                        self.parameter_mutation_space.current_mutate_var["packet"] = packet_name
+                        self.parameter_mutation_space.current_mutate_var["parameter"] = radamsa_parameter
+                    else:
+                        select_parameter_num = random.choice([random.randint(2, 5), random.randint(6, 20)])
+                        radamsa_parameters = self.parameter_mutation_space.select_random_parameters(packet_name, select_parameter_num)
+
+                        self.parameter_mutation_space.current_mutate_var["status"] = True
+                        self.parameter_mutation_space.current_mutate_var["packet"] = packet_name
+                        self.parameter_mutation_space.current_mutate_var["parameter"] = radamsa_parameters
+
+                        # try:
+                        for para in radamsa_parameters:
+                            mutator.mutate_parameter_by_radamsa(parameter_dict, para)
+                        # mutator.mutate_parameter_by_radamsa(parameter_dict, radamsa_parameter)
                 except Exception as e:
                     # 这个是输出错误的具体原因
                     print(e)  # 输出：division by zero
-                    print(radamsa_parameter)
+                    print(self.parameter_mutation_space.current_mutate_var)
+                    # print(radamsa_parameter)
                     print(parameter_dict)
                     print(
                         sys.exc_info())  # 输出：(<class 'ZeroDivisionError'>, ZeroDivisionError('division by zero'), <traceback object at 0x000001A1A7B03380>)
@@ -352,9 +410,7 @@ class MQSpecFuzzer:
                     print('\n', '>>>' * 20)
                     print(traceback.format_exc())
                     exit()
-                self.parameter_mutation_space.current_mutate_var["status"] = True
-                self.parameter_mutation_space.current_mutate_var["packet"] = packet_name
-                self.parameter_mutation_space.current_mutate_var["parameter"] = radamsa_parameter
+
 
     def generate_mqtt_id(self, id_name):
         """
@@ -388,7 +444,7 @@ class MQSpecFuzzer:
         except:
             pass
 
-
+    @func_set_timeout(10)
     def gain_packet(self, constraint=None, response_constraint=None, generate_mode=False):
         # if self.sequence_mutate_flag:
         # 根据参数进行修改或变异
@@ -426,7 +482,7 @@ class MQSpecFuzzer:
             ### 这里开始处理关于parameter的额外规定
             # 删除parameter_dict中长度为0的字段
             # parameter_dict = {k: v for k, v in parameter_dict.items() if v}
-            para_list = ["ClientId"]   # 白名单，与种子列表有关，请谨慎添加种子列表中没有的字段
+            para_list = ["ClientId", "Topic", "WillTopic", "WillPayload", "Msg"]   # 白名单，与种子列表有关，请谨慎添加种子列表中没有的字段
             for key in list(parameter_dict.keys()):
                 if key in para_list:
                     continue
@@ -436,8 +492,8 @@ class MQSpecFuzzer:
             # if response_constraint is not None:
 
             # 检查TopicNum，避免python无法处理过多的topicnum
-            if "TopicNums" in parameter_dict and parameter_dict["TopicNums"] > 2000000:
-                parameter_dict["TopicNums"] = 2000000
+            if "TopicNums" in parameter_dict and parameter_dict["TopicNums"] > 1000000:
+                parameter_dict["TopicNums"] = 1000000
 
             self.Phase_State_Var["Pkt_Parameter_Dict"].update({packet_name: parameter_dict})
 
@@ -450,6 +506,7 @@ class MQSpecFuzzer:
             pprint(parameter_dict)
 
             # 生成数据包
+            # try:
             if packet_name == "CONNECT":
                 pkt = connect.Connect("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
                 # pkt = connect.Connect("state_fuzz", parameter_dict, protocol_version=3).toString()
@@ -470,6 +527,20 @@ class MQSpecFuzzer:
                 pkt = disconnect.Disconnect("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
             else:
                 raise ValueError("Invalid Packet Name")
+            # except Exception as e:
+            #     # 这个是输出错误的具体原因
+            #     print(e)  # 输出：division by zero
+            #     print(self.parameter_mutation_space.current_mutate_var)
+            #     # print(radamsa_parameter)
+            #     print(parameter_dict)
+            #     print(
+            #         sys.exc_info())  # 输出：(<class 'ZeroDivisionError'>, ZeroDivisionError('division by zero'), <traceback object at 0x000001A1A7B03380>)
+            #     # 以下两步都是输出错误的具体位置，报错行号位置在第几行
+            #     print('\n', '>>>' * 20)
+            #     print(traceback.print_exc())
+            #     print('\n', '>>>' * 20)
+            #     print(traceback.format_exc())
+            #     exit()
 
             if self.Fuzzing_Var.radamsa_fuzz_flag is True:
                 # 对整个数据包进行Radamsa变异，然后终止Fuzz
@@ -631,6 +702,7 @@ class MQSpecFuzzer:
                     compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
                                                self.Fuzzing_Var.current_response_pkt, config["compliance_response_path"])
                 self.Fuzzing_Var.dos_count = 0
+                self.Fuzzing_Var.dos_tmp_pkt = ''
                 return 0
             except socket.timeout:
                 print('\033[31mtime out!\033[0m')  # 会发生吗？
@@ -653,6 +725,7 @@ class MQSpecFuzzer:
             # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
             self.Fuzzing_Var.counter["timeout"] += 1
             self.Fuzzing_Var.dos_count += 1
+            self.Fuzzing_Var.dos_tmp_pkt += self.Fuzzing_Var.current_pkt_hex
             if config["fuzzing_setting"]["enable_save_response_to_csv"]:
                 compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
                                            "timeout", config["compliance_response_path"])
@@ -683,6 +756,7 @@ class MQSpecFuzzer:
 
             self.Fuzzing_Var.crash_count += 1
             self.Fuzzing_Var.dos_count = 0
+            self.Fuzzing_Var.dos_tmp_pkt = ''
             self.Fuzzing_Var.current_proc.kill()
             self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
 
@@ -690,17 +764,18 @@ class MQSpecFuzzer:
 
         if self.Fuzzing_Var.dos_count > 4:
             print("\033[31mDOS!!!FOLLOWING PACKETS CAUSED DOS!!!\033[0m")
-            print(self.Fuzzing_Var.current_pkt_bytearray)
+            print(self.Fuzzing_Var.dos_tmp_pkt)
             print('\033[31mlogging dos packet\033[0m')
-            self.Fuzzing_Var.dos_count += 1
+            # self.Fuzzing_Var.dos_count += 1
             log_crash = open(config['dos_log_file'], 'a')
             # now_time = datetime.datetime.now()
             # log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time).strftime('%Y-%m-%d %H:%M:%S'))
             log_crash.write('%s\n' % self.Fuzzing_Var.get_fuzzing_during_time())
-            log_crash.write('%s\n' % self.Fuzzing_Var.current_pkt_bytearray)
+            log_crash.write('%s\n' % self.Fuzzing_Var.dos_tmp_pkt)
             log_crash.close()
 
             self.Fuzzing_Var.dos_count = 0
+            self.Fuzzing_Var.dos_tmp_pkt = ''
             self.Fuzzing_Var.current_proc.kill()
             self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
             print('=' * 20)
@@ -708,6 +783,12 @@ class MQSpecFuzzer:
             return 1
 
         return 0
+
+    # @atexit.register
+    def safe_exit(self):
+        self.Fuzzing_Var.print_fuzzing_state_var_with_simple_ui()
+        self.parameter_mutation_space.display_mutation_energy()
+        # self.Fuzzing_Var.current_proc.kill()
 
 
 if __name__ == "__main__":
@@ -734,3 +815,6 @@ if __name__ == "__main__":
             print(f"\n\n{i}\n\n")
             # Fuzzer.testing_traverse_ipm()
             Fuzzer.start_fuzzing()
+
+    # Fuzzer.parameter_mutation_space.display_mutation_energy()
+    Fuzzer.safe_exit()

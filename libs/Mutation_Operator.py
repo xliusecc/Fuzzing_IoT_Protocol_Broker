@@ -1,6 +1,7 @@
 import base64
 import json
 import random
+import string
 
 from subprocess import Popen, PIPE, STDOUT
 from mqtt_decoder_mqttcodec.mqtt_decoder import decode_mqtt_packet
@@ -125,15 +126,39 @@ class Mutation_Space:
         # If no parameter is selected due to rounding errors, return the first parameter
         return list(parameter_energy_dict.keys())[0]
 
+    def select_random_parameters(self, pkt_name, k):
+        """
+        Selects k random parameters from the Mutation_Space based on normalized mutation energy distribution.
+
+        Returns:
+            list: The selected parameter names.
+        """
+        parameter_energy_dict = self.ms_parameters_energy[pkt_name]
+
+        # Normalize mutation energy values to sum to 1
+        normalized_energy = {param: energy / sum(parameter_energy_dict.values()) for param, energy in
+                             parameter_energy_dict.items()}
+
+        # Generate a list of parameters and their corresponding probabilities
+        parameters = list(normalized_energy.keys())
+        probabilities = list(normalized_energy.values())
+
+        # Use random.choices to select k parameters, with replacement
+        selected_parameters = random.choices(parameters, probabilities, k=k)
+
+        return selected_parameters
+
     def parse_response(self, response_code, response_raw):
-        if response_code == -1:
-            self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Decreasing_Energy")
-        elif response_raw == b"":
-            self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Increasing_Energy")
-        elif response_raw.startswith(b''):
-            pass
-        else:
-            exit(f"unexpect response_raw: {response_raw}")
+        if isinstance(self.current_mutate_var["parameter"], str):
+            # 变异为单个参数时才参与解析
+            if response_code == -1:
+                self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Decreasing_Energy")
+            elif response_raw == b"":
+                self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Increasing_Energy")
+            elif response_raw.startswith(b''):
+                pass
+            else:
+                exit(f"unexpect response_raw: {response_raw}")
 
         self.current_mutate_var = {
             "status": False,
@@ -147,6 +172,7 @@ class Mutation_Space:
             print(f"{pkt_name}:")
             for parameter_name, parameter_energy in pkt_energy.items():
                 print(f"    {parameter_name}: {parameter_energy}")
+
 
 class Mutation_Operator:
     def __init__(self):
@@ -181,45 +207,6 @@ class Mutation_Operator:
     def mutate_parameter_by_radamsa(self, seed_dict, parameter_name):
         # 通过radamsa对数据进行模糊
         seed_dict[parameter_name] = self.radamsa_fuzz(seed_dict[parameter_name])
-
-    def parse_parameter_constraint(self, parameter_constraint_dict, seed_template):
-        # 检查Pre_Condition和Specification的关系
-        Pre_Conditions = parameter_constraint_dict.get("Pre-Condition", [])
-        Specifications = parameter_constraint_dict.get("Specification", [])
-
-        # 过滤存在前置条件但没有具体约束的转换结果
-        # if (len(Pre_Conditions) > 0) and (len(Specifications) == 0):
-        #     structure_failure_conversion.append(obj)
-        #     continue
-
-        # Status SET
-        # value =
-        # value >
-        # value !=
-        #                         "Constrain": [
-        #                             "start",
-        #                             "$share/"
-        #                         ]
-
-        # 解析无限制条件的约束
-        if len(Pre_Conditions) == 0:
-            for constraint in Specifications:
-                # 解析约束
-                if constraint["Property"] == "Status":
-                    # 解析Status约束
-                    mutation_value = Mutation_Operator.mutate_status_constraint(constraint)
-                elif constraint["Property"] == "Value":
-                    # 解析Value约束
-                    mutation_value = Mutation_Operator.mutate_value_constraint(constraint)
-                elif constraint["Property"] == "Encoding":
-                    # 解析Encoding约束
-                    mutation_value = Mutation_Operator.mutate_encoding_constraint(constraint)
-                else:
-                    # 未知约束类型
-                    mutation_type = "Unknown"
-                    mutation_value = constraint
-            # 获取变异类型
-            mutation_type = Pre_Conditions[0]
 
     def process_hex_and_list(self, constraint_value):
         # 处理json中的16进制数
@@ -463,6 +450,18 @@ class Mutation_Operator:
             return constraint_value
         else:
             exit(f"replace_compliance_data_to_templeate error:\n {constraint_dict}")
+
+    def generate_binary_payload(self, byteLength, maxBits = 8, minValue = 0):
+        return ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]
+
+    def generate_random_num(self):
+        return random.choice([random.randint(0, 10),
+                              random.randint(10, 100)])
+        # return random.choice([random.randint(0, 10),
+        #                       random.randint(10, 100),
+        #                       random.randint(100, 1000),
+        #                       random.randint(1000, 10000),
+        #                       random.randint(10000, 100000)])
 
 
 class Sequence_Operator(Mutation_Operator):
@@ -944,6 +943,53 @@ class Parameter_Operator(Mutation_Operator):
         # Construct the packet data
         packet_data[parameter_name] = value
         # packet_data = {parameter_name: value}
+        return packet_data
+
+    def generate_property_value(self, property_name):
+        # 生成属性值
+        if property_name in ["Payload_Format_Indicator"]:
+            property_value = self.generate_binary_payload(1)
+        elif property_name in ["Message_Expiry_Interval", "Session_Expiry_Interval", "Will_Delay_Interval"]:
+            property_value = self.generate_binary_payload(4)
+        elif property_name in ["Server_Keep_Alive", "Topic_Alias_Maximum", "Topic_Alias"]:
+            property_value = self.generate_binary_payload(2)
+        elif property_name in ["Receive_Maximum"]:
+            property_value = self.generate_binary_payload(2, 8, 1)
+        elif property_name in ["Maximum_Packet_Size"]:
+            property_value = self.generate_binary_payload(4, 8, 1)
+        elif property_name in ["Request_Response_Information", "Request_Problem_Information"]:
+            property_value = self.generate_binary_payload(1, 8, 1)
+        elif property_name in ["Retain_Available", "Maximum_Qos", "Wildcard_Subscription_Available",
+                               "Subscription_Identifier_Available", "Shared_Subscription_Available"]:
+            property_value = self.generate_binary_payload(1, 1)
+        elif property_name in ["Will_Delay_Interval"]:
+            property_value = self.generate_binary_payload(4)
+        elif property_name in ["Subscription_Identifier"]:
+            property_value = random.choice([0, 1])
+        elif property_name in ["Content_Type", "Response_Topic", "Assigned_Client_Identifier", "Authentication_Method",
+                               "Authentication_Data", "Response_Information", "Server_Reference", "Reason_String", "Correlation_Data"]:
+            property_value = self.generate_string("=", random.randint(1, 30))
+        elif property_name in ["User_Property"]:
+            property_value = {''.join(random.choices(string.ascii_letters+string.whitespace+string.digits+string.punctuation, k=self.generate_random_num())):
+                                ''.join(random.choices(string.ascii_letters+string.whitespace+string.digits+string.punctuation, k=self.generate_random_num()))
+                                for _ in range(self.generate_random_num())}
+        return property_value
+
+    def mutate_by_add_fields(self, packet_data):
+        # Property字段列表
+        Properties = [
+            "Payload_Format_Indicator", "Message_Expiry_Interval", "Content_Type", "Response_Topic", "Correlation_Data",
+            "Subscription_Identifier", "Session_Expiry_Interval", "Assigned_Client_Identifier", "Server_Keep_Alive",
+            "Authentication_Method", "Authentication_Data", "Request_Problem_Information", "Request_Response_Information",
+            "Response_Information", "Server_Reference", "Reason_String", "Receive_Maximum", "Topic_Alias_Maximum",
+            "Topic_Alias", "Maximum_QoS", "Retain_Available", "User_Property", "Maximum_Packet_Size",
+            "Wildcard_Subscription_Available", "Subscription_Identifier_Available"
+        ]
+        # 从Properties中随机选择若干个packet_data中没有的property，将其添加到packet_data中
+        ps = random.choices(Properties, k=random.randint(1, 20))
+        for p in ps:
+            # packet_data[p] = self.generate_property_value(p)
+            packet_data[p] = "gen_by_generator"
         return packet_data
 
 

@@ -1,6 +1,7 @@
 from mqtt_coder import publish, connect
 import binascii
 import string
+import random
 
 def hex_encode(pkt):
     hex_bytes = bytearray()
@@ -75,6 +76,28 @@ print(response_raw.startswith(b''))
 #
 # print(float())
 
-print(int("3455g4bzd3r4g4zd4", 16))
+# print(int("3455g4bzd3r4g4zd4", 16))
 
+def generate_random_dict(num_dicts, num_keys, key_length, value_range):
+    return [
+        {''.join(random.choices(string.ascii_letters, k=key_length)): random.randint(*value_range) for _ in range(num_keys)}
+        for _ in range(num_dicts)
+    ]
+
+print(generate_random_dict(5, 3, 5, (1, 100)))
+
+def generate_random_num():
+    return random.choice([random.randint(0,10),
+                          random.randint(10, 100),
+                          random.randint(100, 1000),
+                          random.randint(1000, 10000),
+                          random.randint(10000, 100000)])
+
+num_dicts = 5
+num_keys = 3
+key_length = 5
+value_range = (1, 100)
+print({''.join(random.choices(string.ascii_letters+string.whitespace+string.digits+string.punctuation, k=generate_random_num())):
+           ''.join(random.choices(string.ascii_letters+string.whitespace+string.digits+string.punctuation, k=generate_random_num()))
+       for _ in range(generate_random_num())})
 
