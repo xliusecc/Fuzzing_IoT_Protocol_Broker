@@ -734,7 +734,6 @@ class MQSpecFuzzer:
 
     def handel_crash(self, response_code):
         proc_status = self.Fuzzing_Var.current_proc.poll()
-        # TODO: RESET THIS AFTER TEST
         # proc_status = None
         # print(proc_status)
         if proc_status is None:

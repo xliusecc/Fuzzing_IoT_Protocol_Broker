@@ -74,15 +74,13 @@ class Mutation_Space:
             pkt_name (str): Name of the packet to update.
             parameter_name (str): Name of the parameter to update.
             event (str): "A" for increasing mutation energy, "B" for decreasing.
-            alpha (float, optional): Factor by which to increase mutation energy (for event A). Defaults to 0.2.
-            beta (float, optional): Factor by which to decrease mutation energy (for event B). Defaults to 0.1.
+            alpha (float, optional): Factor by which to increase mutation energy (for event A). Defaults to 0.02.
+            beta (float, optional): Factor by which to decrease mutation energy (for event B). Defaults to 0.01.
         """
         parameter_energy_dict = self.ms_parameters_energy[pkt_name]
 
         if parameter_name not in parameter_energy_dict:
             raise ValueError("Invalid parameter name: {}".format(parameter_name))
-
-        total_energy = sum(parameter_energy_dict.values())
 
         if event == "Increasing_Energy":
             parameter_energy_dict[parameter_name] += alpha
@@ -91,14 +89,31 @@ class Mutation_Space:
         else:
             raise ValueError("Invalid event: {}".format(event))
 
-        # Update remaining parameters proportionally to maintain total energy
-        for param, energy in parameter_energy_dict.items():
+        # Ensure the updated parameter energy stays within valid range (0 to 1)
+        parameter_energy_dict[parameter_name] = max(0.01, min(parameter_energy_dict[parameter_name], 0.99))
+
+        # Recalculate total energy
+        total_energy = sum(parameter_energy_dict.values())
+
+        # Proportionally adjust remaining parameters to maintain total energy
+        adjustment_factor = 1.0 - parameter_energy_dict[parameter_name]
+        remaining_total_energy = total_energy - parameter_energy_dict[parameter_name]
+
+        for param in parameter_energy_dict:
             if param != parameter_name:
-                delta = (alpha * energy) / (total_energy - parameter_energy_dict[parameter_name])
-                parameter_energy_dict[param] += delta if event == "Increasing_Energy" else -delta
+                parameter_energy_dict[param] *= adjustment_factor / remaining_total_energy
 
                 # Ensure energy stays within valid range (0 to 1)
                 parameter_energy_dict[param] = max(0.01, min(parameter_energy_dict[param], 0.99))
+
+        # # Update remaining parameters proportionally to maintain total energy
+        # for param, energy in parameter_energy_dict.items():
+        #     if param != parameter_name:
+        #         delta = (alpha * energy) / (total_energy - parameter_energy_dict[parameter_name])
+        #         parameter_energy_dict[param] += delta if event == "Increasing_Energy" else -delta
+        #
+        #         # Ensure energy stays within valid range (0 to 1)
+        #         parameter_energy_dict[param] = max(0.01, min(parameter_energy_dict[param], 0.99))
 
     def select_random_parameter(self, pkt_name):
         """

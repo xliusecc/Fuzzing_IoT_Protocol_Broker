@@ -10,7 +10,7 @@ normal_round_lengths = []
 exception_rounds = []
 
 # 打开CSV文件
-with open('../compliance_response/response.csv', 'r') as file:
+with open('../compliance_response/response_log_fume.csv', 'r') as file:
     reader = csv.reader(file)
     round_data = []
     last_round = 0
