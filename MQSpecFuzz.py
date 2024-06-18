@@ -820,13 +820,18 @@ if __name__ == "__main__":
     else:
         max_run_rounds = config["fuzzing_setting"]["fuzzing_round"]
         Fuzzer = MQSpecFuzzer()
-        for i in range(max_run_rounds):
+        fuzz_count = 0
+        while True:
+            fuzz_count += 1
             # print(f"\n\n{i}\n\n")
             # Fuzzer.testing_traverse_ipm()
             try:
                 Fuzzer.start_fuzzing()
             except TimeoutError:
                 pass
+
+            if fuzz_count == max_run_rounds:
+                break
 
     # Fuzzer.parameter_mutation_space.display_mutation_energy()
     Fuzzer.safe_exit()
