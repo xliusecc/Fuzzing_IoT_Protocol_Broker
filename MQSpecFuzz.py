@@ -43,6 +43,7 @@ class Fuzzing_Var:
         self.current_pkt_bytearray = ""
         self.current_pkt_hex = ""
         self.current_response_pkt = ""
+        self.this_round_pkt_hex = ""
 
     # def get_fuzzing_during_time(self):
     #     during_time = datetime.datetime.now() - self.start_fuzzing_time
@@ -136,9 +137,11 @@ class MQSpecFuzzer:
                 # pkt_bytearray = bytearray.fromhex(pkt)
                 pkt_bytearray = hex_encode(pkt)
 
+    @func_set_timeout(20)
     def start_fuzzing(self):
         self.terminal_fuzzing_flag = False
         self.Fuzzing_Var.current_pkt_bytearray = ""
+        self.Fuzzing_Var.this_round_pkt_hex = ""
         self.Fuzzing_Var.fuzz_iter_count += 1
 
         phase_list = self.generate_interaction_sequence()
@@ -229,6 +232,7 @@ class MQSpecFuzzer:
                 # pkt_bytearray = b'\x10D\x00\x04MQTT\x04\xd6\x0be\x00\x05fake1\x00\x11/devices/me/state\x00\ti am test\x00\x05test1\x00\x0ctestpassword'
                 self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
                 self.Fuzzing_Var.current_pkt_hex = pkt
+                self.Fuzzing_Var.this_round_pkt_hex += pkt
                 print(f"{packet_name}: {pkt}")
                 print(f"{packet_name}: {pkt_bytearray}")
                 response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
@@ -425,14 +429,15 @@ class MQSpecFuzzer:
         while True:
             if id_name == "Packet_Identifier":
                 packet_id = toBinaryData(None, 2, True)
-                if packet_id not in self.packet_identifier_list:
-                    self.packet_identifier_list.append(packet_id)
-                    return packet_id
+                # if packet_id not in self.packet_identifier_list:
+                #     self.packet_identifier_list.append(packet_id)
+                return packet_id
             elif id_name == "ClientId":
                 client_id = ''.join(random.choices(string.ascii_letters + string.digits, k=id_length))
-                if client_id not in self.client_id_list:
-                    self.client_id_list.append(client_id)
-                    return client_id
+                return client_id
+                # if client_id not in self.client_id_list:
+                #     self.client_id_list.append(client_id)
+                #     return client_id
 
     def sequence_parameter_replace(self, parameter_dict, constraint):
         """
@@ -751,6 +756,7 @@ class MQSpecFuzzer:
             # log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time).strftime('%Y-%m-%d %H:%M:%S'))
             log_crash.write('%s\n' % fuzz_during_time)
             log_crash.write('%s\n' % self.Fuzzing_Var.current_pkt_bytearray)
+            log_crash.write('%s\n' % self.Fuzzing_Var.this_round_pkt_hex)
             log_crash.close()
 
             self.Fuzzing_Var.crash_count += 1
@@ -803,7 +809,11 @@ if __name__ == "__main__":
         Fuzzer = MQSpecFuzzer()
         max_run_seconds = max_run_time * 60 * 60
         while True:
-            Fuzzer.start_fuzzing()
+            try:
+                Fuzzer.start_fuzzing()
+            except TimeoutError:
+                pass
+
             if time.time() - start_time > max_run_seconds:
                 exit(f"Fuzzer finished after {max_run_time} hours")
             # sleep(3)
@@ -811,9 +821,12 @@ if __name__ == "__main__":
         max_run_rounds = config["fuzzing_setting"]["fuzzing_round"]
         Fuzzer = MQSpecFuzzer()
         for i in range(max_run_rounds):
-            print(f"\n\n{i}\n\n")
+            # print(f"\n\n{i}\n\n")
             # Fuzzer.testing_traverse_ipm()
-            Fuzzer.start_fuzzing()
+            try:
+                Fuzzer.start_fuzzing()
+            except TimeoutError:
+                pass
 
     # Fuzzer.parameter_mutation_space.display_mutation_energy()
     Fuzzer.safe_exit()
