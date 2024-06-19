@@ -227,14 +227,14 @@ class MQSpecFuzzer:
                     # response_constraint["PacketInfo"] = response_constraint["PacketInfo"]["PacketName"]
                     # pkt = self.gain_packet(pkt_constraint, None)
                     # pkt_bytearray = binascii.unhexlify(pkt)
-                print(f"{packet_name}: {pkt_bytearray}")
+                # print(f"{packet_name}: {pkt_bytearray}")
                 # pkt_bytearray = bytearray.fromhex(pkt)
                 # pkt_bytearray = b'\x10D\x00\x04MQTT\x04\xd6\x0be\x00\x05fake1\x00\x11/devices/me/state\x00\ti am test\x00\x05test1\x00\x0ctestpassword'
                 self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
                 self.Fuzzing_Var.current_pkt_hex = pkt
                 self.Fuzzing_Var.this_round_pkt_hex += pkt
-                print(f"{packet_name}: {pkt}")
-                print(f"{packet_name}: {pkt_bytearray}")
+                # print(f"{packet_name}: {pkt}")
+                # print(f"{packet_name}: {pkt_bytearray}")
                 response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
                 if self.parameter_mutation_space.current_mutate_var["status"] is True:
                     self.parameter_mutation_space.parse_response(response_code, self.Fuzzing_Var.current_response_pkt)
@@ -286,12 +286,12 @@ class MQSpecFuzzer:
     def generate_interaction_sequence(self):
         phase_obj_list = self.ipm_obj.generate_mqtt_sequence()
         for phase_list in phase_obj_list:
-            print("================")
+            # print("================")
             for qos, trigger_obj_list in phase_list.items():
                 for trigger_obj in trigger_obj_list:
                     constraint = trigger_obj.get_trigger_constraint()
                     pprint(constraint)
-        return phase_obj_list
+        # return phase_obj_list
 
     def multi_arm_bandit(self, response_parser_result):
         pass
@@ -504,13 +504,13 @@ class MQSpecFuzzer:
 
             self.Phase_State_Var["Pkt_Parameter_Dict"].update({packet_name: parameter_dict})
 
-            pprint(f"packetname: {packet_name} \n parameter_dict:\n{parameter_dict}")
+            # pprint(f"packetname: {packet_name} \n parameter_dict:\n{parameter_dict}")
             if parameter_dict is None:
                 exit(f"gain_packet in gain_packet error: \n packet_name: {packet_name} \n constraint: {constraint} \n")
 
             self.current_seed_template = parameter_dict
 
-            pprint(parameter_dict)
+            # pprint(parameter_dict)
 
             # 生成数据包
             # try:
