@@ -285,13 +285,13 @@ class MQSpecFuzzer:
 
     def generate_interaction_sequence(self):
         phase_obj_list = self.ipm_obj.generate_mqtt_sequence()
-        for phase_list in phase_obj_list:
-            # print("================")
-            for qos, trigger_obj_list in phase_list.items():
-                for trigger_obj in trigger_obj_list:
-                    constraint = trigger_obj.get_trigger_constraint()
-                    pprint(constraint)
-        # return phase_obj_list
+        # for phase_list in phase_obj_list:
+        #     # print("================")
+        #     for qos, trigger_obj_list in phase_list.items():
+        #         for trigger_obj in trigger_obj_list:
+        #             constraint = trigger_obj.get_trigger_constraint()
+        #             # pprint(constraint)
+        return phase_obj_list
 
     def multi_arm_bandit(self, response_parser_result):
         pass
