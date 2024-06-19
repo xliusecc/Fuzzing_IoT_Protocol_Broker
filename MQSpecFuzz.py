@@ -241,11 +241,13 @@ class MQSpecFuzzer:
                 crash_state = self.handel_crash(response_code)
                 # 没有发生crash，解析数据包
                 if crash_state == 0 and response_code == 0 and response_constraint is not None:
-                    self.decoder = MQTT_Decoder(packet_name, str(self.Fuzzing_Var.current_response_pkt), protocol_version=self.Socket_Var["MQTT_Version"], phase_var=self.Phase_State_Var)
-                    try:
-                        self.decoder.compare_packet_with_constraint(response_constraint)
-                    except FunctionTimedOut:
-                        self.decoder.compare_fail_flag = True
+                    self.decoder = MQTT_Decoder(packet_name, self.Fuzzing_Var.current_pkt_hex, str(self.Fuzzing_Var.current_response_pkt), protocol_version=self.Socket_Var["MQTT_Version"], phase_var=self.Phase_State_Var)
+                    # try:
+                    self.decoder.compare_packet_with_constraint(response_constraint)
+                    # except FunctionTimedOut:
+                    #     self.decoder.compare_fail_flag = True
+                    if self.decoder.compare_error_flag:
+                        self.decoder.save_error_response_pair_to_local()
                 #     if self.decoder.compare_error_flag:
                 #         self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
                 # # self.multi_arm_bandit(response_parser_result)

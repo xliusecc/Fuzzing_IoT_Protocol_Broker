@@ -1,6 +1,7 @@
 scapy==2.5.0
-graphviz~=2.50.0
+graphviz
 pydot==2.0.0
 requests==2.31.0
-numpy~=1.26.4
-pyyaml~=6.0.1
+numpy==1.26.4
+pyyaml==6.0.1
+func_timeout

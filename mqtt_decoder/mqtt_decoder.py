@@ -1,9 +1,16 @@
 from mqtt_decoder.parse_initializer import ParseInitializer
 from func_timeout import func_set_timeout
+import json
+
+
+def load_config(config_path='./config.json'):
+    with open(config_path) as f:
+        config = json.load(f)
+    return config
 
 
 class MQTT_Decoder:
-    def __init__(self, sending_pkt_name, payload, protocol_version = 0, phase_var = None):
+    def __init__(self, sending_pkt_name, sending_pkt,  payload, protocol_version = 0, phase_var = None):
         self.phase_var = phase_var
         self.protocol_version = protocol_version
         # self.protocol_version = 5
@@ -11,10 +18,16 @@ class MQTT_Decoder:
         self.payload = payload
         self.parser_initalizer = None
         self.sending_pkt_name = sending_pkt_name
+        self.sending_pkt_hex = sending_pkt
 
         self.parse_error_flag = False
         self.compare_error_flag = False
         self.compare_fail_flag = False
+
+    def save_error_response_pair_to_local(self):
+        config = load_config()
+        with open(config["error_response_log"], "a") as file:
+            file.write(f"{self.sending_pkt_name}\n sending pkt : {self.sending_pkt_hex}\nresponse pkt : {self.payload}\n\n")
 
     # Determine what version of the protocol is being used
     def determine_protocol_version(self, packet):
@@ -92,7 +105,7 @@ class MQTT_Decoder:
     #         except ValueError:
     #             index += 2
 
-    @func_set_timeout(0.1)
+    @func_set_timeout(0.3)
     def handle_network_response(self):
         if len(self.payload) == 0:
             return -1
@@ -169,9 +182,16 @@ class MQTT_Decoder:
 
     def compare_packet_with_constraint(self, constraint_dict):
         # 根据计算场景
-        status_code = self.handle_network_response()
+        try:
+            status_code = self.handle_network_response()
+        except TimeoutError:
+            status_code = 1
         if status_code == -1:
             self.compare_fail_flag = True
+            return
+        if status_code == 1:
+            # 说明出现了无法被解码的响应
+            self.compare_error_flag = True
             return
         packet_dict_G = self.parser_initalizer.parser.G_fields
         packet_dict_H = self.parser_initalizer.parser.H_fields

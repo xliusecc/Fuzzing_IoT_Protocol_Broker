@@ -40,5 +40,6 @@
     "crash_log_file": "./data/crash/crash.log",
     "dos_pcap_path": "./data/dos_pcap/",
     "dos_log_file": "./data/dos.log",
-    "compliance_response_path": "./data/compliance_response/response.csv"
+    "compliance_response_path": "./data/compliance_response/response.csv",
+    "error_response_log": "./data/error_response.log"
 }
