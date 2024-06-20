@@ -811,10 +811,10 @@ if __name__ == "__main__":
         Fuzzer = MQSpecFuzzer()
         max_run_seconds = max_run_time * 60 * 60
         while True:
-            try:
-                Fuzzer.start_fuzzing()
-            except FunctionTimedOut:
-                pass
+            # try:
+            Fuzzer.start_fuzzing()
+            # except FunctionTimedOut:
+            #     pass
 
             if time.time() - start_time > max_run_seconds:
                 exit(f"Fuzzer finished after {max_run_time} hours")
@@ -827,10 +827,10 @@ if __name__ == "__main__":
             fuzz_count += 1
             # print(f"\n\n{i}\n\n")
             # Fuzzer.testing_traverse_ipm()
-            try:
-                Fuzzer.start_fuzzing()
-            except FunctionTimedOut:
-                pass
+            # try:
+            Fuzzer.start_fuzzing()
+            # except FunctionTimedOut:
+            #     pass
 
             if fuzz_count == max_run_rounds:
                 break
