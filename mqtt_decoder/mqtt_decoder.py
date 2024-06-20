@@ -197,6 +197,9 @@ class MQTT_Decoder:
             # 说明出现了无法被解码的响应
             self.compare_error_flag = True
             return
+        if self.parser_initalizer is None:
+            self.compare_error_flag = True
+            return
         packet_dict_G = self.parser_initalizer.parser.G_fields
         packet_dict_H = self.parser_initalizer.parser.H_fields
 
