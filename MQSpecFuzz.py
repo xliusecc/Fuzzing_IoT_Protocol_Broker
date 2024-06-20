@@ -813,7 +813,7 @@ if __name__ == "__main__":
         while True:
             try:
                 Fuzzer.start_fuzzing()
-            except TimeoutError:
+            except FunctionTimedOut:
                 pass
 
             if time.time() - start_time > max_run_seconds:
@@ -829,7 +829,7 @@ if __name__ == "__main__":
             # Fuzzer.testing_traverse_ipm()
             try:
                 Fuzzer.start_fuzzing()
-            except TimeoutError:
+            except FunctionTimedOut:
                 pass
 
             if fuzz_count == max_run_rounds:

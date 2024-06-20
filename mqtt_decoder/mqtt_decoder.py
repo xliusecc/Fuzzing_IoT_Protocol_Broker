@@ -1,5 +1,5 @@
 from mqtt_decoder.parse_initializer import ParseInitializer
-from func_timeout import func_set_timeout
+from func_timeout import func_set_timeout, FunctionTimedOut
 import json
 
 
@@ -184,7 +184,7 @@ class MQTT_Decoder:
         # 根据计算场景
         try:
             status_code = self.handle_network_response()
-        except TimeoutError:
+        except FunctionTimedOut:
             status_code = 1
         if status_code == -1:
             self.compare_fail_flag = True
