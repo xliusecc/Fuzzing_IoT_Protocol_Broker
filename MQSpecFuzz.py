@@ -45,6 +45,8 @@ class Fuzzing_Var:
         self.current_response_pkt = ""
         self.this_round_pkt_hex = ""
 
+        self.current_pkt_template = []
+
     # def get_fuzzing_during_time(self):
     #     during_time = datetime.datetime.now() - self.start_fuzzing_time
     #     return during_time.strftime("%d%H%M%S")
@@ -143,6 +145,7 @@ class MQSpecFuzzer:
         self.Fuzzing_Var.current_pkt_bytearray = ""
         self.Fuzzing_Var.this_round_pkt_hex = ""
         self.Fuzzing_Var.fuzz_iter_count += 1
+        self.Fuzzing_Var.current_pkt_template = []
 
         phase_list = self.generate_interaction_sequence()
         pkt_and_response_list = self.match_pkt_and_response(phase_list)

@@ -10,9 +10,20 @@ import json
 
 # from libs.config import config
 from libs import state_var
-from libs.config import config
+# from libs.config import config
 # from libs.mutate_space_manager import *
 # from libs.fuzzer_engine import MQTT_Sequence_Mutator
+
+
+def load_config(config_path='./config.json'):
+    with open(config_path) as f:
+        config = json.load(f)
+    return config
+
+
+config = load_config()
+
+
 def goc(dic, key):
     # print("{} {}".format(dic, key))
     if key not in dic:
@@ -213,7 +224,7 @@ def start_mqtt_broker(broker_exe):
         proc = subprocess.Popen(broker_exe.split(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         print(proc)
         print("Waiting for broker to start")
-        time.sleep(3)
+        time.sleep(config["time_settings"]["broker_start_delay"])
         while True:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             try:
