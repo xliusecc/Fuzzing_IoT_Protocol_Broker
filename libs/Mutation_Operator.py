@@ -755,9 +755,9 @@ class Parameter_Operator(Mutation_Operator):
             for pre_c in Pre_Conditions:
                 # property = Pre_Conditions["Property"]
                 self.replace_compliance_data_to_templeate(pre_c, test_case_template)
-        else:
-            for spec in Specification:
-                self.mutate_data_to_template(spec, test_case_template)
+        # else:
+        for spec in Specification:
+            self.mutate_data_to_template(spec, test_case_template)
 
     def check_constraint_value(self, constraint, packet_data):
         """
@@ -927,7 +927,10 @@ class Parameter_Operator(Mutation_Operator):
                     value = constraint_value  # Use the exact constraint value
         elif constraint_property == "Length":
             # Generate packet data satisfying the constraint
-            value = self.generate_string(constraint_operator, constraint_value, is_mutate=True)
+            if (len(packet_data[parameter_name]) < 2) and (random.random() < 0.5):
+                value = self.generate_string(constraint_operator, constraint_value, character=packet_data[parameter_name], is_mutate=True)
+            else:
+                value = self.generate_string(constraint_operator, constraint_value, is_mutate=True)
         elif constraint_property == "Status":
             # Generate packet data satisfying the constraint
             if constraint_value == "SET":
@@ -1002,9 +1005,15 @@ class Parameter_Operator(Mutation_Operator):
         ]
         # 从Properties中随机选择若干个packet_data中没有的property，将其添加到packet_data中
         ps = random.choices(Properties, k=random.randint(1, 20))
+        # 根据packet_data判断是不是CONNECT
+        if "UsernameFlag" in packet_data:
+            s = random.choice(["Property", "WillProperty"])
+        else:
+            s = "Property"
+
         for p in ps:
             # packet_data[p] = self.generate_property_value(p)
-            packet_data[p] = "gen_by_generator"
+            packet_data[s][p] = "gen_by_generator"
         return packet_data
 
 

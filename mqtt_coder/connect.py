@@ -156,7 +156,11 @@ class ConnectVariableHeader(Packet):
         # for key, value in packet_parameters.items():
         #     if key in white_list_dict:
         #         white_list.append(value)
-        self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16], packet_parameters, fuzz_mode)
+        # self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16], packet_parameters, fuzz_mode)
+        if fuzz_mode == 'state_fuzz':
+            self.properties = Properties(None, packet_parameters["Property"], fuzz_mode)
+        else:
+            self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16], None, fuzz_mode)
 
         self.payload = [self.name, self.protocol_version, self.flags.toList(), self.keepalive]
 
@@ -195,19 +199,23 @@ class ConnectPayload(Packet):
         #     if key in white_list_dict:
         #         white_list.append(value)
 
-        self.will_properties = Properties([0x18, 0x01, 0x02, 0x03, 0x08, 0x09, 0x26], packet_parameters, fuzz_mode)
+        # self.will_properties = Properties([0x18, 0x01, 0x02, 0x03, 0x08, 0x09, 0x26], packet_parameters, fuzz_mode)
+        if fuzz_mode == 'state_fuzz':
+            self.will_properties = Properties(None, packet_parameters["WillProperty"], fuzz_mode)
+        else:
+            self.will_properties = Properties([0x18, 0x01, 0x02, 0x03, 0x08, 0x09, 0x26], None, fuzz_mode)
 
         if fuzz_mode == 'state_fuzz':
             if "WillTopic" in packet_parameters:
                 will_topic = packet_parameters['WillTopic']
-                if will_topic is None:
+                if will_topic is None or len(will_topic) == 0:
                     self.will_topic = None
                 else:
                     self.will_topic_length = len(will_topic)
                     self.will_topic = self.toEncodedString(None, self.will_topic_length, will_topic)
             if "WillPayload" in packet_parameters:
                 will_payload = packet_parameters['WillPayload']
-                if will_payload is None:
+                if will_payload is None or len(will_payload) == 0:
                     self.will_payload = None
                 else:
                     self.will_payload_length = len(will_payload)

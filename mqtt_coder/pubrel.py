@@ -25,7 +25,12 @@ class PubrelVariableHeader(Packet):
         if protocol_version == 5:
             self.payload.append(self.reason_code)
 
-        self.properties = Properties([0x1f, 0x26], packet_parameters, fuzz_mode)
+        # self.properties = Properties([0x1f, 0x26], packet_parameters, fuzz_mode)
+        if fuzz_mode == "state_fuzz":
+            self.properties = Properties(None, packet_parameters["Property"], fuzz_mode)
+        else:
+            self.properties = Properties([0x1f, 0x26], None, fuzz_mode)
+
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
 

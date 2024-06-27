@@ -105,6 +105,8 @@ class MQSpecFuzzer:
         self.terminal_fuzzing_flag = False
         self.current_seed_template = None
 
+        self.cve_num_set = set()
+
         # atexit.register(lambda: self.safe_exit())
 
     def load_sequence_constraint(self, sequence_constraint_path):
@@ -138,6 +140,55 @@ class MQSpecFuzzer:
                 print(f"{packet_name}: {pkt}")
                 # pkt_bytearray = bytearray.fromhex(pkt)
                 pkt_bytearray = hex_encode(pkt)
+
+    def confirm_bug(self, pkt_name, pkt_constraint):
+        if "PacketName" in pkt_constraint:
+            pass
+
+        # # CVE-2023-3592
+        # if "WillProperty" in pkt_constraint:
+        #     for willproperty_name in pkt_constraint["WillProperty"].keys():
+        #         if willproperty_name not in ["Will_Delay_Interval", "Payload_Format_Indicator", "Message_Expiry_Interval", "Content_Type", "Content_Type", "Correlation_Data", "User_Property"]:
+        #             self.cve_num_set.add("CVE-2023-3592")
+        #             return "CVE-2023-3592"
+
+        # CVE-2023-28366
+
+        # CVE-2021-41039
+        if "Property" in pkt_constraint:
+            if len(pkt_constraint["Property"]) > 100:
+                self.cve_num_set.add("CVE-2021-41039")
+                return "CVE-2021-41039"
+
+        # CVE-2021-34431: The problem occurs when sending a CONNECT packet with will flag and a will property(will delay interval), but without will topic and will message.
+        if "WillFlag" in pkt_constraint and pkt_constraint["WillFlag"] == 1 and "WillProperty" in pkt_constraint:
+            if "Will_Delay_Interval" in pkt_constraint["WillProperty"]:
+                if len(pkt_constraint["WillTopic"]) == 0 or len(pkt_constraint["WillPayload"]) == 0:
+                    self.cve_num_set.add("CVE-2021-34431")
+                    return "CVE-2021-34431"
+
+        # CVE-2021-28166 : Crafted CONNACK
+
+        # CVE-2021-33176 : VerneMQ DOS
+
+        # CVE-2019-11779 : SUBSCRIBE with invalid topic filter
+        if pkt_name == "SUBSCRIBE" and "Topic" in pkt_constraint:
+            if len(pkt_constraint["Topic"]) >= 66550 and "/" in pkt_constraint["Topic"]:
+                self.cve_num_set.add("CVE-2019-11779")
+                return "CVE-2019-11779"
+
+        # CVE-2019-11778: sets a last will and testament, sets a will delay interval, sets a session expiry interval,
+        # and the will delay interval is set longer than the session expiry interval, then a use after free error occurs,
+        # which has the potential to cause a crash in some situations.
+        if pkt_name == "CONNECT" and "WillProperty" in pkt_constraint and "WillFlag" in pkt_constraint:
+            if "WillFlag" in pkt_constraint and pkt_constraint["WillFlag"] == 1:
+                if "Will_Delay_Interval" in pkt_constraint["WillProperty"] and "Session_Expiry_Interval" in pkt_constraint["WillProperty"]:
+                    # if pkt_constraint["Will_Delay_Interval"] > pkt_constraint["Session_Expiry_Interval"]:
+                    self.cve_num_set.add("CVE-2019-11778")
+                    return "CVE-2019-11778"
+
+        # CVE-2019-0222 : unmarshing MQTT pkt in ActiveMQ
+
 
     @func_set_timeout(20)
     def start_fuzzing(self):
@@ -242,15 +293,34 @@ class MQSpecFuzzer:
                 if self.parameter_mutation_space.current_mutate_var["status"] is True:
                     self.parameter_mutation_space.parse_response(response_code, self.Fuzzing_Var.current_response_pkt)
                 crash_state = self.handel_crash(response_code)
+
+                # ====== begin confirm bug ======
+                confirm_result = self.confirm_bug(packet_name, self.current_seed_template)
+                if confirm_result is not None:
+                    if confirm_result == "CVE-2021-41039":
+                        pkt_constraint["Property"] = len(pkt_constraint["Property"])
+                    with open("./cve_re.log", "a") as c:
+                        c.write(f"cve_num: {confirm_result} \ntrigger_seconds: {self.Fuzzing_Var.get_fuzzing_during_time()}\nseed: {self.current_seed_template} \n")
+                        c.close()
+                if len(self.cve_num_set) == 4:
+                    self.safe_exit()
+                    exit("cve down!")
+                # ====== end confirm bug ======
+
                 # 没有发生crash，解析数据包
                 if crash_state == 0 and response_code == 0 and response_constraint is not None:
                     self.decoder = MQTT_Decoder(packet_name, self.Fuzzing_Var.current_pkt_hex, str(self.Fuzzing_Var.current_response_pkt), protocol_version=self.Socket_Var["MQTT_Version"], phase_var=self.Phase_State_Var)
                     # try:
-                    self.decoder.compare_packet_with_constraint(response_constraint)
+                    # self.decoder.compare_packet_with_constraint(response_constraint)
+                    pkt_type = self.decoder.parse_pkt_to_pkt_type()
+                    if pkt_type == "DISCONNECT":
+                        self.terminal_fuzzing_flag = True
                     # except FunctionTimedOut:
                     #     self.decoder.compare_fail_flag = True
-                    if self.decoder.compare_error_flag:
-                        self.decoder.save_error_response_pair_to_local()
+
+                    # if self.decoder.compare_error_flag:
+                    #     self.decoder.save_error_response_pair_to_local()
+
                 #     if self.decoder.compare_error_flag:
                 #         self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
                 # # self.multi_arm_bandit(response_parser_result)
@@ -492,7 +562,7 @@ class MQSpecFuzzer:
             ### 这里开始处理关于parameter的额外规定
             # 删除parameter_dict中长度为0的字段
             # parameter_dict = {k: v for k, v in parameter_dict.items() if v}
-            para_list = ["ClientId", "Topic", "WillTopic", "WillPayload", "Msg"]   # 白名单，与种子列表有关，请谨慎添加种子列表中没有的字段
+            para_list = ["ClientId", "Topic", "WillTopic", "WillPayload", "Msg", "Property", "WillProperty"]   # 白名单，与种子列表有关，请谨慎添加种子列表中没有的字段
             for key in list(parameter_dict.keys()):
                 if key in para_list:
                     continue
@@ -798,7 +868,7 @@ class MQSpecFuzzer:
     def safe_exit(self):
         self.Fuzzing_Var.print_fuzzing_state_var_with_simple_ui()
         self.parameter_mutation_space.display_mutation_energy()
-        # self.Fuzzing_Var.current_proc.kill()
+        self.Fuzzing_Var.current_proc.kill()
 
 
 if __name__ == "__main__":

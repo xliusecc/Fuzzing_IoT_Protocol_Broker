@@ -12,15 +12,8 @@
         "Willqos": "",
         "Username": "",
         "Password": "",
-        "Session_Expiry_Interval": "",
-        "Receive_Maximum": "",
-        "Maximum_Packet_Size": "",
-        "Topic_Alias_Maximum": "",
-        "Request_Response_Information": "",
-        "Request_Problem_Information": "",
-        "User_Property": "",
-        "Authentication_Method": "",
-        "Authentication_Data": ""
+        "WillProperty": {},
+        "Property": {}
     },
     "PUBLISH": {
         "Msg": "",

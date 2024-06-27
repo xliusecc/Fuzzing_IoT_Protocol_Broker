@@ -180,6 +180,70 @@ class MQTT_Decoder:
         else:
             exit(f"compare_packet_with_constraint gain_constraint_var error:\n {constraint_dict}")
 
+
+    def parse_pkt_to_dict(self):
+        try:
+            status_code = self.handle_network_response()
+        except FunctionTimedOut:
+            status_code = 1
+        except Exception as e:
+            self.compare_error_flag = True
+            print(f"Unexpected error: {e}")
+            exit()
+        if status_code == -1:
+            self.compare_fail_flag = True
+            return
+        if status_code == 1:
+            # 说明出现了无法被解码的响应
+            self.compare_error_flag = True
+            return
+        if self.parser_initalizer is None:
+            self.compare_error_flag = True
+            return
+        packet_dict_G = self.parser_initalizer.parser.G_fields
+        packet_dict_H = self.parser_initalizer.parser.H_fields
+
+        return {**packet_dict_H, **packet_dict_G}
+
+    def parse_pkt_to_pkt_type(self):
+        packet_dict = self.parse_pkt_to_dict()
+
+        if packet_dict == None:
+            return None
+
+        # 没有变异的情况下，仅判断数据包类型
+        if packet_dict["FixedHeader"] == "e0":
+            packetname = "DISCONNECT"
+        elif packet_dict["FixedHeader"] == "d0":
+            packetname = "PINGREQ"
+        elif packet_dict["FixedHeader"] == "c0":
+            packetname = "PINGRESP"
+        elif packet_dict["FixedHeader"] == "f0":
+            packetname = "AUTH"
+        elif packet_dict["FixedHeader"] == "b0":
+            packetname = "SUBACK"
+        elif packet_dict["FixedHeader"] == "a0":
+            packetname = "UNSUBACK"
+        elif packet_dict["FixedHeader"] == "90":
+            packetname = "PUBACK"
+        elif packet_dict["FixedHeader"] == "40":
+            packetname = "PUBCOMP"
+        elif packet_dict["FixedHeader"] == "50":
+            packetname = "PUBREC"
+        elif packet_dict["FixedHeader"] == "62":
+            packetname = "PUBREL"
+        elif packet_dict["FixedHeader"] == "30":
+            packetname = "PUBLISH"
+        elif packet_dict["FixedHeader"] == "20":
+            packetname = "CONNACK"
+        elif packet_dict["FixedHeader"] == "10":
+            packetname = "CONNECT"
+        else:
+            self.compare_fail_flag = True
+            return
+
+        return packetname
+
     def compare_packet_with_constraint(self, constraint_dict):
         # 根据计算场景
         try:
@@ -261,38 +325,8 @@ class MQTT_Decoder:
 
         constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
         constraint_property = constraint_dict["PacketInfo"]["Property"]
-        # if constraint_property in ["Value", "Relation", "Length-Relation"]:
-        #     constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
-        #     if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
-        #         if constraint_property == "Length-Relation":
-        #             constraint_relation_packetname = constraint_dict["Constraint"][1]
-        #             constraint_relation_parametername = constraint_dict["Constraint"][2]
-        #             constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
-        #         else:
-        #             constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
-        #     elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
-        #         constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
-        #         constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
-        #         constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
-        # elif constraint_property == "Status":
-        #     constraint_value = constraint_dict["PacketInfo"]["Constraint"]
-        # else:
-        #     self.compare_fail_flag = True
-        #     return
         if constraint_property in ["Value", "Length"]:
             constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
-            # # 处理json中的16进制数
-            # if isinstance(constraint_value, str) and len(constraint_value) < 5:
-            #     value = int(constraint_value, 16)
-            #     if value ==0 or value ==1:
-            #         constraint_value = value
-            #     else:
-            #         constraint_value = str(value)
-            # elif isinstance(constraint_value, list):
-            #     if len(constraint_value) == 1:
-            #         constraint_value = self.hex_to_string(constraint_value[0])
-            #     else:
-            #         exit(f"error in mqtt_decoder.compare_packet_with_constraint: len of list > 1. constraint_value = {constraint_value}")
             constraint_value = self.process_hex_and_list(constraint_value)
         elif constraint_property == "Status":
             constraint_value = self.gain_constraint_var(constraint_dict)

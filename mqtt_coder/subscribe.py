@@ -90,7 +90,12 @@ class SubscribeVariableHeader(Packet):
         # self.packet_identifier = self.toBinaryData(None, 2, True)
         # self.payload.append(self.packet_identifier)
 
-        self.properties = Properties([0x0b, 0x26], packet_parameters, fuzz_mode)
+        # self.properties = Properties([0x0b, 0x26], packet_parameters, fuzz_mode)
+        if fuzz_mode == "state_fuzz":
+            self.properties = Properties(None, packet_parameters["Property"], fuzz_mode)
+        else:
+            self.properties = Properties([0x0b, 0x26], None, fuzz_mode)
+
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
 

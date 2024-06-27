@@ -42,7 +42,10 @@
             "Password": "testpassword",
             "WillTopic": "/devices/me/state",
             "WillPayload": "i am /,.test",
-            "Willqos": 1
+            "Willqos": 1,
+            "Property": {
+            },
+            "WillProperty": {}
         },
         {
             "CleanStart": 1,
@@ -56,7 +59,10 @@
             "WillPayload": "EGAFGREG",
             "WillTopic": "GFDTDG",
             "Willqos": 0,
-            "WillretainFlag": 0
+            "WillretainFlag": 0,
+            "Property": {
+            },
+            "WillProperty": {}
         },
         {
             "UsernameFlag": 1,
@@ -71,15 +77,15 @@
             "Willqos": 0,
             "Username": "test1",
             "Password": "testpassword",
-            "Session_Expiry_Interval": "99",
-            "Topic_Alias_Maximum": "99",
-            "Receive_Maximum": "99",
-            "Maximum_Packet_Size": "7772",
-            "Request_Response_Information": 0,
-            "Request_Problem_Information": 0,
-            "User_Property": {},
-            "Authentication_Method": "",
-            "Authentication_Data": {}
+            "Property": {
+                "Session_Expiry_Interval": "99",
+                "Topic_Alias_Maximum": "99",
+                "Receive_Maximum": "99",
+                "Maximum_Packet_Size": "7772",
+                "Request_Response_Information": 0,
+                "Request_Problem_Information": 0
+            },
+            "WillProperty": {}
         },
         {
             "UsernameFlag": 1,
@@ -94,13 +100,16 @@
             "Willqos": 0,
             "Username": "test1",
             "Password": "testpassword",
-            "Session_Expiry_Interval": "20",
-            "Receive_Maximum": "99",
-            "Maximum_Packet_Size": "8000",
-            "Topic_Alias_Maximum": "15",
-            "Request_Response_Information": 0,
-            "Request_Problem_Information": 0,
-            "User_Property": {}
+            "Property": {
+                "Session_Expiry_Interval": "20",
+                "Receive_Maximum": "99",
+                "Maximum_Packet_Size": "8000",
+                "Topic_Alias_Maximum": "15",
+                "Request_Response_Information": 0,
+                "Request_Problem_Information": 0,
+                "User_Property": {}
+            },
+            "WillProperty": {}
         },
         {
             "UsernameFlag": 1,
@@ -115,13 +124,15 @@
             "Willqos": 1,
             "Username": "test1",
             "Password": "testpassword",
-            "Session_Expiry_Interval": "10",
-            "Receive_Maximum": "99",
-            "Maximum_Packet_Size": "9000",
-            "Topic_Alias_Maximum": "10",
-            "Request_Response_Information": 0,
-            "Request_Problem_Information": 0,
-            "User_Property": {}
+            "Property": {
+                "Session_Expiry_Interval": "10",
+                "Receive_Maximum": "99",
+                "Maximum_Packet_Size": "9000",
+                "Topic_Alias_Maximum": "10",
+                "Request_Response_Information": 0,
+                "Request_Problem_Information": 0
+            },
+            "WillProperty": {}
         },
         {
             "UsernameFlag": 1,
@@ -136,16 +147,19 @@
             "Willqos": 0,
             "Username": "test1",
             "Password": "testpassword",
-            "Session_Expiry_Interval": "85",
-            "Receive_Maximum": "50",
-            "Maximum_Packet_Size": "2048",
-            "Topic_Alias_Maximum": "20",
-            "Request_Response_Information": 1,
-            "Request_Problem_Information": 1,
-            "User_Property": {
-                "key1": "val/ue1",
-                "key2": "valu*e2"
-            }
+            "Property": {
+                "Session_Expiry_Interval": "85",
+                "Receive_Maximum": "50",
+                "Maximum_Packet_Size": "2048",
+                "Topic_Alias_Maximum": "20",
+                "Request_Response_Information": 1,
+                "Request_Problem_Information": 1,
+                "User_Property": {
+                    "key1": "val/ue1",
+                    "key2": "valu*e2"
+                }
+            },
+            "WillProperty": {}
         },
         {
             "UsernameFlag": 1,
@@ -160,13 +174,14 @@
             "Willqos": 0,
             "Username": "test1",
             "Password": "testpassword",
-            "Session_Expiry_Interval": "10",
-            "Receive_Maximum": "10",
-            "Maximum_Packet_Size": "9999",
-            "Topic_Alias_Maximum": "10",
-            "Request_Response_Information": 0,
-            "Request_Problem_Information": 0,
-            "User_Property": {}
+            "Property": {
+                "Session_Expiry_Interval": "10",
+                "Receive_Maximum": "10",
+                "Maximum_Packet_Size": "9999",
+                "Topic_Alias_Maximum": "10",
+                "Request_Response_Information": 0,
+                "Request_Problem_Information": 0
+            }
         },
         {
             "UsernameFlag": 1,
@@ -181,13 +196,50 @@
             "Willqos": 0,
             "Username": "test1",
             "Password": "testpassword",
-            "Session_Expiry_Interval": "20",
-            "Receive_Maximum": "20",
-            "Maximum_Packet_Size": "1000",
-            "Topic_Alias_Maximum": "20",
-            "Request_Response_Information": 0,
-            "Request_Problem_Information": 0,
-            "User_Property": {}
+            "Property": {
+                "Session_Expiry_Interval": "20",
+                "Receive_Maximum": "20",
+                "Maximum_Packet_Size": "1000",
+                "Topic_Alias_Maximum": "20",
+                "Request_Response_Information": 0,
+                "Request_Problem_Information": 0
+            },
+            "WillProperty": {
+            }
+        },
+        {
+            "UsernameFlag": 1,
+            "PasswordFlag": 1,
+            "WillretainFlag": 0,
+            "WillFlag": 0,
+            "CleanStart": 1,
+            "Reserved": 0,
+            "ClientId": "my_clie/.nt_id",
+            "WillTopic": "",
+            "WillPayload": "",
+            "Willqos": 0,
+            "Username": "test1",
+            "Password": "testpassword",
+            "Property": {
+                "Session_Expiry_Interval": "20",
+                "Receive_Maximum": "20",
+                "Maximum_Packet_Size": "1000",
+                "Topic_Alias_Maximum": "20",
+                "Request_Response_Information": 0,
+                "Request_Problem_Information": 0
+            },
+            "WillProperty": {
+                "Will_Delay_Interval": "10",
+                "Payload_Format_Indicator": 0,
+                "Message_Expiry_Interval": "10",
+                "Content_Type": "text/plain",
+                "Response_Topic": "my_response_topic",
+                "Correlation_Data": "dfcgvhbjnkml",
+                "User_Property": {
+                    "key1": "value1",
+                    "key2": "value2"
+                }
+            }
         }
     ],
     "PUBLISH-" : [
@@ -219,7 +271,8 @@
             "Topic": "/devices/me/state",
             "Qos": 1,
             "Retain": 0,
-            "Packet_Identifier": ""
+            "Packet_Identifier": "",
+            "Property": {}
         },
         {
             "Msg": "{\"msg\": \"this is a payload\"}",
@@ -227,14 +280,16 @@
             "Qos": 0,
             "Retain": 1,
             "Dup": 0,
-            "Packet_Identifier": ""
+            "Packet_Identifier": "",
+            "Property": {}
         },
         {
             "Msg": "{\"msg\": \"this is a payload\"}",
             "Topic": "/devices/me/state",
             "Qos": 2,
             "Retain": 0,
-            "Packet_Identifier": ""
+            "Packet_Identifier": "",
+            "Property": {}
         },
         {
             "Msg": "kiufyjhgtfdsrggf",
@@ -244,14 +299,14 @@
             "Retain": 0,
             "Dup": 0,
             "Packet_Identifier": 0,
-            "Payload_Format_Indicator": 0,
-            "Topic_Alias": "09",
-            "Message_Expiry_Interval": "0099",
-            "Response_Topic": "fghjkl",
-            "Correlation_Data": {},
-            "User_Property": {},
-            "Subscription_Identifier": 5,
-            "Content_Type": ""
+            "Property": {
+                "Payload_Format_Indicator": 0,
+                "Topic_Alias": "09",
+                "Message_Expiry_Interval": "0099",
+                "Response_Topic": "fghjkl",
+                "Subscription_Identifier": 5,
+                "Content_Type": ""
+            }
         },
         {
             "Msg": "kiufyjhgtfdsrggf",
@@ -260,7 +315,8 @@
             "Index": 0,
             "Retain": 0,
             "Dup": 0,
-            "Packet_Identifier": 0
+            "Packet_Identifier": 0,
+            "Property": {}
         },
         {
             "Msg": "896wg#$%vdzf",
@@ -269,7 +325,8 @@
             "Index": 0,
             "Retain": 0,
             "Dup": 0,
-            "Packet_Identifier": 1234
+            "Packet_Identifier": 1234,
+            "Property": {}
         },
         {
             "Msg": "kiufyjhgtfdsrggf",
@@ -278,7 +335,8 @@
             "Index": 0,
             "Retain": 0,
             "Dup": 0,
-            "Packet_Identifier": 1234454576
+            "Packet_Identifier": 1234454576,
+            "Property": {}
         },
         {
             "Msg": "gdr3245**&^%$",
@@ -288,39 +346,8 @@
             "Retain": 0,
             "Dup": 0,
             "Packet_Identifier": 1234,
-            "Topic_Alias": "01"
-        },
-        {
-            "Msg": "gdr3245**&^%$",
-            "Topic": "my_topic",
-            "Qos": 1,
-            "Index": 0,
-            "Retain": 0,
-            "Dup": 0,
-            "Packet_Identifier": 1234,
-            "Response_Topic": "my_response_topic"
-        },
-        {
-            "Msg": "gdr3245**&^%$",
-            "Topic": "my_topic",
-            "Qos": 1,
-            "Index": 0,
-            "Retain": 0,
-            "Dup": 0,
-            "Packet_Identifier": 1234,
-            "Correlation_Data": "{\"correlation_id\": \"1234567890\"}"
-        },
-        {
-            "Msg": "gdr3245**&^%$",
-            "Topic": "my_topic",
-            "Qos": 1,
-            "Index": 0,
-            "Retain": 0,
-            "Dup": 0,
-            "Packet_Identifier": 1234,
-            "User_Property": {
-                "key1": "value1",
-                "key2": "value2"
+            "Property": {
+                "Topic_Alias": "01"
             }
         },
         {
@@ -331,7 +358,9 @@
             "Retain": 0,
             "Dup": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1234
+            "Property": {
+                "Response_Topic": "my_response_topic"
+            }
         },
         {
             "Msg": "gdr3245**&^%$",
@@ -341,8 +370,47 @@
             "Retain": 0,
             "Dup": 0,
             "Packet_Identifier": 1234,
-            "Payload": "This is a message with QoS 1.",
-            "Content_Type": "text/plain"
+            "Property": {
+                "Correlation_Data": "{\"correlation_id\": \"1234567890\"}"
+            }
+        },
+        {
+            "Msg": "gdr3245**&^%$",
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": 0,
+            "Dup": 0,
+            "Packet_Identifier": 1234,
+            "Property": {
+                "User_Property": {
+                    "key1": "value1",
+                    "key2": "value2"
+                }
+            }
+        },
+        {
+            "Msg": "gdr3245**&^%$",
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": 0,
+            "Dup": 0,
+            "Packet_Identifier": 1234,
+            "Subscription_Identifier": 1234,
+            "Property": {}
+        },
+        {
+            "Msg": "gdr3245**&^%$",
+            "Topic": "my_topic",
+            "Qos": 1,
+            "Index": 0,
+            "Retain": 0,
+            "Dup": 0,
+            "Packet_Identifier": 1234,
+            "Property": {
+                "Content_Type": "text/plain"
+            }
         }
     ],
     "SUBSCRIBE-" : [
@@ -384,8 +452,9 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 0,
-            "Subscription_Identifier": 1,
-            "User_Property": {}
+            "Property": {
+                "Subscription_Identifier": 1
+            }
         },
         {
             "Topic": "my_topic2",
@@ -396,8 +465,9 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1,
-            "User_Property": {}
+            "Property": {
+                "Subscription_Identifier": 1
+            }
         },
         {
             "Topic": "my_topic",
@@ -408,8 +478,9 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1,
-            "User_Property": {}
+            "Property": {
+                "Subscription_Identifier": 1
+            }
         },
         {
             "Topic": "my_topic",
@@ -420,10 +491,12 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1,
-            "User_Property": {
-                "key1": "value1",
-                "key2": "value2"
+            "Property": {
+                "Subscription_Identifier": 1,
+                "User_Property": {
+                    "key1": "value1",
+                    "key2": "value2"
+                }
             }
         },
         {
@@ -435,8 +508,9 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1,
-            "User_Property": {}
+            "Property": {
+                "Subscription_Identifier": 1
+            }
         },
         {
             "Topic": "my_topic",
@@ -447,13 +521,14 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1,
-            "User_Property": {},
-            "Protocol_Version": 5,
-            "Topic_Alias_Maximum": "22",
-            "Subscription_Identifier_Available": 0,
-            "Shared_Subscription_Available": 0,
-            "Request_Problem_Information": 0
+            "Property": {
+                "Subscription_Identifier": 1,
+                "Protocol_Version": 5,
+                "Topic_Alias_Maximum": "22",
+                "Subscription_Identifier_Available": 0,
+                "Shared_Subscription_Available": 0,
+                "Request_Problem_Information": 0
+            }
         },
         {
             "Topic": "my_topic",
@@ -464,12 +539,13 @@
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
             "Subscription_Identifier": 45,
-            "User_Property": {},
-            "Topic_Alias_Maximum": "22",
-            "Subscription_Identifier_Available": 1,
-            "Shared_Subscription_Available": 1,
-            "Request_Problem_Information": 1,
-            "Topic_Alias": "10"
+            "Property": {
+                "Topic_Alias_Maximum": "22",
+                "Subscription_Identifier_Available": 1,
+                "Shared_Subscription_Available": 1,
+                "Request_Problem_Information": 1,
+                "Topic_Alias": "10"
+            }
         },
         {
             "Topic": "my_topic",
@@ -480,9 +556,10 @@
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
             "Subscription_Identifier": 2,
-            "User_Property": {},
-            "Response_Topic": "my_response_topic",
-            "Correlation_Data": "dfcgvhbjnkml, "
+            "Property": {
+                "Response_Topic": "my_response_topic",
+                "Correlation_Data": "dfcgvhbjnkml"
+            }
         },
         {
             "Topic": "my_topic/",
@@ -492,10 +569,11 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "No_Local": 0,
-            "Maximum_QoS": 1,
-            "Subscription_Identifier": 1,
-            "User_Property": {}
+            "Property": {
+                "No_Local": 0,
+                "Maximum_QoS": 1,
+                "Subscription_Identifier": 1
+            }
         },
         {
             "Topic": "my_topic",
@@ -506,8 +584,9 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 2,
-            "User_Property": {}
+            "Property": {
+                "Subscription_Identifier": 2
+            }
         },
         {
             "Topic": "my_topic2",
@@ -518,8 +597,9 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1,
-            "User_Property": {}
+            "Property": {
+                "Subscription_Identifier": 1
+            }
         },
         {
             "Topic": "my_topic",
@@ -530,10 +610,12 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 6584,
-            "User_Property": {
-                "key1": "value1",
-                "key2": "value2"
+            "Property": {
+                "Subscription_Identifier": 6584,
+                "User_Property": {
+                    "key1": "value1",
+                    "key2": "value2"
+                }
             }
         },
         {
@@ -545,8 +627,9 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 24,
-            "User_Property": {}
+            "Property": {
+                "Subscription_Identifier": 24
+            }
         },
         {
             "Topic": "my_topic",
@@ -557,12 +640,13 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 14,
-            "User_Property": {},
-            "Topic_Alias_Maximum": "01",
-            "Subscription_Identifier_Available": 0,
-            "Shared_Subscription_Available": 0,
-            "Request_Problem_Information": 0
+            "Property": {
+                "Subscription_Identifier": 14,
+                "Topic_Alias_Maximum": "01",
+                "Subscription_Identifier_Available": 0,
+                "Shared_Subscription_Available": 0,
+                "Request_Problem_Information": 0
+            }
         },
         {
             "Topic": "my_topic",
@@ -572,13 +656,14 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1,
-            "User_Property": {},
-            "Topic_Alias_Maximum": "24",
-            "Subscription_Identifier_Available": 0,
-            "Shared_Subscription_Available": 0,
-            "Request_Problem_Information": 0,
-            "Topic_Alias": "11"
+            "Property": {
+                "Subscription_Identifier": 1,
+                "Topic_Alias_Maximum": "24",
+                "Subscription_Identifier_Available": 0,
+                "Shared_Subscription_Available": 0,
+                "Request_Problem_Information": 0,
+                "Topic_Alias": "11"
+            }
         },
         {
             "Topic": "my_topic",
@@ -588,10 +673,11 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1,
-            "User_Property": {},
-            "Response_Topic": "my_response_topic",
-            "Correlation_Data": "\"correlation_id\": \"1234567890\"}"
+            "Property": {
+                "Subscription_Identifier": 1,
+                "Response_Topic": "my_response_topic",
+                "Correlation_Data": "\"correlation_id\": \"1234567890\"}"
+            }
         },
         {
             "Topic": "my_topic/",
@@ -601,10 +687,11 @@
             "RetainAsPublished": 0,
             "RetainHandling": 0,
             "Packet_Identifier": 1234,
-            "No_Local": 0,
-            "Maximum_QoS": 2,
-            "Subscription_Identifier": 486864,
-            "User_Property": {}
+            "Property": {
+                "No_Local": 0,
+                "Maximum_QoS": 2,
+                "Subscription_Identifier": 486864
+            }
         }
     ],
     "UNSUBSCRIBE-" : [
@@ -633,9 +720,19 @@
             "Qos": 0,
             "TopicNums": 1,
             "Packet_Identifier": 1234,
-            "User_Property": {
-                "key1": "value1",
-                "key2": "value2"
+            "Property": {
+                "User_Property": {
+                    "key1": "value1",
+                    "key2": "value2"
+                }
+            }
+        },
+        {
+            "Topic": "/",
+            "Qos": 0,
+            "TopicNums": 1,
+            "Packet_Identifier": 1234,
+            "Property": {
             }
         },
         {
@@ -643,23 +740,41 @@
             "Qos": 0,
             "TopicNums": 1,
             "Packet_Identifier": 0,
-            "User_Property": {}
+            "Property": {}
         },
         {
             "Topic": "my_topic",
             "Qos": 1,
             "TopicNums": 1,
             "Packet_Identifier": 0,
-            "User_Property": {}
+            "Property": {}
+        },
+        {
+            "Topic": "/",
+            "Qos": 1,
+            "TopicNums": 1,
+            "Packet_Identifier": 1234,
+            "Property": {
+            }
         },
         {
             "Topic": "my_topic",
             "Qos": 1,
             "TopicNums": 1,
             "Packet_Identifier": 1234,
-            "User_Property": {
-                "key1": "value1",
-                "key2": "value2"
+            "Property": {
+                "User_Property": {
+                    "key1": "value1",
+                    "key2": "value2"
+                }
+            }
+        },
+        {
+            "Topic": "/",
+            "Qos": 2,
+            "TopicNums": 1,
+            "Packet_Identifier": 1234,
+            "Property": {
             }
         },
         {
@@ -667,24 +782,28 @@
             "Qos": 2,
             "TopicNums": 1,
             "Packet_Identifier": 1234,
-            "User_Property": {},
-            "Topic_Alias": "my_alias"
+            "Property": {
+                "Topic_Alias": "my_alias"
+            }
         },
         {
             "Topic": "my_topic",
             "Qos": 2,
             "TopicNums": 1,
             "Packet_Identifier": 1234,
-            "User_Property": {},
-            "Response_Topic": "my_response_topic",
-            "Correlation_Data": "{\"correlation_id\": \"1234567890\"}"
+            "Property": {
+                "Response_Topic": "my_response_topic",
+                "Correlation_Data": "{\"correlation_id\": \"1234567890\"}"
+            }
         },
         {
             "Topic": "my_topic",
             "Qos": 1,
             "TopicNums": 1,
             "Packet_Identifier": 1234,
-            "Subscription_Identifier": 1
+            "Property": {
+                "Subscription_Identifier": 1
+            }
         }
     ],
     "PUBREL": [
