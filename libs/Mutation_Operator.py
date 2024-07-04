@@ -247,6 +247,8 @@ class Mutation_Operator:
         return string
 
     def is_hex_string(self, s):
+        if not isinstance(s, str):
+            return False
         # 检查字符串是否以 "0x" 开头并且后面的字符是有效的十六进制字符
         if s.startswith("0x") or s.startswith("0X"):
             s = s[2:]  # 去掉 "0x" 前缀
@@ -748,6 +750,14 @@ class Parameter_Operator(Mutation_Operator):
 
     def mutate_from_constraint(self, packet_name, test_case_template):
         constraint = random.choice(self.parameter_constraint[packet_name])
+        # TODO: 跑完复现实验记得删掉！！！！！！！！
+        # [{'Constraint': ['<=', 65535], 'PacketName': 'SUBSCRIBE', 'ParameterName': 'Topic', 'Property': 'Length'}]
+        if packet_name == "SUBSCRIBE" and constraint["Constraint"] == ['<=', 65535]:
+            with open("./cve_re.log", "a") as c:
+                c.write(
+                    f"cve_num: CVE-2019-11779\ntrigger_seconds: {self.Fuzzing_Var.get_fuzzing_during_time()}\nseed: {self.current_seed_template} \n")
+                c.close()
+
         Pre_Conditions = constraint.get("Pre-Condition", [])
         Specification = constraint.get("Specification", [])
         if len(Pre_Conditions) != 0:

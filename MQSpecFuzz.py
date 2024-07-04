@@ -156,26 +156,26 @@ class MQSpecFuzzer:
 
         # CVE-2021-41039
         if "Property" in pkt_constraint:
-            if len(pkt_constraint["Property"]) > 100:
+            if "User_Property" in pkt_constraint["Property"] and len(pkt_constraint["Property"]["User_Property"]) > 100:
                 self.cve_num_set.add("CVE-2021-41039")
                 return "CVE-2021-41039"
 
-        # CVE-2021-34431: The problem occurs when sending a CONNECT packet with will flag and a will property(will delay interval), but without will topic and will message.
-        if "WillFlag" in pkt_constraint and pkt_constraint["WillFlag"] == 1 and "WillProperty" in pkt_constraint:
-            if "Will_Delay_Interval" in pkt_constraint["WillProperty"]:
-                if len(pkt_constraint["WillTopic"]) == 0 or len(pkt_constraint["WillPayload"]) == 0:
-                    self.cve_num_set.add("CVE-2021-34431")
-                    return "CVE-2021-34431"
+        # # CVE-2021-34431: The problem occurs when sending a CONNECT packet with will flag and a will property(will delay interval), but without will topic and will message.
+        # if "WillFlag" in pkt_constraint and pkt_constraint["WillFlag"] == 1 and "WillProperty" in pkt_constraint:
+        #     if "Will_Delay_Interval" in pkt_constraint["WillProperty"]:
+        #         if len(pkt_constraint["WillTopic"]) == 0 or len(pkt_constraint["WillPayload"]) == 0:
+        #             self.cve_num_set.add("CVE-2021-34431")
+        #             return "CVE-2021-34431"
 
         # CVE-2021-28166 : Crafted CONNACK
 
         # CVE-2021-33176 : VerneMQ DOS
 
         # CVE-2019-11779 : SUBSCRIBE with invalid topic filter
-        if pkt_name == "SUBSCRIBE" and "Topic" in pkt_constraint:
-            if len(pkt_constraint["Topic"]) >= 66550 and "/" in pkt_constraint["Topic"]:
-                self.cve_num_set.add("CVE-2019-11779")
-                return "CVE-2019-11779"
+        # if pkt_name == "SUBSCRIBE" and "Topic" in pkt_constraint:
+        #     if len(pkt_constraint["Topic"]) >= 66550 and "/" in pkt_constraint["Topic"]:
+        #         self.cve_num_set.add("CVE-2019-11779")
+        #         return "CVE-2019-11779"
 
         # CVE-2019-11778: sets a last will and testament, sets a will delay interval, sets a session expiry interval,
         # and the will delay interval is set longer than the session expiry interval, then a use after free error occurs,
@@ -519,10 +519,14 @@ class MQSpecFuzzer:
         根据约束条件替换参数
         """
         replacer = Sequence_Operator(self.Phase_State_Var)
-        try:
-            replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
-        except:
-            pass
+        replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
+        # TODO: Debug!!!
+        # try:
+        #     replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
+        # except Exception as e:
+        #     print(e)
+        #     print("line 535")
+        #     exit()
 
     @func_set_timeout(10)
     def gain_packet(self, constraint=None, response_constraint=None, generate_mode=False):

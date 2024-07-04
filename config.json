@@ -2,7 +2,7 @@
     "fuzzing_setting": {
         "use_setting": "fuzzing_round",
         "fuzzing_time": 0.1,
-        "fuzzing_round": 10000,
+        "fuzzing_round": -1,
         "enable_save_response_to_csv": false
     },
     "sut-info": {
@@ -31,7 +31,7 @@
     "time_settings": {
         "sleep_time": 0.02,
         "timeout_limit": 0.05,
-        "broker_start_delay": 5
+        "broker_start_delay": 3
     },
     "init_seeds_file": "./data/seeds.json",
     "mqtt_template_file": "./data/mqtt_v5_template.json",

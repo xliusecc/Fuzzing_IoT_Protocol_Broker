@@ -10,7 +10,7 @@ normal_round_lengths = []
 exception_rounds = []
 
 # 打开CSV文件
-with open('../compliance_response/response_log_fume.csv', 'r') as file:
+with open('../compliance_response/comliance_response_old2_noIPM.csv', 'r') as file:
     reader = csv.reader(file)
     round_data = []
     last_round = 0
@@ -72,8 +72,8 @@ print("Mode length of normal rounds:", mode_length)
 print("Max length of normal rounds:", max(normal_round_lengths))
 
 # 打印异常轮的数据包和响应
-for round, data in exception_rounds:
-    print("Round:", round)
-    for packet, response in data:
-        print("Packet:", packet)
-        print("Response:", response)
+# for round, data in exception_rounds:
+#     print("Round:", round)
+#     for packet, response in data:
+#         print("Packet:", packet)
+#         print("Response:", response)

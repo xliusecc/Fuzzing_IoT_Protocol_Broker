@@ -63,183 +63,6 @@
             "Property": {
             },
             "WillProperty": {}
-        },
-        {
-            "UsernameFlag": 1,
-            "PasswordFlag": 1,
-            "WillretainFlag": 0,
-            "WillFlag": 0,
-            "CleanStart": 1,
-            "Reserved": 0,
-            "ClientId": "my_client_id",
-            "WillTopic": "",
-            "WillPayload": "",
-            "Willqos": 0,
-            "Username": "test1",
-            "Password": "testpassword",
-            "Property": {
-                "Session_Expiry_Interval": "99",
-                "Topic_Alias_Maximum": "99",
-                "Receive_Maximum": "99",
-                "Maximum_Packet_Size": "7772",
-                "Request_Response_Information": 0,
-                "Request_Problem_Information": 0
-            },
-            "WillProperty": {}
-        },
-        {
-            "UsernameFlag": 1,
-            "PasswordFlag": 1,
-            "WillretainFlag": 0,
-            "WillFlag": 0,
-            "CleanStart": 1,
-            "Reserved": 0,
-            "ClientId": "my_client_id",
-            "WillTopic": "",
-            "WillPayload": "",
-            "Willqos": 0,
-            "Username": "test1",
-            "Password": "testpassword",
-            "Property": {
-                "Session_Expiry_Interval": "20",
-                "Receive_Maximum": "99",
-                "Maximum_Packet_Size": "8000",
-                "Topic_Alias_Maximum": "15",
-                "Request_Response_Information": 0,
-                "Request_Problem_Information": 0,
-                "User_Property": {}
-            },
-            "WillProperty": {}
-        },
-        {
-            "UsernameFlag": 1,
-            "PasswordFlag": 1,
-            "WillretainFlag": 1,
-            "WillFlag": 1,
-            "CleanStart": 1,
-            "Reserved": 0,
-            "ClientId": "my_client_id",
-            "WillTopic": "my_will_topic",
-            "WillPayload": "This is my will message.",
-            "Willqos": 1,
-            "Username": "test1",
-            "Password": "testpassword",
-            "Property": {
-                "Session_Expiry_Interval": "10",
-                "Receive_Maximum": "99",
-                "Maximum_Packet_Size": "9000",
-                "Topic_Alias_Maximum": "10",
-                "Request_Response_Information": 0,
-                "Request_Problem_Information": 0
-            },
-            "WillProperty": {}
-        },
-        {
-            "UsernameFlag": 1,
-            "PasswordFlag": 1,
-            "WillretainFlag": 0,
-            "WillFlag": 0,
-            "CleanStart": 1,
-            "Reserved": 0,
-            "ClientId": "my_client_id",
-            "WillTopic": "GFDTDG",
-            "WillPayload": "EGAFGREG",
-            "Willqos": 0,
-            "Username": "test1",
-            "Password": "testpassword",
-            "Property": {
-                "Session_Expiry_Interval": "85",
-                "Receive_Maximum": "50",
-                "Maximum_Packet_Size": "2048",
-                "Topic_Alias_Maximum": "20",
-                "Request_Response_Information": 1,
-                "Request_Problem_Information": 1,
-                "User_Property": {
-                    "key1": "val/ue1",
-                    "key2": "valu*e2"
-                }
-            },
-            "WillProperty": {}
-        },
-        {
-            "UsernameFlag": 1,
-            "PasswordFlag": 1,
-            "WillretainFlag": 0,
-            "WillFlag": 0,
-            "CleanStart": 1,
-            "Reserved": 0,
-            "ClientId": "my_cli//ent_id",
-            "WillTopic": "",
-            "WillPayload": "",
-            "Willqos": 0,
-            "Username": "test1",
-            "Password": "testpassword",
-            "Property": {
-                "Session_Expiry_Interval": "10",
-                "Receive_Maximum": "10",
-                "Maximum_Packet_Size": "9999",
-                "Topic_Alias_Maximum": "10",
-                "Request_Response_Information": 0,
-                "Request_Problem_Information": 0
-            }
-        },
-        {
-            "UsernameFlag": 1,
-            "PasswordFlag": 1,
-            "WillretainFlag": 0,
-            "WillFlag": 0,
-            "CleanStart": 1,
-            "Reserved": 0,
-            "ClientId": "my_clie/.nt_id",
-            "WillTopic": "",
-            "WillPayload": "",
-            "Willqos": 0,
-            "Username": "test1",
-            "Password": "testpassword",
-            "Property": {
-                "Session_Expiry_Interval": "20",
-                "Receive_Maximum": "20",
-                "Maximum_Packet_Size": "1000",
-                "Topic_Alias_Maximum": "20",
-                "Request_Response_Information": 0,
-                "Request_Problem_Information": 0
-            },
-            "WillProperty": {
-            }
-        },
-        {
-            "UsernameFlag": 1,
-            "PasswordFlag": 1,
-            "WillretainFlag": 0,
-            "WillFlag": 0,
-            "CleanStart": 1,
-            "Reserved": 0,
-            "ClientId": "my_clie/.nt_id",
-            "WillTopic": "",
-            "WillPayload": "",
-            "Willqos": 0,
-            "Username": "test1",
-            "Password": "testpassword",
-            "Property": {
-                "Session_Expiry_Interval": "20",
-                "Receive_Maximum": "20",
-                "Maximum_Packet_Size": "1000",
-                "Topic_Alias_Maximum": "20",
-                "Request_Response_Information": 0,
-                "Request_Problem_Information": 0
-            },
-            "WillProperty": {
-                "Will_Delay_Interval": "10",
-                "Payload_Format_Indicator": 0,
-                "Message_Expiry_Interval": "10",
-                "Content_Type": "text/plain",
-                "Response_Topic": "my_response_topic",
-                "Correlation_Data": "dfcgvhbjnkml",
-                "User_Property": {
-                    "key1": "value1",
-                    "key2": "value2"
-                }
-            }
         }
     ],
     "PUBLISH-" : [
@@ -809,12 +632,14 @@
     "PUBREL": [
         {
             "Packet_Identifier": 0,
-            "Reason_Code": 0
+            "Reason_Code": 0,
+            "Property": {}
         }
     ],
     "DISCONNECT": [
         {
-            "Reason_Code": 0
+            "Reason_Code": 0,
+            "Property": {}
         }
     ]
 }

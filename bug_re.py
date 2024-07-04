@@ -2,6 +2,8 @@ import socket
 import time
 import select
 import binascii
+import os
+import dpkt
 from libs.utils import start_mqtt_broker
 
 
@@ -61,8 +63,8 @@ def send_and_recv(sock, pkt, sleep_time=0.02, delay_time=2):
         return -1
 
 
-def bug_re_for_dos():
-    proc = start_mqtt_broker("mosquitto -c /etc/mosquitto/conf.d/mos.conf -p 1883")
+def bug_re_for_dos(broker_cmd="mosquitto -c /etc/mosquitto/conf.d/mos.conf -p 1883"):
+    proc = start_mqtt_broker(broker_cmd)
 
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -93,8 +95,90 @@ def bug_re_for_dos():
 
     send_and_recv(s, pkt)
     s.close()
+
+
+def is_mqtt(data):
+    # MQTT控制报文的类型
+    mqtt_control_packet_types = {
+        1: 'CONNECT',
+        2: 'CONNACK',
+        3: 'PUBLISH',
+        4: 'PUBACK',
+        5: 'PUBREC',
+        6: 'PUBREL',
+        7: 'PUBCOMP',
+        8: 'SUBSCRIBE',
+        9: 'SUBACK',
+        10: 'UNSUBSCRIBE',
+        11: 'UNSUBACK',
+        12: 'PINGREQ',
+        13: 'PINGRESP',
+        14: 'DISCONNECT'
+    }
+    if len(data) < 2:
+        return False
+    packet_type = (data[0] & 0xF0) >> 4
+    return packet_type in mqtt_control_packet_types
+
+def pcap_to_mqtt_hex(file_path):
+    with open(file_path, 'rb') as f:
+        pcap = dpkt.pcap.Reader(f)
+        for timestamp, buf in pcap:
+            eth = dpkt.ethernet.Ethernet(buf)
+            if isinstance(eth.data, dpkt.ip.IP):
+                ip = eth.data
+                if isinstance(ip.data, dpkt.tcp.TCP):
+                    tcp = ip.data
+                    mqtt_data = tcp.data
+                    if is_mqtt(mqtt_data):
+                        hex_data = mqtt_data.hex()
+                        print(f"Timestamp: {timestamp}, MQTT Hex Data: {hex_data}")
+                        return hex_data
+
+def process_directory(directory):
+    hex_list = []
+    for root, _, files in os.walk(directory):
+        for file in files:
+            if file.endswith('.pcap'):
+                file_path = os.path.join(root, file)
+                print(f"Processing file: {file_path}")
+                hex_list.append(pcap_to_mqtt_hex(file_path))
+    return hex_list
+
+
+def bug_re_for_crash_pcap(broker_cmd="./kmqtt-broker.kexe"):
+    proc = start_mqtt_broker(broker_cmd)
+    print(proc.poll())
+
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.settimeout(0.1)
+
+    try:
+        s.connect(("127.0.0.1", 1883))
+    except ConnectionRefusedError:
+        print('socket connect fail...retrying')
+
+    # 读取crash_pcap目录下的所有pcap文件，并将数据包内容转为hex
+    dict_path = "./kmqtt_crash"
+    # directory = 'crash_pcap'
+    hex_list = process_directory(dict_path)
+
+    # 发给数据包，并获取broker状态
+    for hex_data in hex_list:
+        send_and_recv(s, binascii.unhexlify(hex_data))
+
+        print(proc.poll())
+        if proc.poll() < 0:
+            print("True")
+            proc.kill()
+            proc = start_mqtt_broker(broker_cmd)
+        else:
+            print("False")
+            proc.kill()
+            proc = start_mqtt_broker(broker_cmd)
 
 
 if __name__ == "__main__":
-    bug_re_for_dos()
-
+    # bug_re_for_dos()
+    bug_re_for_crash_pcap()
