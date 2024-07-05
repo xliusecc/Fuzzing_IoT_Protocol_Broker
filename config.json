@@ -33,6 +33,7 @@
         "timeout_limit": 0.05,
         "broker_start_delay": 3
     },
+    "protect_for_overload": 100,
     "init_seeds_file": "./data/seeds.json",
     "mqtt_template_file": "./data/mqtt_v5_template.json",
     "parameter_constraints_json_path": "./parameter_constraint.json",

@@ -8,6 +8,7 @@ from libs.utils import *
 import json
 from pprint import pprint
 from func_timeout import func_set_timeout, FunctionTimedOut
+import selectors
 from time import sleep
 import atexit
 
@@ -25,7 +26,7 @@ class Fuzzing_Var:
     def __init__(self):
         self.start_fuzzing_time = datetime.datetime.now()
         self.total_fuzzing_times = 0
-        # self.total_protocol_error = 0
+        self.total_protocol_error = 0
         self.dos_count = 0
         self.crash_count = 0
         self.current_proc = None
@@ -750,6 +751,7 @@ class MQSpecFuzzer:
                 compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "ConnectionResetError", config["compliance_response_path"])
             # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionreset/')
             self.Fuzzing_Var.counter["connectionreset"] += 1
+            self.Fuzzing_Var.total_protocol_error += 1
             sock.close()
             return -1
         except BrokenPipeError:
@@ -758,6 +760,7 @@ class MQSpecFuzzer:
                 compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "BrokenPipeError", config["compliance_response_path"])
             # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/brokenpipe/')
             self.Fuzzing_Var.counter["brokenpipe"] += 1
+            self.Fuzzing_Var.total_protocol_error += 1
             sock.close()
             return -1
         except OSError:
@@ -765,6 +768,7 @@ class MQSpecFuzzer:
             if config["fuzzing_setting"]["enable_save_response_to_csv"]:
                 compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "OSError", config["compliance_response_path"])
             print('\033[31mError packets:\033[0m', self.Fuzzing_Var.current_pkt_bytearray)
+            self.Fuzzing_Var.total_protocol_error += 1
             sock.close()
             # self.Fuzzing_Var.total_protocol_error += 1
             return -1
@@ -773,9 +777,14 @@ class MQSpecFuzzer:
         #     print('\033[31mError packets:\033[0m', raw)
         #     sock.close()
 
-        ready = select.select([sock], [], [], delay_time)
+        # ready = select.select([sock], [], [], delay_time)
 
-        if ready[0]:
+        poller = select.poll()
+        poller.register(sock, select.POLLIN)
+        events = poller.poll(delay_time * 1000)  # 将延迟时间转换为毫秒
+
+        # if ready[0]:
+        if events:
             state_var.dos_count = 0
             try:
                 recv = sock.recv(1024)
@@ -794,6 +803,7 @@ class MQSpecFuzzer:
                     compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
                                                "time out!", config["compliance_response_path"])
                 self.Fuzzing_Var.counter["timeout"] += 1
+                self.Fuzzing_Var.total_protocol_error += 1
                 sock.close()
                 return -1
             except ConnectionResetError:
@@ -802,6 +812,7 @@ class MQSpecFuzzer:
                     compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
                                                "ConnectionResetError", config["compliance_response_path"])
                 self.Fuzzing_Var.counter["connectionreset"] += 1
+                self.Fuzzing_Var.total_protocol_error += 1
                 sock.close()
                 return -1
         else:
@@ -813,6 +824,7 @@ class MQSpecFuzzer:
             if config["fuzzing_setting"]["enable_save_response_to_csv"]:
                 compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
                                            "timeout", config["compliance_response_path"])
+            self.Fuzzing_Var.total_protocol_error += 1
             sock.close()
             return -1
 
@@ -866,6 +878,12 @@ class MQSpecFuzzer:
             print(self.Fuzzing_Var.current_proc.poll())
             return 1
 
+        if self.Fuzzing_Var.total_protocol_error == config["protect_for_overload"]:
+            self.Fuzzing_Var.total_protocol_error = 0
+            self.Fuzzing_Var.current_proc.kill()
+            # 增加额外的休眠时间
+            time.sleep(config["broker_start_delay"])
+            self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
         return 0
 
     # @atexit.register
