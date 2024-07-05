@@ -882,7 +882,7 @@ class MQSpecFuzzer:
             self.Fuzzing_Var.total_protocol_error = 0
             self.Fuzzing_Var.current_proc.kill()
             # 增加额外的休眠时间
-            time.sleep(config["broker_start_delay"])
+            time.sleep(config["time_settings"]["broker_start_delay"])
             self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
         return 0
 
