@@ -179,6 +179,42 @@ def bug_re_for_crash_pcap(broker_cmd="./kmqtt-broker.kexe"):
             proc = start_mqtt_broker(broker_cmd)
 
 
+def bug_re_for_crash_hex(broker_cmd="./kmqtt-broker.kexe"):
+    proc = start_mqtt_broker(broker_cmd)
+    print(proc.poll())
+
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.settimeout(0.1)
+
+    try:
+        s.connect(("127.0.0.1", 1883))
+    except ConnectionRefusedError:
+        print('socket connect fail...retrying')
+
+    # 读取crash_pcap目录下的所有pcap文件，并将数据包内容转为hex
+    dict_path = "./kmqtt_crash"
+    # directory = 'crash_pcap'
+    hex_list = process_directory(dict_path)
+
+    # 发给数据包，并获取broker状态
+    for hex_data in hex_list:
+    # hex_data = "104200044d5154540582878422113835170119012135302232302600046b657931000776616c2f7565312732303438000c7a384c794a58324b4b45577500057465737431"
+    # hex_data = "102700044d5154540502003c0322000a00176d7174746f6f6c732d3664383433636632393534383131"
+        send_and_recv(s, binascii.unhexlify(hex_data))
+
+        # print(proc.poll())
+        # if proc.poll() < 0:
+        #     print("True")
+        #     proc.kill()
+        #     proc = start_mqtt_broker(broker_cmd)
+        # else:
+        #     print("False")
+        #     proc.kill()
+        #     proc = start_mqtt_broker(broker_cmd)
+
+
 if __name__ == "__main__":
     # bug_re_for_dos()
     bug_re_for_crash_pcap()
+    # bug_re_for_crash_hex()
