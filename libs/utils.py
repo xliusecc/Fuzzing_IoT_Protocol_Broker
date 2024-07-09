@@ -44,7 +44,7 @@ def save_as_pcap(raw, path, fuzz_during_time):
         wrpcap("{}.pcap".format(file_name), packet, append=False)
     except Exception:
         with open('{}.txt'.format(file_name), 'w') as f:
-            f.write(raw)
+            f.write(str(raw))
         with open('{}.pcaptxt'.format(file_name), 'w') as f:
             f.write(str(packet))
 

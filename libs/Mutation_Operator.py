@@ -166,7 +166,10 @@ class Mutation_Space:
     def parse_response(self, response_code, response_raw):
         if isinstance(self.current_mutate_var["parameter"], str):
             # 变异为单个参数时才参与解析
-            if response_code == -1:
+            if self.current_mutate_var["event"] == -1:
+                self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"],
+                                            "Decreasing_Energy")
+            elif response_code == -1:
                 self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Decreasing_Energy")
             elif response_raw == b"":
                 self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Increasing_Energy")

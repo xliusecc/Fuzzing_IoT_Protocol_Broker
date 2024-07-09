@@ -47,6 +47,7 @@ class Fuzzing_Var:
         self.this_round_pkt_hex = ""
 
         self.current_pkt_template = []
+        self.error_parse_counter = 0
 
     # def get_fuzzing_during_time(self):
     #     during_time = datetime.datetime.now() - self.start_fuzzing_time
@@ -193,6 +194,11 @@ class MQSpecFuzzer:
 
     @func_set_timeout(20)
     def start_fuzzing(self):
+        # ===============
+        if self.Fuzzing_Var.fuzz_iter_count % 100 == 0:
+            with open(config["error_response_count"], "a") as file:
+                file.write(f"{self.Fuzzing_Var.error_parse_counter}\n")
+        # ===============
         self.terminal_fuzzing_flag = False
         self.Fuzzing_Var.current_pkt_bytearray = ""
         self.Fuzzing_Var.this_round_pkt_hex = ""
@@ -292,7 +298,9 @@ class MQSpecFuzzer:
                 # print(f"{packet_name}: {pkt_bytearray}")
                 response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
                 if self.parameter_mutation_space.current_mutate_var["status"] is True:
-                    self.parameter_mutation_space.parse_response(response_code, self.Fuzzing_Var.current_response_pkt)
+                    parse_code = self.parameter_mutation_space.parse_response(response_code, self.Fuzzing_Var.current_response_pkt)
+                    if parse_code == 1:
+                        self.Fuzzing_Var.error_parse_counter += 1
                 crash_state = self.handel_crash(response_code)
 
                 # ====== begin confirm bug ======
@@ -839,8 +847,6 @@ class MQSpecFuzzer:
             print(self.Fuzzing_Var.current_pkt_bytearray)
 
             fuzz_during_time = self.Fuzzing_Var.get_fuzzing_during_time()
-            save_as_pcap(self.Fuzzing_Var.current_pkt_bytearray, config["crash_pcap_path"], fuzz_during_time)
-
             print('\033[31mlogging crash packet\033[0m')
             log_crash = open(config["crash_log_file"], 'a')
             # now_time = datetime.datetime.now()
@@ -848,6 +854,8 @@ class MQSpecFuzzer:
             log_crash.write('%s\n' % fuzz_during_time)
             log_crash.write('%s\n' % self.Fuzzing_Var.current_pkt_bytearray)
             log_crash.write('%s\n' % self.Fuzzing_Var.this_round_pkt_hex)
+
+            save_as_pcap(self.Fuzzing_Var.current_pkt_bytearray, config["crash_pcap_path"], fuzz_during_time)
             log_crash.close()
 
             self.Fuzzing_Var.crash_count += 1

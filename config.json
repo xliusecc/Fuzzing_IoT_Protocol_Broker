@@ -2,7 +2,7 @@
     "fuzzing_setting": {
         "use_setting": "fuzzing_round",
         "fuzzing_time": 0.1,
-        "fuzzing_round": -1,
+        "fuzzing_round": 10000,
         "enable_save_response_to_csv": false
     },
     "sut-info": {
@@ -23,25 +23,26 @@
         "sequence_mutation_rate" : 0.4,
         "parameter_constraint_mutation_rate": 0.3,
         "parameter_mutator_select_rate": {
-            "single_radamsa_mutator": 0.6,
-            "multiple_radamsa_mutator": 0.3,
-            "add_fields": 0.1
+            "single_radamsa_mutator": 1,
+            "multiple_radamsa_mutator": 0,
+            "add_fields": 0
         }
     },
     "time_settings": {
         "sleep_time": 0.02,
         "timeout_limit": 0.05,
-        "broker_start_delay": 3
+        "broker_start_delay": 5
     },
     "protect_for_overload": 100,
     "init_seeds_file": "./data/seeds.json",
     "mqtt_template_file": "./data/mqtt_v5_template.json",
     "parameter_constraints_json_path": "./parameter_constraint.json",
-    "mqtt_broker_start_cmd": "mosquitto -c /etc/mosquitto/conf.d/mos.conf -p 1883 -v",
+    "mqtt_broker_start_cmd": "/home/wpczoe/Server/emqx/bin/emqx foreground",
     "crash_pcap_path": "./data/crash_pcap/",
     "crash_log_file": "./data/crash/crash.log",
     "dos_pcap_path": "./data/dos_pcap/",
     "dos_log_file": "./data/dos.log",
     "compliance_response_path": "./data/compliance_response/response.csv",
-    "error_response_log": "./data/error_response.log"
+    "error_response_log": "./data/error_response.log",
+    "error_response_count": "./data/error_counter.log"
 }

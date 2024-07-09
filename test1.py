@@ -90,9 +90,11 @@ class BinaryDataGenerator:
 # 创建一个 BinaryDataGenerator 的实例
 generator = BinaryDataGenerator()
 
-print(generator.toBinaryData(0x17, 4, True, 8, 1))
-print(generator.toBinaryData2(0x17, 4, True, "2048"))
-print(generator.toBinaryData3(0x17, 4, True, "2048"))
+# print(generator.toBinaryData(0x17, 4, True, 8, 1))
+# print(generator.toBinaryData2(0x17, 4, True, "2048"))
+# print(generator.toBinaryData3(0x17, 4, True, "2048"))
+
+print(None == 2)
 
 # # 示例 1: 生成带有标识符和长度的二进制数据，value为整数
 # identifier = 0xABCD

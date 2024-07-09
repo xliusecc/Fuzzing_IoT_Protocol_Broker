@@ -260,7 +260,7 @@ class MQTT_Decoder:
         if status_code == 1:
             # 说明出现了无法被解码的响应
             self.compare_error_flag = True
-            return
+            return 1
         if self.parser_initalizer is None:
             self.compare_error_flag = True
             return

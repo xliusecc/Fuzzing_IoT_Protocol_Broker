@@ -150,6 +150,12 @@ def bug_re_for_crash_pcap(broker_cmd="./kmqtt-broker.kexe"):
     proc = start_mqtt_broker(broker_cmd)
     print(proc.poll())
 
+
+    # 读取crash_pcap目录下的所有pcap文件，并将数据包内容转为hex
+    dict_path = "./kmqtt_crash"
+    # directory = 'crash_pcap'
+    hex_list = process_directory(dict_path)
+
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.settimeout(0.1)
@@ -159,16 +165,14 @@ def bug_re_for_crash_pcap(broker_cmd="./kmqtt-broker.kexe"):
     except ConnectionRefusedError:
         print('socket connect fail...retrying')
 
-    # 读取crash_pcap目录下的所有pcap文件，并将数据包内容转为hex
-    dict_path = "./kmqtt_crash"
-    # directory = 'crash_pcap'
-    hex_list = process_directory(dict_path)
-
     # 发给数据包，并获取broker状态
     for hex_data in hex_list:
         send_and_recv(s, binascii.unhexlify(hex_data))
+        # s.close()
+        # time.sleep(3)
 
         print(proc.poll())
+
         if proc.poll() < 0:
             print("True")
             proc.kill()
@@ -177,6 +181,21 @@ def bug_re_for_crash_pcap(broker_cmd="./kmqtt-broker.kexe"):
             print("False")
             proc.kill()
             proc = start_mqtt_broker(broker_cmd)
+
+        # t = proc.poll()
+        # print(t)
+        # if t is None:
+        #     print("False")
+        #     continue
+        # else:
+        #     if t < 0:
+        #         print("True")
+        #         proc.kill()
+        #         proc = start_mqtt_broker(broker_cmd)
+        #     else:
+        #         print("False")
+        #         proc.kill()
+        #         proc = start_mqtt_broker(broker_cmd)
 
 
 def bug_re_for_crash_hex(broker_cmd="./kmqtt-broker.kexe"):

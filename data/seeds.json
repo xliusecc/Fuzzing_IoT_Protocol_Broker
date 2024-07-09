@@ -1,5 +1,5 @@
 {
-    "CONNECT-": [
+    "CONNECT": [
         {
             "UsernameFlag": 1,
             "PasswordFlag": 1,
@@ -12,7 +12,9 @@
             "Password": "testpassword",
             "WillTopic": "/devices/me/state",
             "WillPayload": "i am test",
-            "Willqos": 1
+            "Willqos": 1,
+            "Property": {},
+            "WillProperty": {}
         },
         {
             "CleanStart": 1,
@@ -26,10 +28,12 @@
             "WillPayload": "EGAFGREG",
             "WillTopic": "GFDTDG",
             "Willqos": 0,
-            "WillretainFlag": 0
+            "WillretainFlag": 0,
+            "Property": {},
+            "WillProperty": {}
         }
     ],
-    "CONNECT": [
+    "CONNECT-": [
         {
             "UsernameFlag": 1,
             "PasswordFlag": 1,
