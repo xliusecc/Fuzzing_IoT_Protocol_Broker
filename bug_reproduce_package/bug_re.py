@@ -4,7 +4,7 @@ import select
 import binascii
 import os
 import dpkt
-from libs.utils import start_mqtt_broker
+# from libs.utils import start_mqtt_broker
 
 
 def send_and_recv(sock, pkt, sleep_time=0.02, delay_time=2):
@@ -118,7 +118,8 @@ def is_mqtt(data):
     if len(data) < 2:
         return False
     packet_type = (data[0] & 0xF0) >> 4
-    return packet_type in mqtt_control_packet_types
+    return mqtt_control_packet_types[packet_type]
+    # return packet_type in mqtt_control_packet_types
 
 def pcap_to_mqtt_hex(file_path):
     with open(file_path, 'rb') as f:
@@ -146,56 +147,67 @@ def process_directory(directory):
     return hex_list
 
 
-def bug_re_for_crash_pcap(broker_cmd="./kmqtt-broker.kexe"):
-    proc = start_mqtt_broker(broker_cmd)
-    print(proc.poll())
+def check_sut_status(proc):
+    if proc.poll() < 0:
+        proc.kill()
+        return True
+    else:
+        proc.kill()
+        return False
+
+
+def bug_re_for_crash_pcap(pcap_dict="./kmqtt_crash", broker_cmd="./kmqtt-broker.kexe"):
+    # proc = start_mqtt_broker(broker_cmd)
+    # print(proc.poll())
 
 
     # 读取crash_pcap目录下的所有pcap文件，并将数据包内容转为hex
-    dict_path = "./kmqtt_crash"
+    dict_path = pcap_dict
     # directory = 'crash_pcap'
     hex_list = process_directory(dict_path)
 
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.settimeout(0.1)
-
-    try:
-        s.connect(("127.0.0.1", 1883))
-    except ConnectionRefusedError:
-        print('socket connect fail...retrying')
 
     # 发给数据包，并获取broker状态
     for hex_data in hex_list:
-        send_and_recv(s, binascii.unhexlify(hex_data))
-        # s.close()
-        # time.sleep(3)
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.settimeout(0.1)
 
-        print(proc.poll())
+        try:
+            s.connect(("127.0.0.1", 1883))
+        except ConnectionRefusedError:
+            print('socket connect fail...retrying')
 
-        if proc.poll() < 0:
-            print("True")
-            proc.kill()
-            proc = start_mqtt_broker(broker_cmd)
+        # 判断是什么类型的数据包
+        if len(hex_data) < 2:
+            continue
+
+        packet_type = (int(hex_data[0], 16) & 0xF0) >> 4
+
+        if packet_type == 1:
+            # CONNECT pkt
+            send_and_recv(s, binascii.unhexlify(hex_data))
         else:
-            print("False")
-            proc.kill()
-            proc = start_mqtt_broker(broker_cmd)
+            # 先发送一个正常的CONNECT pkt
+            send_and_recv(s, binascii.unhexlify("107600044d51545405d695f4301701225ef026000c77365858696b52535571586d001535766249704d766945744844465a6b4c4444565861275846d83e000566616b65310000112f646576696365732f6d652f737461746500096920616d207465737400057465737431000c7465737470617373776f7264"))
 
-        # t = proc.poll()
-        # print(t)
-        # if t is None:
-        #     print("False")
-        #     continue
+            send_and_recv(s, binascii.unhexlify(hex_data))
+
+        s.close()
+
+        # # 判断broker是否崩溃
+        # if check_sut_status(proc):
+        #     # 将复现结果写入csv文件
+        #     # 第一列为数据包类型，第二列为数据包内内容，第二列为复现结果
+        #     with open(dict_path+"result.csv", "w") as f:
+        #         for hex_d in hex_list:
+        #             f.write(packet_type + ", " + hex_d + ", True\n")
         # else:
-        #     if t < 0:
-        #         print("True")
-        #         proc.kill()
-        #         proc = start_mqtt_broker(broker_cmd)
-        #     else:
-        #         print("False")
-        #         proc.kill()
-        #         proc = start_mqtt_broker(broker_cmd)
+        #     with open(dict_path+"result.csv", "w") as f:
+        #         for hex_d in hex_list:
+        #             f.write(packet_type + ", " + hex_d + ", False\n")
+
+
 
 
 def bug_re_for_crash_hex(broker_cmd="./kmqtt-broker.kexe"):
@@ -218,10 +230,50 @@ def bug_re_for_crash_hex(broker_cmd="./kmqtt-broker.kexe"):
 
     # 发给数据包，并获取broker状态
     for hex_data in hex_list:
-    # hex_data = "104200044d5154540582878422113835170119012135302232302600046b657931000776616c2f7565312732303438000c7a384c794a58324b4b45577500057465737431"
-    # hex_data = "102700044d5154540502003c0322000a00176d7174746f6f6c732d3664383433636632393534383131"
-        send_and_recv(s, binascii.unhexlify(hex_data))
+        # 判断是什么类型的数据包
+        if len(hex_data) < 2:
+            continue
 
+        packet_type = (int(hex_data[0], 16) & 0xF0) >> 4
+
+        # if packet_type == 1:
+        #     print("CONNECT")
+        # elif packet_type == 2:
+        #     print("CONNACK")
+        # elif packet_type == 3:
+        #     print("PUBLISH")
+        # elif packet_type == 4:
+        #     print("PUBACK")
+        # elif packet_type == 5:
+        #     print("PUBREC")
+        # elif packet_type == 6:
+        #     print("PUBREL")
+        # elif packet_type == 7:
+        #     print("PUBCOMP")
+        # elif packet_type == 8:
+        #     print("SUBSCRIBE")
+        # elif packet_type == 9:
+        #     print("SUBACK")
+        # elif packet_type == 10:
+        #     print("UNSUBSCRIBE")
+        # elif packet_type == 11:
+        #     print("UNSUBACK")
+        # elif packet_type == 12:
+        #     print("PINGREQ")
+        # elif packet_type == 13:
+        #     print("PINGRESP")
+        # elif packet_type == 14:
+        #     print("DISCONNECT")
+        # else:
+        #     print("Unknown")
+
+        if packet_type == 1:
+            # CONNECT pkt
+            send_and_recv(s, binascii.unhexlify(hex_data))
+        else:
+            # 先发送一个正常的CONNECT pkt
+            send_and_recv(s, binascii.unhexlify("104d51545404020000000000"))
+            send_and_recv(s, binascii.unhexlify(hex_data))
         # print(proc.poll())
         # if proc.poll() < 0:
         #     print("True")
