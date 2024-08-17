@@ -7,8 +7,8 @@ Instruction.
     "RAW": "",
     "Parameter": [
         {
-            "Pre-Condition": [{"PacketName": "", "ParameterName": "", "Property": "", "Constrain": []}],
-            "Specification": [{"PacketName": "", "ParameterName": "", "Property": "", "Constrain": []}]
+            "Pre-Condition": [{"PacketName": "", "ParameterName": "", "Property": "", "constraint": []}],
+            "Specification": [{"PacketName": "", "ParameterName": "", "Property": "", "constraint": []}]
         },
         {}
     ]
@@ -17,14 +17,14 @@ Instruction.
 {
     "RAW": "",
     "Sequence": [
-        {"Object": "", "PacketInfo": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "Constrain": []}, "Qos":"", "Action": ""},
+        {"Object": "", "PacketInfo": {"PacketName": "", "PacketIndex": int(), "ParameterName": "", "Property": "", "constraint": []}, "Qos":"", "Action": ""},
         {}
     ]
 }
 
 - The above Specification Parse Structure is an incomplete form. In general, "RAW" stands for the original specification string; "Parameter"/"Sequence" represents the Specification Parse Structure of the converted constraint parameter and the Specification Parse Structure of the converted constraint packet interaction sequence, respectively..
     - For the Specification Parse Structure with "Parameter", its must follow these rules:
-        - The JSON object that represents the final conversion result contains two keys "Pre-Condition" (optional) and "Specification", and the value corresponding to each key is an array that can contain one or several JSON objects. For the constraints related to the packet, each JSON object can contain the following keys: ParameterName (indicating the parameter name corresponding to the constraint in the packet), Property (expressing the type of the constraint), Constrain (the specific value of the constraint). 
+        - The JSON object that represents the final conversion result contains two keys "Pre-Condition" (optional) and "Specification", and the value corresponding to each key is an array that can contain one or several JSON objects. For the constraints related to the packet, each JSON object can contain the following keys: ParameterName (indicating the parameter name corresponding to the constraint in the packet), Property (expressing the type of the constraint), constraint (the specific value of the constraint). 
             - Pre-Condition indicates the pre-condition required in the protocol assertion (optional), and Specification indicates the specific constraint requirements under the pre-condition (if a pre-condition exists).
             - ParameterName denotes the name of the parameter corresponding to the constraint, and the optional value follows the conversion definition below(The Parameter Name and Packet Name Conversion Definition, which declares what strings should be used by the Specification Parse Structure to refer to a specific parameter when that parameter name is covered by the Specification during the conversion process. For cases where the parameter name is not covered by the following description, you can follow a similar rule to automatically create strings to refer to the parameters, but note that all parameters should be referred to with the same string.):
                 - The parameter names contained in the "CONNECT" packet: "UsernameFlag", "PasswordFlag", "WillretainFlag", "WillFlag", "CleanStart", "Reserved", "ClientId", "WillTopic", "WillPayload", "Willqos", "Username", "Password", "Session_Expiry_Interval", "Receive_Maximum", "Maximum_Packet_Size", "Topic_Alias_Maximum", "Request_Response_Information", "Request_Problem_Information", "User_Property", "Authentication_Method", "Authentication_Data"
@@ -43,24 +43,24 @@ Instruction.
                 - Every packet contained "FixedHeader", "Reserved_Bits", "Properties" and "ALL" four parameters. (Properties indicates that this specification covers all Property fields. ALL means that this Specification is for all parameters.)
                 - PacketName could be "ALL" when the specification is not related to a specific packet.
             - Property indicates the type of constraint corresponding to the parameter, the available values are: Value (optional value or value constraint), Length (length-related constraint), Status (indicates whether the parameter should be set or not), Encoding (Character Encoding), Relation (Relationship to other parameter values of other packets), Length-Relation (Length of current parameter value in relation to other parameter values of other packets).
-            - Constraint denotes a specific value constraint.
-                - When the value of Property is Value, the value of Constrain is a binary array, the first element of the array is the constraint symbol (=, !=, >, <, etc), the second element of the array is the constraint value, which is usually a number(sometimes it also could be a ParameterName), and when there are multiple candidate values for the constraint, the constraint value can be represented as an array, which can contain multiple candidate values;
+            - constraint denotes a specific value constraint.
+                - When the value of Property is Value, the value of constraint is a binary array, the first element of the array is the constraint symbol (=, !=, >, <, etc), the second element of the array is the constraint value, which is usually a number(sometimes it also could be a ParameterName), and when there are multiple candidate values for the constraint, the constraint value can be represented as an array, which can contain multiple candidate values;
                     - if the constraints are wildcard characters, the conversion constraints should be converted to ["WC", ["#", "/", "+", "$"]] or ["!WC", ["#", "/", "+", "$"]], where "WC" means include wildcard characters and "!WC" means not include wildcard characters. "/" is Topic level separator, "+" is single-level wildcard, "#" is multi-level wildcard, Topics beginning with "$".
                     - in the case where the value constraint is null, the constraint can be converted to ["=", "Null"]; in the case where the value constraint is unused, the constraint can be converted to ["=", "Unused"]
                     - for Bits level requirements, the converted constraint values are expressed as: ["Bits", []], where the bit values required by the Specification are filled in within the second element of the array, respectively.
-                    - if the Specification specifies that the field takes values within(not within) certain character ranges, Constraint can be expressed as ["in", "characters"](["not in", "characters"]).
-                    - if the Specification require the payload start with a string, Constraint can be expressed as ["start", "string"].
-                    - if the Specification require the payload is a string which is not be used, Constraint can be expressed as "New".
+                    - if the Specification specifies that the field takes values within(not within) certain character ranges, constraint can be expressed as ["in", "characters"](["not in", "characters"]).
+                    - if the Specification require the payload start with a string, constraint can be expressed as ["start", "string"].
+                    - if the Specification require the payload is a string which is not be used, constraint can be expressed as "New".
                 - When the value of Property is Length, the representation is similar to Value;
-                - When the value of Property is Status, if conversion object is ParameterName, the value of Constraint is constrained to be "SET", "UNSET" and "ERROR" for ParameterName, respectively, which indicates whether the corresponding parameter should exist or compliance with the specification; if operating object is PacketName, the value of Constraint is constrained to be "Acknowledged" or "Unacknowledged", respectively, which indicates whether the corresponding Packet successful acknowledged;
-                - When the value of Property is Encoding, the value of Constraint is constrained to be "UTF-8"
-                - When the value of Property is Relation, the value of Constraint is constrained to be ["=", ["PacketName", "ParameterName"]].This means that there is a Packet currently being processed that has the same parameter as the value of the packet-parameter name corresponding to the constraint value. Similarly, the constraint symbols can be >, >=, <, ! =, etc.
+                - When the value of Property is Status, if conversion object is ParameterName, the value of constraint is constrainted to be "SET", "UNSET" and "ERROR" for ParameterName, respectively, which indicates whether the corresponding parameter should exist or compliance with the specification; if operating object is PacketName, the value of constraint is constrainted to be "Acknowledged" or "Unacknowledged", respectively, which indicates whether the corresponding Packet successful acknowledged;
+                - When the value of Property is Encoding, the value of constraint is constrainted to be "UTF-8"
+                - When the value of Property is Relation, the value of constraint is constrainted to be ["=", ["PacketName", "ParameterName"]].This means that there is a Packet currently being processed that has the same parameter as the value of the packet-parameter name corresponding to the constraint value. Similarly, the constraint symbols can be >, >=, <, ! =, etc.
 
     - For the Specification Parse Structure with "Sequence", its must follow these rules:
         - For constraints related to packet sequences or server-side responses ("CLIENT-SERVER"), each JSON object can contain the following keys: Packet, Object, Action.
         - Object indicates the object of constraint, if the value is "Client", it means that the object of constraint is client side (i.e. constraints related to sending or encoding packets); if the value is "Server", it means that the object of constraint is server side (i.e. constraints related to the response of server side).
-        - PacketSequence represents the sequence of packets for the constraint, the value is an array with the order of the array representing the order in which the packets are constrained to be sent, and the value of the element within the array is the packet name. This key is usually found when the Object value is Client.
-        - PacketInfo describe the data information. Its value is a JSON object containing specific information of the data packet same as "Parameter". The JSON object contains the data packet name (PacketName), the position information of the data packet in the entire sending sequence (PacketIndex), the parameter name specified in the data packet (ParameterName), the parameter correspondence, the constraint type (Property) and the parameter-specific constraint information (Constraint).
+        - PacketSequence represents the sequence of packets for the constraint, the value is an array with the order of the array representing the order in which the packets are constrainted to be sent, and the value of the element within the array is the packet name. This key is usually found when the Object value is Client.
+        - PacketInfo describe the data information. Its value is a JSON object containing specific information of the data packet same as "Parameter". The JSON object contains the data packet name (PacketName), the position information of the data packet in the entire sending sequence (PacketIndex), the parameter name specified in the data packet (ParameterName), the parameter correspondence, the constraint type (Property) and the parameter-specific constraint information (constraint).
         - Qos represents the level of Qos explicitly asserted or implicitly expressed in the Specification. When the specification involves protocol interactions completely unrelated to a specific Qos level, "Any" may be used, otherwise the specific Qos level specified in the protocol is used.
         - Action represents client-side or server-side behaviour.
             - If the protocol requires a packet to be sent, the value of Action is "SendingPacket", which usually appears in conjunction with "PacketInfo" to indicate the specific name and constraints of the packet being sent.
@@ -93,15 +93,15 @@ Conversion Result:
     "Parameter": [
         {
             "Pre-Condition": [],
-            "Specification": [{"PacketName": "PUBLISH", "ParameterName": "Topic", "Property": "Length", "Constrain": [">=", 1]}]
+            "Specification": [{"PacketName": "PUBLISH", "ParameterName": "Topic", "Property": "Length", "constraint": [">=", 1]}]
         },
         {
             "Pre-Condition": [],
-            "Specification": [{"PacketName": "SUBSCRIBE", "ParameterName": "Topic", "Property": "Length", "Constrain": [">=", 1]}]
+            "Specification": [{"PacketName": "SUBSCRIBE", "ParameterName": "Topic", "Property": "Length", "constraint": [">=", 1]}]
         },
         {
             "Pre-Condition": [],
-            "Specification": [{"PacketName": "UNSUBSCRIBE", "ParameterName": "Topic", "Property": "Length", "Constrain": [">=", 1]}]
+            "Specification": [{"PacketName": "UNSUBSCRIBE", "ParameterName": "Topic", "Property": "Length", "constraint": [">=", 1]}]
         }
     ]
 },
@@ -109,12 +109,12 @@ Conversion Result:
     "RAW": "If the Will Flag is set to 1, the value of Will QoS can be 0 (0x00), 1 (0x01), or 2 (0x02). It MUST NOT be 3 (0x03).",
     "Parameter": [
         {
-            "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "WillFlag", "Property": "Value", "Constrain": ["=", 1]}],
-            "Specification": [{"PacketName": "CONNECT", "ParameterName": "Willqos", "Property": "Value", "Constrain": ["=", [0, 1, 2]]}]
+            "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "WillFlag", "Property": "Value", "constraint": ["=", 1]}],
+            "Specification": [{"PacketName": "CONNECT", "ParameterName": "Willqos", "Property": "Value", "constraint": ["=", [0, 1, 2]]}]
         },
         {
-            "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "WillFlag", "Property": "Value", "Constrain": ["=", 1]}],
-            "Specification": [{"PacketName": "CONNECT", "ParameterName": "Willqos", "Property": "Value", "Constrain": ["!=", 3]}]
+            "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "WillFlag", "Property": "Value", "constraint": ["=", 1]}],
+            "Specification": [{"PacketName": "CONNECT", "ParameterName": "Willqos", "Property": "Value", "constraint": ["!=", 3]}]
         }
     ]
 },
@@ -122,8 +122,8 @@ Conversion Result:
     "RAW": "If the Password Flag is set to 1, a password MUST be present in the payload.",
     "Parameter": [
         {
-            "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "PasswordFlag", "Property": "Value", "Constrain": ["=", 1]}],
-            "Specification": [{"PacketName": "CONNECT", "ParameterName": "Password", "Property": "Status", "Constrain": "SET"}]
+            "Pre-Condition": [{"PacketName": "CONNECT", "ParameterName": "PasswordFlag", "Property": "Value", "constraint": ["=", 1]}],
+            "Specification": [{"PacketName": "CONNECT", "ParameterName": "Password", "Property": "Status", "constraint": "SET"}]
         }
     ]
 },
@@ -144,9 +144,9 @@ Conversion Result:
 {
     "RAW": "In the QoS 2 delivery protocol, the sender MUST send a PUBREL packet when it receives a PUBREC packet from the receiver with a Reason Code value less than 0x80. This PUBREL packet MUST contain the same Packet Identifier as the original PUBLISH packet.",
     "Sequence": [     
-            {"Object": "Client", "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Qos", "Property":"Value", "Constraint":["=", 2]}, "Qos": 2, "Action": "SendingPacket"},
-            {"Object": "Server", "PacketInfo": {"PacketName": "PUBREC", "ParameterName": "Reason_Code", "Property":"Value", "Constraint":["<=", "0x80"]}, "Qos": 2, "Action": "SendingPacket"},
-            {"Object": "Client", "PacketInfo": {"PacketName": "PUBREL", "ParameterName": "Packet_Identifier", "Property":"Relation", "Constraint": ["=", ["PUBLISH", "Packet_Identifier"]}, "Qos": 2, Action": "SendingPacket"}
+            {"Object": "Client", "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Qos", "Property":"Value", "constraint":["=", 2]}, "Qos": 2, "Action": "SendingPacket"},
+            {"Object": "Server", "PacketInfo": {"PacketName": "PUBREC", "ParameterName": "Reason_Code", "Property":"Value", "constraint":["<=", "0x80"]}, "Qos": 2, "Action": "SendingPacket"},
+            {"Object": "Client", "PacketInfo": {"PacketName": "PUBREL", "ParameterName": "Packet_Identifier", "Property":"Relation", "constraint": ["=", ["PUBLISH", "Packet_Identifier"]}, "Qos": 2, Action": "SendingPacket"}
     ]
 },
 {
@@ -175,7 +175,7 @@ Conversion Result:
     "Sequence": [
         {
             "Object": "Client",
-            "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Qos", "Property": "Value", "Constraint": ["=", 1]},
+            "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Qos", "Property": "Value", "constraint": ["=", 1]},
             "Qos": 1,
             "Action": "SendingPacket"
         },
@@ -198,13 +198,13 @@ Conversion Result:
         },
         {
             "Object": "Server",
-            "PacketInfo": {"PacketName": "CONNACK", "ParameterName": "Maximum_Qos", "Property": "Status", "Constraint": "SET"},
+            "PacketInfo": {"PacketName": "CONNACK", "ParameterName": "Maximum_Qos", "Property": "Status", "constraint": "SET"},
             "Qos": "Any",
             "Action": "SendingPacket"
         },
         {
             "Object": "Client",
-            "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Value", "Constraint": ["<=", "Maximum_Qos"]},
+            "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Value", "constraint": ["<=", "Maximum_Qos"]},
             "Qos": "Any",
             "Action": "SendingPacket"
         }
@@ -225,7 +225,7 @@ Conversion Result:
                 "PacketName": "PUBREC",
                 "ParameterName": "Reason_Code",
                 "Property": "Value",
-                "Constraint": [">=", "0x80"]
+                "constraint": [">=", "0x80"]
             },
             "Qos": 2,
             "Action": "SendingPacket"
@@ -236,7 +236,7 @@ Conversion Result:
                 "PacketName": "PUBLISH",
                 "ParameterName": "Packet_Identifier",
                 "Property": "Relation",
-                "Constraint": ["=", ["PUBREC", "Packet_Identifier"]]
+                "constraint": ["=", ["PUBREC", "Packet_Identifier"]]
             },
             "Qos": 2,
             "Action": "NewProcess"
@@ -254,7 +254,7 @@ Conversion Result:
         },
         {
             "Object": "Server",
-            "PacketInfo": {"PacketName": "PUBCOMP", "ParameterName": "Packet_Identifier", "Property": "Relation", "Constraint": ["=", ["PUBREL", "Packet_Identifier"]]},
+            "PacketInfo": {"PacketName": "PUBCOMP", "ParameterName": "Packet_Identifier", "Property": "Relation", "constraint": ["=", ["PUBREL", "Packet_Identifier"]]},
             "Qos": 2,
             "Action": "SendingPacket"
         }

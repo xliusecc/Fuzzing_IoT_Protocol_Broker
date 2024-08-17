@@ -4,6 +4,8 @@ import select
 import binascii
 import os
 import dpkt
+import re
+import subprocess
 # from libs.utils import start_mqtt_broker
 
 
@@ -61,6 +63,87 @@ def send_and_recv(sock, pkt, sleep_time=0.02, delay_time=2):
         # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
         sock.close()
         return -1
+
+
+def extract_hex_strings(file_path):
+    hex_strings = []
+
+    with open(file_path, 'r', encoding='utf-8') as file:
+        lines = file.readlines()
+
+        i = 0
+        while i < len(lines):
+            # Skip the timestamp line
+            if lines[i].strip().isdigit():
+                i += 1
+
+            # Skip the bytearray string line
+            if lines[i].strip().startswith("b'") and lines[i].strip().endswith("'"):
+                i += 1
+
+            # Extract the hex string
+            if lines[i].strip().startswith("10") and len(lines[i].strip()) % 2 == 0:
+                hex_strings.append(lines[i].strip())
+
+            i += 1
+
+    return hex_strings
+
+
+def decode_mqtt_packets(hex_data):
+    data = bytes.fromhex(hex_data)
+    packets = []
+    i = 0
+    while i < len(data):
+        # 第一个字节是固定头，包含数据包类型和标志位
+        packet_type = data[i] >> 4
+        # 接下来的字节是剩余长度
+        remaining_length, remaining_length_size = decode_remaining_length(data[i+1:])
+        # 计算数据包的总长度
+        packet_length = 1 + remaining_length_size + remaining_length
+        # 提取数据包
+        packet = data[i:i+packet_length]
+        packets.append(packet.hex())
+        # 移动到下一个数据包
+        i += packet_length
+    return packets
+
+
+def decode_remaining_length(data):
+    multiplier = 1
+    value = 0
+    index = 0
+    while True:
+        byte = data[index]
+        value += (byte & 127) * multiplier
+        if (byte & 128) == 0:
+            break
+        multiplier *= 128
+        index += 1
+    return value, index + 1
+
+
+def start_mqtt_broker(broker_exe):
+    try:
+        proc = subprocess.Popen(broker_exe.split(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        print(proc)
+        print("Waiting for broker to start")
+        time.sleep(5)
+        while True:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            try:
+                s.connect(('127.0.0.1', 1883))
+                s.close()
+                print('start success')
+                break
+            except ConnectionRefusedError:
+                time.sleep(0.5)
+                print("trying...")
+        return proc
+
+    except FileNotFoundError:
+        print("The mqtt broker command/location you provided does not exist.")
+        exit()
 
 
 def bug_re_for_dos(broker_cmd="mosquitto -c /etc/mosquitto/conf.d/mos.conf -p 1883"):
@@ -148,6 +231,11 @@ def process_directory(directory):
 
 
 def check_sut_status(proc):
+    print(proc.poll())
+    if proc.poll() is None:
+        proc.kill()
+        return False
+
     if proc.poll() < 0:
         proc.kill()
         return True
@@ -208,6 +296,138 @@ def bug_re_for_crash_pcap(pcap_dict="./kmqtt_crash", broker_cmd="./kmqtt-broker.
         #             f.write(packet_type + ", " + hex_d + ", False\n")
 
 
+def bug_re_for_crash_log(file_path, is_spilit=False):
+    # proc = start_mqtt_broker(broker_cmd)
+    # print(proc.poll())
+
+    # 从log中提取hex数据包
+    hex_list = extract_hex_strings(file_path)
+
+    # if is_spilit:
+    #     # 拆分每一行的hex数据包
+    #     for sequence_index in range(len(hex_list)):
+    #         hex_list[sequence_index] = decode_mqtt_packets(hex_list[sequence_index])
+
+    # 发给数据包，并获取broker状态
+    for hex_data in hex_list:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.settimeout(0.1)
+
+        try:
+            s.connect(("127.0.0.1", 1883))
+        except ConnectionRefusedError:
+            print('socket connect fail...retrying')
+
+        # # 判断是什么类型的数据包
+        # if len(hex_data) < 2:
+        #     continue
+        #
+        # packet_type = (int(hex_data[0], 16) & 0xF0) >> 4
+        #
+        # if packet_type == 1:
+        #     # CONNECT pkt
+        #     send_and_recv(s, binascii.unhexlify(hex_data))
+        # else:
+        #     # 先发送一个正常的CONNECT pkt
+        #     send_and_recv(s, binascii.unhexlify("107600044d51545405d695f4301701225ef026000c77365858696b52535571586d001535766249704d766945744844465a6b4c4444565861275846d83e000566616b65310000112f646576696365732f6d652f737461746500096920616d207465737400057465737431000c7465737470617373776f7264"))
+
+        send_and_recv(s, binascii.unhexlify(hex_data))
+
+        s.close()
+
+        # # 判断broker是否崩溃
+        # if check_sut_status(proc):
+        #     # 将复现结果写入csv文件
+        #     # 第一列为数据包类型，第二列为数据包内内容，第二列为复现结果
+        #     with open(dict_path+"result.csv", "w") as f:
+        #         for hex_d in hex_list:
+        #             f.write(packet_type + ", " + hex_d + ", True\n")
+        # else:
+        #     with open(dict_path+"result.csv", "w") as f:
+        #         for hex_d in hex_list:
+        #             f.write(packet_type + ", " + hex_d + ", False\n")
+
+
+def bug_re_for_crash_hex_sequence(pkt_hex):
+    # 发给数据包，并获取broker状态
+    # for hex_sequence in hex_list:
+        # proc = start_mqtt_broker(broker_cmd)
+        # print(proc.poll())
+
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.settimeout(0.1)
+
+    try:
+        s.connect(("127.0.0.1", 1883))
+    except ConnectionRefusedError:
+        print('socket connect fail...retrying')
+
+
+    hex_sequence = decode_mqtt_packets(pkt_hex)
+    for hex_data in hex_sequence:
+        send_and_recv(s, binascii.unhexlify(hex_data))
+    s.close()
+
+    # # 判断broker是否崩溃
+    # if check_sut_status(proc):
+    #     # 将复现结果写入csv文件
+    #     # 第一列为数据包类型，第二列为数据包内内容，第二列为复现结果
+    #     with open(dict_path+"result.csv", "w") as f:
+    #         for hex_d in hex_list:
+    #             # 将hex_d转换回str
+    #             # hex_d = ''.join(hex_d)
+    #             f.write(''.join(hex_d) + ", True\n")
+
+    # time.sleep(1)
+
+
+
+def bug_re_for_crash_log_split(dict_path, broker_cmd="./kmqtt-broker.kexe"):
+    # for i in range(10):
+    # 从log中提取hex数据包
+    hex_list = extract_hex_strings(dict_path + "crash.log")
+
+    # 拆分每一行的hex数据包
+    for sequence_index in range(len(hex_list)):
+        # print(hex_list[sequence_index])
+        # try:
+        #     hex_list[sequence_index] = decode_mqtt_packets(hex_list[sequence_index])
+        # except:
+        #     print(f"decode error: {hex_list[sequence_index]}")
+        try:
+            hex_sequence = decode_mqtt_packets(hex_list[sequence_index])
+        except:
+            hex_sequence = [hex_list[sequence_index]]
+        # 发给数据包，并获取broker状态
+        # for hex_sequence in hex_list:
+        proc = start_mqtt_broker(broker_cmd)
+        print(proc.poll())
+
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.settimeout(0.1)
+
+        try:
+            s.connect(("127.0.0.1", 1883))
+        except ConnectionRefusedError:
+            print('socket connect fail...retrying')
+
+        for hex_data in hex_sequence:
+            send_and_recv(s, binascii.unhexlify(hex_data))
+        s.close()
+
+        # 判断broker是否崩溃
+        if check_sut_status(proc):
+            # 将复现结果写入csv文件
+            # 第一列为数据包类型，第二列为数据包内内容，第二列为复现结果
+            with open(dict_path+f"result.csv", "a") as f:
+                    f.write(hex_list[sequence_index] + "\n")
+
+        time.sleep(1)
+
+        # time.sleep(10)
 
 
 def bug_re_for_crash_hex(broker_cmd="./kmqtt-broker.kexe"):
@@ -287,5 +507,15 @@ def bug_re_for_crash_hex(broker_cmd="./kmqtt-broker.kexe"):
 
 if __name__ == "__main__":
     # bug_re_for_dos()
-    bug_re_for_crash_pcap()
+    # bug_re_for_crash_pcap()
     # bug_re_for_crash_hex()
+    bug_re_for_crash_log_split("./vernemq/crash/", "vernemq start")
+    # file_path = 'crash.log'
+    # hex_strings = extract_hex_strings(file_path)
+    #
+    # print(hex_strings)
+    # hex_data = "102e00044d51545405c2478c00000c544a5267794164353763793700057465737431000c7465737470617373776f7264826f4054020b0100326d795f746f7069632d2d2d3132393737323433323731313939323338323336363030323438353933333732393138373732380000326d795f746f7069632d2d2d31323937373234333237313139393233383233363630303234383539333337323931383737323800"
+    # bug_re_for_crash_hex_sequence(hex_data)
+    # packets = decode_mqtt_packets(hex_data)
+    # for packet in packets:
+    #     print(packet)

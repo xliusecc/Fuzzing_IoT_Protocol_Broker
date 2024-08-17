@@ -186,6 +186,7 @@ class MQTT_Decoder:
             status_code = self.handle_network_response()
         except FunctionTimedOut:
             status_code = 1
+            print("timeout")
         except Exception as e:
             self.compare_error_flag = True
             print(f"Unexpected error: {e}")

@@ -3,5 +3,5 @@
   <component name="Black">
     <option name="sdkName" value="Python 3.10 (scapy25)" />
   </component>
-  <component name="ProjectRootManager" version="2" project-jdk-name="Fuzzing_IoT_Protocol_Broker" project-jdk-type="Python SDK" />
+  <component name="ProjectRootManager" version="2" project-jdk-name="scapy25" project-jdk-type="Python SDK" />
 </project>
