@@ -283,14 +283,7 @@ class MQSpecFuzzer:
                     else:
                         pprint(self.current_seed_template)
                         exit(f"binascii.unhexlify(pkt) error: {pkt}")
-                    # # constraint -> compliance -> pakcetinfo -> packetname
-                    # response_constraint["Mode"] = "compliance"
-                    # response_constraint["PacketInfo"] = response_constraint["PacketInfo"]["PacketName"]
-                    # pkt = self.gain_packet(pkt_constraint, None)
-                    # pkt_bytearray = binascii.unhexlify(pkt)
-                # print(f"{packet_name}: {pkt_bytearray}")
-                # pkt_bytearray = bytearray.fromhex(pkt)
-                # pkt_bytearray = b'\x10D\x00\x04MQTT\x04\xd6\x0be\x00\x05fake1\x00\x11/devices/me/state\x00\ti am test\x00\x05test1\x00\x0ctestpassword'
+
                 self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
                 self.Fuzzing_Var.current_pkt_hex = pkt
                 self.Fuzzing_Var.this_round_pkt_hex += pkt
@@ -303,18 +296,18 @@ class MQSpecFuzzer:
                         self.Fuzzing_Var.error_parse_counter += 1
                 crash_state = self.handel_crash(response_code)
 
-                # ====== begin confirm bug ======
-                confirm_result = self.confirm_bug(packet_name, self.current_seed_template)
-                if confirm_result is not None:
-                    if confirm_result == "CVE-2021-41039":
-                        pkt_constraint["Property"] = len(pkt_constraint["Property"])
-                    with open("./cve_re.log", "a") as c:
-                        c.write(f"cve_num: {confirm_result} \ntrigger_seconds: {self.Fuzzing_Var.get_fuzzing_during_time()}\nseed: {self.current_seed_template} \n")
-                        c.close()
-                if len(self.cve_num_set) == 4:
-                    self.safe_exit()
-                    exit("cve down!")
-                # ====== end confirm bug ======
+                # # ====== begin confirm bug ======
+                # confirm_result = self.confirm_bug(packet_name, self.current_seed_template)
+                # if confirm_result is not None:
+                #     if confirm_result == "CVE-2021-41039":
+                #         pkt_constraint["Property"] = len(pkt_constraint["Property"])
+                #     with open("./cve_re.log", "a") as c:
+                #         c.write(f"cve_num: {confirm_result} \ntrigger_seconds: {self.Fuzzing_Var.get_fuzzing_during_time()}\nseed: {self.current_seed_template} \n")
+                #         c.close()
+                # if len(self.cve_num_set) == 4:
+                #     self.safe_exit()
+                #     exit("cve down!")
+                # # ====== end confirm bug ======
 
                 # 没有发生crash，解析数据包
                 if crash_state == 0 and response_code == 0 and response_constraint is not None:

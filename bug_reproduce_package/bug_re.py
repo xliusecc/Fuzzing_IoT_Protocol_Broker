@@ -6,6 +6,10 @@ import os
 import dpkt
 import re
 import subprocess
+
+from scapy.layers.inet import IP, TCP
+from scapy.layers.l2 import Ether
+from scapy.all import *
 # from libs.utils import start_mqtt_broker
 
 
@@ -63,6 +67,24 @@ def send_and_recv(sock, pkt, sleep_time=0.02, delay_time=2):
         # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
         sock.close()
         return -1
+
+
+def save_as_pcap(raw, path, pcap_index):
+
+    file_name = path + pcap_index
+
+    # 创建pcap数据包
+    # mqtt_binary = bytes.fromhex(raw)
+    packet = Ether() / IP() / TCP(sport=1883, dport=12345, flags="P") / Raw(load=raw)
+
+    # 写入pcap文件
+    try:
+        wrpcap("{}.pcap".format(file_name), packet, append=False)
+    except Exception:
+        with open('{}.txt'.format(file_name), 'w') as f:
+            f.write(str(raw))
+        with open('{}.pcaptxt'.format(file_name), 'w') as f:
+            f.write(str(packet))
 
 
 def extract_hex_strings(file_path):
@@ -383,7 +405,6 @@ def bug_re_for_crash_hex_sequence(pkt_hex):
     # time.sleep(1)
 
 
-
 def bug_re_for_crash_log_split(dict_path, broker_cmd="./kmqtt-broker.kexe"):
     # for i in range(10):
     # 从log中提取hex数据包
@@ -415,6 +436,7 @@ def bug_re_for_crash_log_split(dict_path, broker_cmd="./kmqtt-broker.kexe"):
             print('socket connect fail...retrying')
 
         for hex_data in hex_sequence:
+            print(hex_data)
             send_and_recv(s, binascii.unhexlify(hex_data))
         s.close()
 
@@ -456,37 +478,6 @@ def bug_re_for_crash_hex(broker_cmd="./kmqtt-broker.kexe"):
 
         packet_type = (int(hex_data[0], 16) & 0xF0) >> 4
 
-        # if packet_type == 1:
-        #     print("CONNECT")
-        # elif packet_type == 2:
-        #     print("CONNACK")
-        # elif packet_type == 3:
-        #     print("PUBLISH")
-        # elif packet_type == 4:
-        #     print("PUBACK")
-        # elif packet_type == 5:
-        #     print("PUBREC")
-        # elif packet_type == 6:
-        #     print("PUBREL")
-        # elif packet_type == 7:
-        #     print("PUBCOMP")
-        # elif packet_type == 8:
-        #     print("SUBSCRIBE")
-        # elif packet_type == 9:
-        #     print("SUBACK")
-        # elif packet_type == 10:
-        #     print("UNSUBSCRIBE")
-        # elif packet_type == 11:
-        #     print("UNSUBACK")
-        # elif packet_type == 12:
-        #     print("PINGREQ")
-        # elif packet_type == 13:
-        #     print("PINGRESP")
-        # elif packet_type == 14:
-        #     print("DISCONNECT")
-        # else:
-        #     print("Unknown")
-
         if packet_type == 1:
             # CONNECT pkt
             send_and_recv(s, binascii.unhexlify(hex_data))
@@ -505,11 +496,84 @@ def bug_re_for_crash_hex(broker_cmd="./kmqtt-broker.kexe"):
         #     proc = start_mqtt_broker(broker_cmd)
 
 
+def convert_hexlog_to_pcap(path):
+    hex_list = extract_hex_strings(path + "crash.log")
+    for sequence_index in range(len(hex_list)):
+        hex_data = hex_list[sequence_index]
+        save_as_pcap(hex_data, path, f"{sequence_index}")
+    #     try:
+    #         hex_sequence = decode_mqtt_packets(hex_list[sequence_index])
+    #     except:
+    #         hex_sequence = [hex_list[sequence_index]]
+
+
+def bug_re_for_crash_hex_sequence_log(dict_path, broker_cmd="./kmqtt-broker.kexe"):
+    # for i in range(10):
+    # 从log中提取hex数据包
+    # hex_list = extract_hex_strings(dict_path + "crash.log")
+    #log由多行组成，每行为一个数据包
+    with open(dict_path + "crash.log", 'r') as f:
+        # 删除换行符
+        hex_list = f.read().splitlines()
+        # hex_list = f.readlines()
+
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.settimeout(0.1)
+
+    try:
+        s.connect(("127.0.0.1", 1883))
+    except ConnectionRefusedError:
+        print('socket connect fail...retrying')
+
+    for hex_data in hex_list:
+        print(hex_data)
+        send_and_recv(s, binascii.unhexlify(hex_data))
+    s.close()
+
+    # # 拆分每一行的hex数据包
+    # for sequence_index in range(len(hex_list)):
+    #
+    #     # 发给数据包，并获取broker状态
+    #     # for hex_sequence in hex_list:
+    #     proc = start_mqtt_broker(broker_cmd)
+    #     print(proc.poll())
+    #
+    #     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    #     # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    #     s.settimeout(0.1)
+    #
+    #     try:
+    #         s.connect(("127.0.0.1", 1883))
+    #     except ConnectionRefusedError:
+    #         print('socket connect fail...retrying')
+    #
+    #     for hex_data in hex_sequence:
+    #         print(hex_data)
+    #         send_and_recv(s, binascii.unhexlify(hex_data))
+    #     s.close()
+
+        # # 判断broker是否崩溃
+        # if check_sut_status(proc):
+        #     # 将复现结果写入csv文件
+        #     # 第一列为数据包类型，第二列为数据包内内容，第二列为复现结果
+        #     with open(dict_path+f"result.csv", "a") as f:
+        #             f.write(hex_list[sequence_index] + "\n")
+        #
+        # time.sleep(1)
+
+
+
+
+
+
 if __name__ == "__main__":
     # bug_re_for_dos()
     # bug_re_for_crash_pcap()
     # bug_re_for_crash_hex()
-    bug_re_for_crash_log_split("./vernemq/crash/", "vernemq start")
+    # bug_re_for_crash_log_split("./vernemq/crash/", "sudo vernemq start")
+    # convert_hexlog_to_pcap("./vernemq/crash/")
+    save_as_pcap("104400044d51545405d648ef0000000000112f646576696365732f6d652f7374617465000c6920616d202f2c2e7465737400057465737431000c7465737470617373776f7264", "./", "0")
     # file_path = 'crash.log'
     # hex_strings = extract_hex_strings(file_path)
     #

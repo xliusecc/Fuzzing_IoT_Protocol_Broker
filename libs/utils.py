@@ -212,11 +212,10 @@ def handel_crash(crash_pkt):
     return 0
 
 
-def log_packets(file_point, pkt_type, pkt, status_code=1):
-    if isinstance(status_code, int):
-        file_point.write('%s:%s\nresponse:%d\n' % (pkt_type, pkt, status_code))
-    else:
-        file_point.write('%s:%s\nresponse:%s\n' % (pkt_type, pkt, status_code))
+def log_packets(file_path, sending_time, pkt):
+    with open(file_path, 'a') as file_point:
+        file_point.write('%s:%s\n' % (sending_time, pkt))
+    file_point.close()
 
 
 def start_mqtt_broker(broker_exe):

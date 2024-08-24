@@ -4,7 +4,7 @@ import json
 # import pydot
 # import binascii
 
-def load_config(config_path='./config.json'):
+def load_config(config_path='../config.json'):
     with open(config_path) as f:
         config = json.load(f)
     return config
@@ -69,6 +69,10 @@ class Any_Packet(MQTT_PACKET):
 class Phase_CCASP(MQTT_PACKET):
     def state_name(self):
         return "Phase_CCASP"
+
+class Phase_StopSending(MQTT_PACKET):
+    def state_name(self):
+        return "Phase_StopSending"
 
 
 class MQTT_Triger(MQTT_PACKET):
