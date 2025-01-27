@@ -246,6 +246,8 @@ class MQTT_Decoder:
         return packetname
 
     def compare_packet_with_constraint(self, constraint_dict):
+        if constraint_dict is None:
+            return
         # 根据计算场景
         try:
             status_code = self.handle_network_response()

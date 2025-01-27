@@ -76,6 +76,21 @@ class Basic_Phase_Model:
         self.current_state = None
         self.in_phase_qos = None
 
+    def print_model_information(self):
+        """
+        打印模型信息: 边的数量，节点数量，触发器数量
+        """
+        print(f"Number of states: {len(self.states)}")
+        print(f"Number of triggers: {len(self.triggers)}")
+
+        # 判断trigger有多少trigger的mode属性为mutated
+        mutated_trigger_count = 0
+        for trigger_name, trigger_obj in self.triggers.items():
+            if trigger_obj.mode == "mutated":
+                mutated_trigger_count += 1
+
+        print(f"Number of constraint triggers: {mutated_trigger_count}")
+
     def add_state(self, state):
         self.states[state.state_name()] = state
 
@@ -423,7 +438,7 @@ class MQTT_Auth_Phase(Basic_Phase_Model):
                 for trigger_obj in trigger_list:
                     # if "PacketInfo" not in trigger_obj.constraint:
                     #     continue
-                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                    if "PacketName" in trigger_obj.constraint and trigger_obj.constraint["PacketName"] == priority_packet:
                         should_break = True
                         trigger_obj.begin_constraint_flag = True
                         # print("hello")
@@ -554,7 +569,7 @@ class MQTT_Publish_Phase(Basic_Phase_Model):
                 for trigger_obj in trigger_list:
                     # if "PacketInfo" not in trigger_obj.constraint:
                     #     continue
-                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                    if "PacketName" in trigger_obj.constraint and trigger_obj.constraint["PacketName"] == priority_packet:
                         should_break = True
                         trigger_obj.begin_constraint_flag = True
                         # print("hello")
@@ -641,7 +656,7 @@ class MQTT_Subscribe_Phase(Basic_Phase_Model):
                 for trigger_obj in trigger_list:
                     # if "PacketInfo" not in trigger_obj.constraint:
                     #     continue
-                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                    if "PacketName" in trigger_obj.constraint and trigger_obj.constraint["PacketName"] == priority_packet:
                         should_break = True
                         trigger_obj.begin_constraint_flag = True
                         # print("hello")
@@ -723,7 +738,7 @@ class MQTT_Unsubscribe_Phase(Basic_Phase_Model):
                 for trigger_obj in trigger_list:
                     # if "PacketInfo" not in trigger_obj.constraint:
                     #     continue
-                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                    if "PacketName" in trigger_obj.constraint and trigger_obj.constraint["PacketName"] == priority_packet:
                         should_break = True
                         trigger_obj.begin_constraint_flag = True
                         # print("hello")
@@ -793,7 +808,7 @@ class MQTT_Disconnect_Phase(Basic_Phase_Model):
                 for trigger_obj in trigger_list:
                     # if "PacketInfo" not in trigger_obj.constraint:
                     #     continue
-                    if trigger_obj.constraint["PacketName"] == priority_packet:
+                    if "PacketName" in trigger_obj.constraint and trigger_obj.constraint["PacketName"] == priority_packet:
                         should_break = True
                         trigger_obj.begin_constraint_flag = True
                         # print("hello")
@@ -1329,29 +1344,39 @@ if __name__ == "__main__":
     # m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img")
     # m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img")
 
-    # print("Auth_Phase")
-    # m.Auth_Phase.get_phase().model_correction()
-    # # m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
+    print("Auth_Phase")
+    m.Auth_Phase.get_phase().model_correction()
+    # m.Auth_Phase.get_phase().generate_dot_file("../imgs/Auth_phase_img_corrected")
     # m.Auth_Phase.get_phase().assign_constraint_start_state()
+    m.Auth_Phase.get_phase().print_model_information()
     print("-------------------")
     print("Publish_Phase")
     m.Publish_Phase.get_phase().model_correction()
     m.Publish_Phase.get_phase().generate_dot_file("../imgs/Publish_phase_img_corrected")
+    m.Publish_Phase.get_phase().print_model_information()
     print("-------------------")
     print("Ping_Phase")
     m.Ping_Phase.get_phase().model_correction()
     m.Ping_Phase.get_phase().generate_dot_file("../imgs/Ping_phase_img_corrected")
+    m.Ping_Phase.get_phase().print_model_information()
     print("-------------------")
     print("Subscribe_Phase")
     m.Subscribe_Phase.get_phase().model_correction()
     m.Subscribe_Phase.get_phase().generate_dot_file("../imgs/Subscribe_phase_img_corrected")
+    m.Subscribe_Phase.get_phase().print_model_information()
     print("-------------------")
     print("Unsubscribe_Phase")
     m.Unsubscribe_Phase.get_phase().model_correction()
     m.Unsubscribe_Phase.get_phase().generate_dot_file("../imgs/Unsubscribe_phase_img_corrected")
+    m.Unsubscribe_Phase.get_phase().print_model_information()
     print("-------------------")
     print("Disconnect_Phase")
     m.Disconnect_Phase.get_phase().model_correction()
     m.Disconnect_Phase.get_phase().generate_dot_file("../imgs/Disconnect_phase_img_corrected")
+    m.Disconnect_Phase.get_phase().print_model_information()
+
+    print("-------------------")
+    print("Interprocedual")
+    m.print_model_information()
     #
     # print(m.generate_mqtt_sequence())

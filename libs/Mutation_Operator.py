@@ -710,6 +710,10 @@ class Parameter_Operator(Mutation_Operator):
         self.load_parameter_constraint(config["parameter_constraints_json_path"])
         self.current_packet_name = None
 
+    def print_constraint_info(self):
+        # 打印每个数据包中约束的数量
+        for pkt_name, pkt_cons in self.parameter_constraint.items():
+            print(f"{pkt_name}: {len(pkt_cons)}")
 
     def load_parameter_constraint(self, file_path):
         """
@@ -1127,9 +1131,11 @@ class Response_Parser(Parameter_Operator):
 if __name__== "__main__":
     # test
     # Response_Parser.parse_local_packet()
-    config = {
-        "parameter_constraints_json_path": "/home/wpczoe/Project/Fuzzing_IoT_Protocol_Broker/parameter_constraint.json"
-    }
-    p0 = Parameter_Operator(config)
-    print("statr")
-    p0.test_constraint_mutate()
+    # config = {
+    #     "parameter_constraints_json_path": "/home/wpczoe/Project/Fuzzing_IoT_Protocol_Broker/parameter_constraint.json"
+    # }
+    # p0 = Parameter_Operator(config)
+    # print("statr")
+    # p0.test_constraint_mutate()
+    p= Parameter_Operator({"parameter_constraints_json_path": "/home/wpczoe/Project/Fuzzing_IoT_Protocol_Broker/parameter_constraint.json"})
+    p.print_constraint_info()

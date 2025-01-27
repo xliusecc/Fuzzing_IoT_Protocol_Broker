@@ -42,6 +42,3 @@ class Seeds_Pool:
     def add_testcase_to_pool(self, pkt_type, constraint, sequence_pair_list):
         self.pool[pkt_type].append(constraint)
         self.saved_pool.append(sequence_pair_list)
-
-
-

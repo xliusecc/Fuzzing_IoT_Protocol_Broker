@@ -108,6 +108,7 @@ class MQSpecFuzzer:
         self.current_seed_template = None
 
         self.cve_num_set = set()
+        self.unexpected_testcase = 0
 
         # atexit.register(lambda: self.safe_exit())
 
@@ -323,8 +324,14 @@ class MQSpecFuzzer:
                     # if self.decoder.compare_error_flag:
                     #     self.decoder.save_error_response_pair_to_local()
 
-                #     if self.decoder.compare_error_flag:
-                #         self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
+                    self.decoder = MQTT_Decoder(packet_name, self.Fuzzing_Var.current_pkt_hex,
+                                                str(self.Fuzzing_Var.current_response_pkt),
+                                                protocol_version=self.Socket_Var["MQTT_Version"],
+                                                phase_var=self.Phase_State_Var)
+                    self.decoder.compare_packet_with_constraint(response_constraint)
+                    if self.decoder.compare_error_flag:
+                        self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
+                        self.unexpected_testcase += 1
                 # # self.multi_arm_bandit(response_parser_result)
                 if response_code == -1:
                     self.terminal_fuzzing_flag = True
@@ -909,6 +916,7 @@ if __name__ == "__main__":
         while True:
             try:
                 Fuzzer.start_fuzzing()
+                print(Fuzzer.unexpected_testcase)
             except FunctionTimedOut:
                 pass
 
@@ -925,6 +933,7 @@ if __name__ == "__main__":
             # Fuzzer.testing_traverse_ipm()
             try:
                 Fuzzer.start_fuzzing()
+                print(Fuzzer.unexpected_testcase)
             except FunctionTimedOut:
                 pass
 

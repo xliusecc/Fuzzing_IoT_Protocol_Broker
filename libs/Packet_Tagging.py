@@ -4,7 +4,7 @@ import json
 # import pydot
 # import binascii
 
-def load_config(config_path='../config.json'):
+def load_config(config_path='./config.json'):
     with open(config_path) as f:
         config = json.load(f)
     return config
