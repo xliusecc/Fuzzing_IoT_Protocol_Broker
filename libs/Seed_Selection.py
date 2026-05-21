@@ -1,13 +1,14 @@
 import json
 
+try:
+    from libs.config import ConfigManager
+except ModuleNotFoundError:  # pragma: no cover - fallback for direct script execution
+    from config import ConfigManager
 
-def load_config(config_path='./config.json'):
-    with open(config_path) as f:
-        config = json.load(f)
-    return config
-
-
-config = load_config()
+# 获取单例实例
+config_manager = ConfigManager()
+# 获取配置
+config = config_manager.get_config()
 
 class Seeds_Pool:
     def __init__(self, seed_file=config["init_seeds_file"]):

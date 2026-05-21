@@ -8,17 +8,17 @@ import pandas as pd
 
 # 定义表格数据
 data = {
-    'PacketName': ['CONNECT', 'CONNECT', 'CONNECT', 'CONNECT', 'CONNECT', 'CONNECT', 'CONNECT', 'CONNECT', 'CONNECT',
+    'PacketName': ['CONNECT', 'CONNECT', 'CONNECT', 'CONNECT', 'CONNECT', 'CONNECT', 'CONNECT',
                    'PUBLISH', 'PUBLISH', 'PUBLISH', 'PUBLISH', 'PUBLISH', 'SUBSCRIBE', 'SUBSCRIBE', 'SUBSCRIBE',
-                   'SUBSCRIBE', 'SUBSCRIBE', 'SUBSCRIBE', 'SUBSCRIBE', 'UNSUBSCRIBE', 'UNSUBSCRIBE', 'UNSUBSCRIBE'],
-    'Parameter Name': ['ClientId', 'WillFlag', 'WillFlag', 'WillFlag', 'Clenstart', 'Reserved', 'WillTopic', 'WillMsg',
-                       'WillQos', 'Msg', 'Topic', 'Qos', 'RetainFlag', 'DupFlag', 'Topic', 'Qos', 'TopicNums',
-                       'NoLocalFlag', 'RetainAsPublish', 'RetainHandling', 'Topic', 'Topic', 'Qos', 'TopicNums'],
-    'Normal Response Rate': [67, 0, 0, 0, 0, 0, 44.1, 56.3, 0, 79.2, 46.6, 0, 0, 99.7, 42.9, 0, 0, 99.6, 99.7, 99.7,
-                             45.3, 99.7, 0, 0],
-    'Generation Failure /Socket Error Rate': [15.1, 100, 100, 100, 100, 100, 100, 19.8, 18.8, 100, 20.8, 21.3, 100, 100,
-                                              0.3, 20.2, 100, 100, 0.4, 0.3, 0.3, 19.5, 0.3, 0.3],
-    'Abnormal Response Rate': [17.9, 0, 0, 0, 0, 0, 36.1, 24.9, 0, 0, 32.2, 0, 0, 0, 37.0, 0, 0, 0, 0, 0, 35.2, 0, 0, 0]
+                   'SUBSCRIBE', 'SUBSCRIBE', 'SUBSCRIBE', 'UNSUBSCRIBE', 'UNSUBSCRIBE', 'UNSUBSCRIBE'],
+    'Parameter Name': ['ClientId', 'WillFlag', 'Clenstart', 'Reserved', 'WillTopic', 'WillMsg',
+                       'WillQos', 'Msg', 'Topic', 'QoS', 'RetainFlag', 'DupFlag', 'Topic', 'QoS', 'TopicNums',
+                       'NoLocalFlag', 'RetainAsPublish', 'RetainHandling', 'Topic', 'QoS', 'TopicNums'],
+    'Normal Response Rate': [67, 0, 0, 0, 44.1, 56.3, 0, 79.2, 46.6, 0, 0, 99.7, 42.9, 0, 55, 0.04, 0.03, 0.03, 45.3,
+                             0, 52],
+    'Generation Failure /Socket Error Rate': [15.1, 100, 100, 100, 19.8, 18.8, 100, 20.8, 21.3, 100, 100, 99.7, 20.2,
+                                              100, 23.2, 99.6, 99.7, 99.7, 19.5, 100, 25.3],
+    'Abnormal Response Rate': [17.9, 0, 0, 0, 36.1, 24.9, 0, 0, 32.2, 0, 0, 0, 37.0, 0, 21.8, 0, 0, 0, 35.2, 0, 22.7]
 }
 
 # 创建 DataFrame
@@ -49,9 +49,9 @@ for packet in packet_names:
                         textcoords="offset points",
                         ha='center', va='bottom')
 
-    ax.set_xlabel('Parameters')
+    ax.set_xlabel('Field Name')
     ax.set_ylabel('Percentage')
-    ax.set_title(f'{packet} Response Rates by Parameter')
+    ax.set_title(f'{packet} Response Rates by Field')
     ax.set_xticks([p + bar_width for p in index])
     ax.set_xticklabels(parameters)
     ax.legend()

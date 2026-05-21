@@ -1,12 +1,26 @@
 import binascii
-from scapy.layers.inet import IP, TCP
-from scapy.layers.l2 import Ether
-from scapy.all import *
+try:
+    from scapy.layers.inet import IP, TCP
+    from scapy.layers.l2 import Ether
+    from scapy.all import *  # noqa: F403
+except ModuleNotFoundError:  # Keep offline ICM/unit tests usable without optional pcap deps.
+    IP = TCP = Ether = Raw = None
+    def wrpcap(*args, **kwargs):  # pragma: no cover - only used when scapy is missing
+        raise RuntimeError("scapy is not installed; cannot write pcap files")
 import datetime
+import os
 import random
 import csv
 import string
 import json
+import socket
+import select
+import subprocess
+import time
+try:
+    from libs.config import ConfigManager
+except ModuleNotFoundError:  # pragma: no cover - fallback for direct script execution
+    from config import ConfigManager
 
 # from libs.config import config
 from libs import state_var
@@ -14,14 +28,18 @@ from libs import state_var
 # from libs.mutate_space_manager import *
 # from libs.fuzzer_engine import MQTT_Sequence_Mutator
 
+# 获取单例实例
+config_manager = ConfigManager()
+# 获取配置
+config = config_manager.get_config()
 
-def load_config(config_path='./config.json'):
-    with open(config_path) as f:
-        config = json.load(f)
-    return config
-
-
-config = load_config()
+# def load_config(config_path='./config.json'):
+#     with open(config_path) as f:
+#         config = json.load(f)
+#     return config
+#
+#
+# config = load_config()
 
 
 def goc(dic, key):
@@ -34,6 +52,11 @@ def goc(dic, key):
 def save_as_pcap(raw, path, fuzz_during_time):
 
     file_name = path + fuzz_during_time
+
+    if Ether is None or IP is None or TCP is None or Raw is None:
+        with open('{}.txt'.format(file_name), 'w') as f:
+            f.write(str(raw))
+        return
 
     # 创建pcap数据包
     # mqtt_binary = bytes.fromhex(raw)

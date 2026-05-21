@@ -4,21 +4,38 @@ from mqtt_decoder.mqtt_decoder import MQTT_Decoder
 from mqtt_coder import connect, connack, publish, puback, pubrec, pubrel, pubcomp, subscribe, suback, unsubscribe, unsuback, pingreq, pingresp, disconnect, auth
 from libs.Seed_Selection import Seeds_Pool
 from libs.utils import *
+from libs.config import ConfigManager
 
 import json
 from pprint import pprint
-from func_timeout import func_set_timeout, FunctionTimedOut
+try:
+    from func_timeout import func_set_timeout, FunctionTimedOut
+except ModuleNotFoundError:  # Offline/unit-test fallback; real fuzzing can install requirements.txt.
+    class FunctionTimedOut(TimeoutError):
+        pass
+
+    def func_set_timeout(_seconds):
+        def decorator(func):
+            return func
+        return decorator
 import selectors
 from time import sleep
 import atexit
 
-def load_config(config_path='./config.json'):
-    with open(config_path) as f:
-        config = json.load(f)
-    return config
+# def load_config(config_path='./config.json'):
+#     with open(config_path) as f:
+#         config = json.load(f)
+#     return config
+#
+#
+# config = load_config()
+
+# 获取单例实例
+config_manager = ConfigManager()
+# 获取配置
+config = config_manager.get_config()
 
 
-config = load_config()
 debug_info_file = './data/debug_for_constraint.json'
 
 
@@ -77,7 +94,7 @@ class Fuzzing_Var:
 
 
 class MQSpecFuzzer:
-    def __init__(self):
+    def __init__(self, start_broker=True):
         self.ipm_obj = MQTT_Interprocedual()
         self.ipm_obj.build_interprocedual_model("./sequence_constraint.json")
         # self.ipm_obj.generate_phase_image()
@@ -89,7 +106,8 @@ class MQSpecFuzzer:
         self.client_id_list = []
 
         self.Fuzzing_Var = Fuzzing_Var()
-        self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
+        if start_broker:
+            self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
 
         self.Socket_Var = {
             "Client_Id": None,
@@ -125,6 +143,7 @@ class MQSpecFuzzer:
         pprint(pkt_and_response_list)
 
         self.Socket_Var["ClientId"] = self.generate_mqtt_id("ClientId")
+        self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
         for matched_dict in pkt_and_response_list:
             QoS = list(matched_dict.keys())[0]
             pair_list = matched_dict[QoS]
@@ -205,6 +224,7 @@ class MQSpecFuzzer:
         self.Fuzzing_Var.this_round_pkt_hex = ""
         self.Fuzzing_Var.fuzz_iter_count += 1
         self.Fuzzing_Var.current_pkt_template = []
+        self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
 
         phase_list = self.generate_interaction_sequence()
         pkt_and_response_list = self.match_pkt_and_response(phase_list)
@@ -362,8 +382,10 @@ class MQSpecFuzzer:
         #         "Packet_Identifier": "rxdecdfvgtbhyjnmk"
         #     }
         # }
-
-        self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
+        # Do not clear Pkt_Parameter_Dict here: sequence constraints can be
+        # cross-phase (for example, PUBLISH.Topic_Alias depends on the
+        # preceding CONNACK.Topic_Alias_Maximum).  The dictionary is reset once
+        # per generated session in start_fuzzing()/testing_traverse_ipm().
 
     def generate_interaction_sequence(self):
         phase_obj_list = self.ipm_obj.generate_mqtt_sequence()
@@ -395,17 +417,28 @@ class MQSpecFuzzer:
         else:
             tmp_seed_list = self.seed_pool.pool[packet_name]
 
+        with open(config["mqtt_template_file"], "r") as f:
+            template = json.load(f)[packet_name]
+
         if len(tmp_seed_list) == 0:
-            exit(f"select_seed in tmp_seed_list Error: \n Qos: {qos} \n packet_name: {packet_name} \n constraint: {constraint} \n")
+            # Some packet types (notably AUTH in the current seed file) have a
+            # coder/template but no seed corpus entry.  Use the template as a
+            # compliant base instead of terminating offline traversal/fuzzing.
+            selected_seed = {}
+            selected_test_case = template
+            if "Packet_Identifier" in selected_test_case:
+                selected_test_case["Packet_Identifier"] = self.Phase_State_Var["Packet_Identifier"]
+            if "Qos" in selected_test_case:
+                selected_test_case["Qos"] = self.Phase_State_Var["Qos"]
+            if "ClientId" in selected_test_case:
+                selected_test_case["ClientId"] = self.Socket_Var["ClientId"]
+            return selected_test_case
 
         if constraint is None:
             selected_seed = random.choice(tmp_seed_list)
         else:
             # 根据约束条件选择种子
             selected_seed = get_seed_from_constraint(tmp_seed_list, constraint)
-
-        with open(config["mqtt_template_file"], "r") as f:
-            template = json.load(f)[packet_name]
 
         # debug info
         if selected_seed is None:
@@ -544,20 +577,30 @@ class MQSpecFuzzer:
         if generate_mode is False:
             if constraint["Mode"] == "compliance":
                 packet_name = constraint["PacketInfo"]
+                if packet_name in ["C_AUTH", "S_AUTH"]:
+                    packet_name = "AUTH"
                 parameter_dict = self.select_seed(packet_name)
                 self.parameter_mutator(parameter_dict, packet_name)
             else:
                 if "ParameterName" not in constraint["PacketInfo"]:
                     packet_name = constraint["PacketInfo"]["PacketName"]
+                    if packet_name in ["C_AUTH", "S_AUTH"]:
+                        packet_name = "AUTH"
                     parameter_dict = self.select_seed(packet_name)
                 # 这里进行序列变异
-                elif isinstance(response_constraint["PacketInfo"], dict) and response_constraint["PacketInfo"]["Action"] == "CCASP":
+                elif response_constraint is not None and \
+                        isinstance(response_constraint.get("PacketInfo"), dict) and \
+                        response_constraint["PacketInfo"].get("Action") == "CCASP":
                     packet_name = constraint["PacketInfo"]["PacketName"]
+                    if packet_name in ["C_AUTH", "S_AUTH"]:
+                        packet_name = "AUTH"
                     parameter_dict = self.select_seed(packet_name, constraint)
                     self.sequence_parameter_replace(parameter_dict, constraint)
                     # self.sequence_mutator(parameter_dict, constraint)
                 else:
                     packet_name = constraint["PacketInfo"]["PacketName"]
+                    if packet_name in ["C_AUTH", "S_AUTH"]:
+                        packet_name = "AUTH"
                     parameter_dict = self.select_seed(packet_name)
                     # 根据约束条件进行变异
                     # self.sequence_mutator(parameter_dict, constraint)
@@ -618,6 +661,8 @@ class MQSpecFuzzer:
                 pkt = pingreq.Pingreq().toString()
             elif packet_name == "DISCONNECT":
                 pkt = disconnect.Disconnect("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+            elif packet_name == "AUTH":
+                pkt = auth.Auth(protocol_version=self.Socket_Var["MQTT_Version"]).toString()
             else:
                 raise ValueError("Invalid Packet Name")
             # except Exception as e:
@@ -695,48 +740,60 @@ class MQSpecFuzzer:
         ret:[{QoS: [{pkt1: response1}, {pkt2: response2}, ...]}]
         """
         matched_list = []
-        phase_index = 0
+        self.sequence_mutate_flag = False
+
+        def normalize_constraint(constraint):
+            if not constraint:
+                return None
+            normalized = constraint.copy()
+            obj = normalized.get("Object")
+            if isinstance(obj, str):
+                normalized["Object"] = obj.upper()
+            pkt_info = normalized.get("PacketInfo")
+            if isinstance(pkt_info, dict):
+                pkt_info = pkt_info.copy()
+                if pkt_info.get("PacketName") in ["C_AUTH", "S_AUTH"]:
+                    pkt_info["PacketName"] = "AUTH"
+                normalized["PacketInfo"] = pkt_info
+            elif pkt_info in ["C_AUTH", "S_AUTH"]:
+                normalized["PacketInfo"] = "AUTH"
+            return normalized
 
         for phase_list in phase_obj_list:
-            # print("================")
             for qos, trigger_obj_list in phase_list.items():
-                matched_list.append({qos: []})
-                # pkt_list中可能存在Client发送的数据包和Server响应的数据包,将其分别匹配起来，可能会存在Client发送没有对应响应的情况
-                pkt_constraint_index = 0
-                time_flag = 0
-                if len(trigger_obj_list) == 1 and trigger_obj_list[pkt_constraint_index].get_trigger_constraint()[
-                    "Object"] == "CLIENT":
-                    matched_list[phase_index][qos].append([
-                        trigger_obj_list[pkt_constraint_index].get_trigger_constraint(), None
-                    ])
-                else:
-                    while pkt_constraint_index < len(trigger_obj_list) - 1:
-                        # 判断mode是否为mutated
-                        if trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Mode"] == "mutated" or trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Mode"] == "mutated":
-                            self.sequence_mutate_flag = True
+                constraints = []
+                for trigger_obj in trigger_obj_list:
+                    constraint = normalize_constraint(trigger_obj.get_trigger_constraint())
+                    if constraint is None:
+                        continue
+                    if constraint.get("Mode") == "mutated":
+                        self.sequence_mutate_flag = True
+                    constraints.append(constraint)
 
-                        if trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Object"] == "CLIENT" and \
-                                trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Object"] == "SERVER":
-                            matched_list[phase_index][qos].append([
-                                trigger_obj_list[pkt_constraint_index].get_trigger_constraint(), trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()
-                            ])
-                            pkt_constraint_index += 2
-                        elif trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Object"] == "CLIENT" and \
-                                trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Object"] == "CLIENT":
-                            matched_list[phase_index][qos].append([
-                                trigger_obj_list[pkt_constraint_index].get_trigger_constraint(), None
-                            ])
-                            pkt_constraint_index += 1
-                        elif trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Object"] == "SERVER" and \
-                                trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Object"] == "SERVER":
-                            pkt_constraint_index += 2
-                        elif trigger_obj_list[pkt_constraint_index].get_trigger_constraint()["Object"] == "SERVER" and \
-                                trigger_obj_list[pkt_constraint_index + 1].get_trigger_constraint()["Object"] == "CLIENT":
-                            pkt_constraint_index += 1
-                        time_flag += 1
-                        if time_flag > 10:
-                            print("1111")
-                phase_index += 1
+                matched_pairs = []
+                index = 0
+                while index < len(constraints):
+                    current = constraints[index]
+                    current_obj = current.get("Object")
+
+                    if current_obj == "CLIENT":
+                        response_constraint = None
+                        if index + 1 < len(constraints) and constraints[index + 1].get("Object") == "SERVER":
+                            response_constraint = constraints[index + 1]
+                            index += 2
+                        else:
+                            index += 1
+                        matched_pairs.append([current, response_constraint])
+                    elif current_obj == "SERVER":
+                        # Server-only constraints describe expected broker
+                        # behavior but do not correspond to a client packet to
+                        # instantiate.  Leave the following client constraint
+                        # for the next loop iteration.
+                        index += 1
+                    else:
+                        raise RuntimeError(f"Unknown trigger Object in constraint: {current}")
+
+                matched_list.append({qos: matched_pairs})
 
         return matched_list
 
@@ -898,7 +955,8 @@ class MQSpecFuzzer:
     def safe_exit(self):
         self.Fuzzing_Var.print_fuzzing_state_var_with_simple_ui()
         self.parameter_mutation_space.display_mutation_energy()
-        self.Fuzzing_Var.current_proc.kill()
+        if self.Fuzzing_Var.current_proc is not None:
+            self.Fuzzing_Var.current_proc.kill()
 
 
 if __name__ == "__main__":

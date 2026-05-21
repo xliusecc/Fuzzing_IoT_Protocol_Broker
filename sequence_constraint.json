@@ -28,7 +28,15 @@
                     "PacketName": "PUBREL",
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
-                    "Constraint": ["!=", [0, 0, 1, 0]]
+                    "Constraint": [
+                        "!=",
+                        [
+                            0,
+                            0,
+                            1,
+                            0
+                        ]
+                    ]
                 },
                 "Qos": 2,
                 "Action": "SendingPacket"
@@ -48,7 +56,15 @@
                     "PacketName": "SUBSCRIBE",
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
-                    "Constraint": ["!=", [0, 0, 1, 0]]
+                    "Constraint": [
+                        "!=",
+                        [
+                            0,
+                            0,
+                            1,
+                            0
+                        ]
+                    ]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -68,7 +84,15 @@
                     "PacketName": "UNSUBSCRIBE",
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
-                    "Constraint": ["!=", [0, 0, 1, 0]]
+                    "Constraint": [
+                        "!=",
+                        [
+                            0,
+                            0,
+                            1,
+                            0
+                        ]
+                    ]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -88,7 +112,10 @@
                     "PacketName": "CONNECT",
                     "ParameterName": "Willqos",
                     "Property": "Value",
-                    "Constraint": [">", 2]
+                    "Constraint": [
+                        ">",
+                        2
+                    ]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -104,13 +131,29 @@
         "Sequence": [
             {
                 "Object": "Server",
-                "PacketInfo": {"PacketName": "CONNACK", "ParameterName": "Retain_Available", "Property": "Value", "Constraint": ["=", 0]},
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Retain_Available",
+                    "Property": "Value",
+                    "Constraint": [
+                        "=",
+                        0
+                    ]
+                },
                 "Qos": "Any",
                 "Action": "SendingPacket"
             },
             {
                 "Object": "Client",
-                "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Retain", "Property": "Value", "Constraint": ["!=", 1]},
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Retain",
+                    "Property": "Value",
+                    "Constraint": [
+                        "!=",
+                        1
+                    ]
+                },
                 "Qos": "Any",
                 "Action": "SendingPacket"
             }
@@ -136,7 +179,13 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Relation",
-                    "Constraint": ["<=", ["CONNACK", "Topic_Alias_Maximum"]]
+                    "Constraint": [
+                        "<=",
+                        [
+                            "CONNACK",
+                            "Topic_Alias_Maximum"
+                        ]
+                    ]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -171,51 +220,47 @@
         ]
     },
     {
-        "RAW": "A Client MUST NOT send a PUBLISH packet with a Topic Alias greater than the Topic Alias Maximum value returned by the Server in the CONNACK packet.",
-        "Sequence": [
-            {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "CONNACK",
-                    "ParameterName": "Topic_Alias_Maximum",
-                    "Property": "Status",
-                    "Constraint": "SET"
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "PUBLISH",
-                    "ParameterName": "Topic_Alias",
-                    "Property": "Relation",
-                    "Constraint": ["<=", ["CONNACK", "Topic_Alias_Maximum"]]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            }
-        ]
-    },
-    {
         "RAW": "The CONNACK and DISCONNECT packets allow a Reason Code of 0x80 or greater to indicate that the Network Connection will be closed. If a Reason Code of 0x80 or greater is specified, then the Network Connection MUST be closed whether or not the CONNACK or DISCONNECT is sent.",
         "Sequence": [
             {
                 "Object": "Server",
+                "Qos": "Any",
+                "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "CONNACK",
+                    "ParameterName": "ReturnCode",
+                    "Property": "Value",
+                    "Constraint": [
+                        ">=",
+                        "0x80"
+                    ]
+                }
+            },
+            {
+                "Object": "Server",
+                "Action": "CCASP"
+            }
+        ]
+    },
+    {
+        "RAW": "The CONNACK and DISCONNECT packets allow a Reason Code of 0x80 or greater to indicate that the Network Connection will be closed. If a Reason Code of 0x80 or greater is specified, then the Network Connection MUST be closed whether or not the CONNACK or DISCONNECT is sent. [DISCONNECT]",
+        "Sequence": [
+            {
+                "Object": "Client",
+                "Qos": "Any",
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "DISCONNECT",
                     "ParameterName": "Reason_Code",
                     "Property": "Value",
                     "Constraint": [
                         ">=",
                         "0x80"
                     ]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
+                }
             },
             {
-                "Object": "Server",
+                "Object": "Client",
                 "Action": "CCASP"
             }
         ]
@@ -225,19 +270,25 @@
         "Sequence": [
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "CONNECT"
-                },
                 "Qos": "Any",
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "CONNECT"
-                },
                 "Qos": "Any",
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Server",
@@ -256,7 +307,7 @@
                     "Property": "Status",
                     "Constraint": "SET"
                 },
-                "Qos": "1",
+                "Qos": 1,
                 "Action": "SendingPacket"
             },
             {
@@ -273,7 +324,7 @@
                         ]
                     ]
                 },
-                "Qos": "1",
+                "Qos": 1,
                 "Action": "SendingPacket"
             }
         ]
@@ -289,7 +340,7 @@
                     "Property": "Status",
                     "Constraint": "SET"
                 },
-                "Qos": "2",
+                "Qos": 2,
                 "Action": "SendingPacket"
             },
             {
@@ -306,7 +357,7 @@
                         ]
                     ]
                 },
-                "Qos": "2",
+                "Qos": 2,
                 "Action": "SendingPacket"
             },
             {
@@ -323,7 +374,7 @@
                         ]
                     ]
                 },
-                "Qos": "2",
+                "Qos": 2,
                 "Action": "SendingPacket"
             },
             {
@@ -340,7 +391,7 @@
                         ]
                     ]
                 },
-                "Qos": "2",
+                "Qos": 2,
                 "Action": "SendingPacket"
             }
         ]
@@ -418,40 +469,10 @@
                 "Object": "Client",
                 "PacketInfo": {
                     "PacketName": "CONNECT",
-                    "PacketIndex": 0
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            }
-        ]
-    },
-    {
-        "RAW": "The SUBACK packet MUST have the same Packet Identifier as the SUBSCRIBE packet that it is acknowledging.",
-        "Sequence": [
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "SUBSCRIBE",
-                    "ParameterName": "Packet_Identifier",
+                    "ParameterName": "ALL",
                     "Property": "Status",
-                    "Constraint": "SET"
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "SUBACK",
-                    "ParameterName": "Packet_Identifier",
-                    "Property": "Relation",
-                    "Constraint": [
-                        "=",
-                        [
-                            "SUBSCRIBE",
-                            "Packet_Identifier"
-                        ]
-                    ]
+                    "Constraint": "SET",
+                    "PacketIndex": 0
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -463,19 +484,25 @@
         "Sequence": [
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "UNSUBSCRIBE"
-                },
                 "Qos": "Any",
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "UNSUBSCRIBE",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "UNSUBACK"
-                },
                 "Qos": "Any",
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "UNSUBACK",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             }
         ]
     },
@@ -484,14 +511,19 @@
         "Sequence": [
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "UNSUBSCRIBE"
-                },
                 "Qos": "Any",
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "UNSUBSCRIBE",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Server",
+                "Qos": "Any",
+                "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "UNSUBACK",
                     "ParameterName": "Packet_Identifier",
@@ -503,9 +535,7 @@
                             "Packet_Identifier"
                         ]
                     ]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
+                }
             }
         ]
     },
@@ -532,7 +562,10 @@
                     "PacketName": "DISCONNECT",
                     "ParameterName": "Reason_Code",
                     "Property": "Value",
-                    "Constraint": ["=", "0x81"]
+                    "Constraint": [
+                        "=",
+                        "0x81"
+                    ]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -544,11 +577,14 @@
         "Sequence": [
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "DISCONNECT"
-                },
                 "Qos": "Any",
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "DISCONNECT",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Client",
@@ -561,41 +597,59 @@
         "RAW": "After sending a DISCONNECT packet the sender MUST close the Network Connection.",
         "Sequence": [
             {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "DISCONNECT"
-                },
+                "Object": "Client",
                 "Qos": "Any",
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "DISCONNECT",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
-                "Object": "Server",
+                "Object": "Client",
                 "Action": "CCASP"
             }
         ]
     },
     {
-        "RAW": "In the QoS 1 delivery protocol, the sender MUST treat the PUBLISH packet as “unacknowledged” until it has received the corresponding PUBACK packet from the receiver.",
+        "RAW": "In the QoS 1 delivery protocol, the sender MUST treat the PUBLISH packet as \u201cunacknowledged\u201d until it has received the corresponding PUBACK packet from the receiver.",
         "Sequence": [
             {
                 "Object": "Client",
-                "PacketInfo": {"PacketName": "PUBLISH", "ParameterName": "Qos", "Property": "Value", "Constraint": ["=", 1]},
                 "Qos": 1,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "Qos",
+                    "Property": "Value",
+                    "Constraint": [
+                        "=",
+                        1
+                    ]
+                }
             },
             {
                 "Object": "Server",
-                "PacketInfo": {"PacketName": "PUBACK"},
                 "Qos": 1,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBACK",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             }
         ]
     },
     {
-        "RAW": "In the QoS 2 delivery protocol, the sender MUST treat the PUBLISH packet as “unacknowledged” until it has received the corresponding PUBREC packet from the receiver.",
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST treat the PUBLISH packet as \u201cunacknowledged\u201d until it has received the corresponding PUBREC packet from the receiver.",
         "Sequence": [
             {
                 "Object": "Client",
+                "Qos": 2,
+                "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "PUBLISH",
                     "ParameterName": "Qos",
@@ -604,17 +658,18 @@
                         "=",
                         2
                     ]
-                },
-                "Qos": 2,
-                "Action": "SendingPacket"
+                }
             },
             {
                 "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "PUBREC"
-                },
                 "Qos": 2,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             }
         ]
     },
@@ -669,7 +724,7 @@
         ]
     },
     {
-        "RAW": "In the QoS 2 delivery protocol, the sender MUST treat the PUBREL packet as “unacknowledged” until it has received the corresponding PUBCOMP packet from the receiver.",
+        "RAW": "In the QoS 2 delivery protocol, the sender MUST treat the PUBREL packet as \u201cunacknowledged\u201d until it has received the corresponding PUBCOMP packet from the receiver.",
         "Sequence": [
             {
                 "Object": "Client",
@@ -706,27 +761,36 @@
         "Sequence": [
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "PUBLISH"
-                },
                 "Qos": 2,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "PUBREC"
-                },
                 "Qos": 2,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "PUBREL"
-                },
                 "Qos": 2,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBREL",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Client",
@@ -752,14 +816,19 @@
         "Sequence": [
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "PUBLISH"
-                },
                 "Qos": 2,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBLISH",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Server",
+                "Qos": 2,
+                "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "PUBREC",
                     "ParameterName": "Packet_Identifier",
@@ -771,13 +840,10 @@
                             "Packet_Identifier"
                         ]
                     ]
-                },
-                "Qos": 2,
-                "Action": "SendingPacket"
+                }
             }
         ]
     },
-
     {
         "RAW": "In the QoS 2 delivery protocol, the receiver MUST respond to a PUBREL packet by sending a PUBCOMP packet containing the same Packet Identifier as the PUBREL.",
         "Sequence": [
@@ -849,19 +915,25 @@
         "Sequence": [
             {
                 "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "PUBREC"
-                },
                 "Qos": 2,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "PUBREL"
-                },
                 "Qos": 2,
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBREL",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             }
         ]
     },
@@ -870,25 +942,25 @@
         "Sequence": [
             {
                 "Object": "Client",
+                "Qos": "Any",
+                "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "CONNECT",
                     "ParameterName": "Authentication_Method",
                     "Property": "Status",
                     "Constraint": "UNSET"
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
+                }
             },
             {
                 "Object": "Server",
+                "Qos": "Any",
+                "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "CONNACK",
                     "ParameterName": "Authentication_Method",
                     "Property": "Status",
                     "Constraint": "UNSET"
-                },
-                "Qos": "Any",
-                "Action": "StopSending"
+                }
             }
         ]
     },
@@ -897,14 +969,19 @@
         "Sequence": [
             {
                 "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "CONNECT"
-                },
                 "Qos": "Any",
-                "Action": "SendingPacket"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "CONNECT",
+                    "ParameterName": "ALL",
+                    "Property": "Status",
+                    "Constraint": "SET"
+                }
             },
             {
                 "Object": "Server",
+                "Qos": "Any",
+                "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "CONNACK",
                     "ParameterName": "ReturnCode",
@@ -913,13 +990,10 @@
                         "=",
                         "0x00"
                     ]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
+                }
             }
         ]
     },
-
     {
         "RAW": "If a Client receives a Maximum QoS from a Server, it MUST NOT send PUBLISH packets at a QoS level exceeding the Maximum QoS level specified.",
         "Sequence": [
@@ -939,10 +1013,13 @@
                 "PacketInfo": {
                     "PacketName": "PUBLISH",
                     "ParameterName": "Qos",
-                    "Property": "Value",
+                    "Property": "Relation",
                     "Constraint": [
                         "<=",
-                        ["CONNACK", "Maximum_Qos"]
+                        [
+                            "CONNACK",
+                            "Maximum_Qos"
+                        ]
                     ]
                 },
                 "Qos": "Any",
@@ -959,7 +1036,10 @@
                     "PacketName": "CONNECT",
                     "ParameterName": "ClientId",
                     "Property": "Length",
-                    "Constraint": ["=", 0]
+                    "Constraint": [
+                        "=",
+                        0
+                    ]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -971,56 +1051,6 @@
                     "ParameterName": "Assigned_Client_Identifier",
                     "Property": "Status",
                     "Constraint": "SET"
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            }
-        ]
-    },
-    {
-        "RAW": "If a Server sends a CONNACK packet containing a Reason code of 0x80 or greater it MUST then close the Network Connection.",
-        "Sequence": [
-            {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "CONNACK",
-                    "ParameterName": "ReturnCode",
-                    "Property": "Value",
-                    "Constraint": [
-                        ">=",
-                        "0x80"
-                    ]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Server",
-                "Action": "CCASP"
-            }
-        ]
-    },
-    {
-        "RAW": "If the Client connects using a zero length Client Identifier, the Server MUST respond with a CONNACK containing an Assigned Client Identifier. The Assigned Client Identifier MUST be a new Client Identifier not used by any other Session currently in the Server.",
-        "Sequence": [
-            {
-                "Object": "Client",
-                "PacketInfo": {
-                    "PacketName": "CONNECT",
-                    "ParameterName": "ClientId",
-                    "Property": "Length",
-                    "Constraint": ["=", 0]
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
-            },
-            {
-                "Object": "Server",
-                "PacketInfo": {
-                    "PacketName": "CONNACK",
-                    "ParameterName": "Assigned_Client_Identifier",
-                    "Property": "Value",
-                    "Constraint": "New"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -1032,31 +1062,31 @@
         "Sequence": [
             {
                 "Object": "Client",
+                "Qos": "Any",
+                "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "CONNECT",
                     "ParameterName": "Maximum_Packet_Size",
                     "Property": "Status",
                     "Constraint": "SET"
-                },
-                "Qos": "Any",
-                "Action": "SendingPacket"
+                }
             },
             {
                 "Object": "Server",
-                "PacketInfo": {
-                        "PacketName": "CONNACK",
-                        "ParameterName": "ALL",
-                        "Property": "Length-Relation",
-                        "Constraint": [
-                            ">",
-                            [
-                                "CONNECT",
-                                "Maximum_Packet_Size"
-                            ]
-                        ]
-                },
                 "Qos": "Any",
-                "Action": "StopSending"
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "ALL",
+                    "Property": "Length-Relation",
+                    "Constraint": [
+                        "<=",
+                        [
+                            "CONNECT",
+                            "Maximum_Packet_Size"
+                        ]
+                    ]
+                }
             }
         ]
     },
@@ -1072,6 +1102,20 @@
                     "Constraint": [
                         "=",
                         1
+                    ]
+                },
+                "Qos": "Any",
+                "Action": "SendingPacket"
+            },
+            {
+                "Object": "Server",
+                "PacketInfo": {
+                    "PacketName": "CONNACK",
+                    "ParameterName": "Session_Present",
+                    "Property": "Value",
+                    "Constraint": [
+                        "=",
+                        0
                     ]
                 },
                 "Qos": "Any",

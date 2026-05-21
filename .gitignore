@@ -1,0 +1,53 @@
+# Cache files
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+cache/
+*.cache
+
+# Logs
+*.log
+*.log.*
+log/
+logs/
+
+# Crash artifacts
+*.crash
+*.dmp
+core
+core.[0-9]*
+*.core
+crash/
+crashes/
+crash_pcap/
+*_crash/
+*_crashes/
+kmqtt_crash/
+
+# Packet captures
+*.pcap
+*.pcapng
+
+# Generated/runtime data
+/data/
+
+# Bug reproduction directories
+/bug_reproduce_package/
+/bug_reproduction/
+/bug_repro/
+/repro/
+/reproducer/
+
+# Dependency directories
+node_modules/
+
+# OS/editor temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

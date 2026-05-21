@@ -1,21 +1,34 @@
 import json
+
+try:
+    from libs.config import ConfigManager
+except ModuleNotFoundError:  # pragma: no cover - fallback for direct script execution
+    from config import ConfigManager
 # import random
 # from func_timeout import func_set_timeout
 # import pydot
 # import binascii
 
-def load_config(config_path='./config.json'):
-    with open(config_path) as f:
-        config = json.load(f)
-    return config
+# def load_config(config_path='./config.json'):
+#     with open(config_path) as f:
+#         config = json.load(f)
+#     return config
 
-def load_parameter_json(parameter_path='./parameter.json'):
-    with open(parameter_path) as f:
-        parameter = json.load(f)
-    return parameter
+# 获取单例实例
+config_manager = ConfigManager()
+# 获取配置
+config = config_manager.get_config()
 
 
-config = load_config()
+def canonical_object(obj):
+    """Normalize MQTT actor names used by generated constraints."""
+    if obj is None:
+        return None
+    obj_upper = str(obj).upper()
+    if obj_upper in {"CLIENT", "SERVER"}:
+        return obj_upper
+    return obj
+
 
 
 class MQTT_PACKET:
@@ -94,7 +107,7 @@ class MQTT_Triger(MQTT_PACKET):
         if to_state.state_name() != "Phase_Exit":
             if sending_obj is None:
                 if "Object" in self.constraint:
-                    self.action_obj = self.constraint["Object"]
+                    self.action_obj = canonical_object(self.constraint["Object"])
                 elif self.constraint["PacketName"] in ["PUBLISH", "PUBREL", "SUBSCRIBE", "UNSUBSCRIBE", "CONNECT", "DISCONNECT", "PINGREQ"]:
                     self.action_obj = "CLIENT"
                 elif self.constraint["PacketName"] in ["CONNACK", "PUBACK", "PUBREC", "PUBCOMP", "SUBACK", "UNSUBACK", "PINGRESP"]:
@@ -102,7 +115,7 @@ class MQTT_Triger(MQTT_PACKET):
                 else:
                     self.action_obj = None
             else:
-                self.action_obj = sending_obj
+                self.action_obj = canonical_object(sending_obj)
 
         # setting qos form constraint
         # if self.constraint is not None:
@@ -167,16 +180,20 @@ class MQTT_Triger(MQTT_PACKET):
 
 class Phase_Triger(MQTT_PACKET):
     trigger_num = 0
-    def __init__(self, name='phase_to_phase', source_packet_constraint=None, dist_packet_constraint=None):  # or phase_to_packet
+    def __init__(self, name='phase_to_phase', source_packet_constraint=None, dist_packet_constraint=None,
+                 constraint_token=None):  # or phase_to_packet
         super().__init__()
         self.mode = name
         self.source_packet_constraint = source_packet_constraint
         self.dist_packet_constraint = dist_packet_constraint
+        self.constraint_token = constraint_token
         if name == "phase_to_phase":
             self.name = name + str(Phase_Triger.trigger_num)
             self.priority = config["mutation-settings"]["trigger_priority"]["phase_to_phase"]
         else:
             self.name = name + str(Phase_Triger.trigger_num)
+            if constraint_token is not None:
+                self.name += f'\nconstraint_token:{constraint_token}'
 
             for key, value in source_packet_constraint.items():
                 self.name += f'\n{key}:{value}'
