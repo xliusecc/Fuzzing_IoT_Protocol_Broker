@@ -164,6 +164,10 @@ class Mutation_Space:
         return selected_parameters
 
     def parse_response(self, response_code, response_raw):
+        if isinstance(response_raw, str):
+            empty_response = response_raw == ""
+        else:
+            empty_response = response_raw == b""
         if isinstance(self.current_mutate_var["parameter"], str):
             # 变异为单个参数时才参与解析
             if self.current_mutate_var["event"] == -1:
@@ -171,12 +175,12 @@ class Mutation_Space:
                                             "Decreasing_Energy")
             elif response_code == -1:
                 self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Decreasing_Energy")
-            elif response_raw == b"":
+            elif empty_response:
                 self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Increasing_Energy")
-            elif response_raw.startswith(b''):
+            elif response_raw:
                 pass
             else:
-                exit(f"unexpect response_raw: {response_raw}")
+                return 1
 
         self.current_mutate_var = {
             "status": False,
@@ -197,33 +201,31 @@ class Mutation_Operator:
         pass
 
     def radamsa_fuzz(self, orinal_value):
+        def fuzz_one(value):
+            try:
+                p = Popen(['./radamsa'], stdout=PIPE, stdin=PIPE, stderr=STDOUT)
+                out = p.communicate(input=str(value).encode(), timeout=2)[0].decode(errors='replace')
+                return out
+            except Exception:
+                return str(value)
 
-        p = Popen(['./radamsa'], stdout=PIPE, stdin=PIPE, stderr=STDOUT)
-
-        # try:
         if isinstance(orinal_value, int):
-            fuzzed_str = p.communicate(input=str(orinal_value).encode())[0].decode(errors='replace')
+            fuzzed_str = fuzz_one(orinal_value)
             try:
                 fuzzed_str = int(fuzzed_str)
             except ValueError:
                 pass
         elif isinstance(orinal_value, list):
-            fuzzed_list = []
-            for value_index in range(len(orinal_value) - 1):
-                if isinstance(orinal_value[value_index], int):
-                    fuzzed_list.append(p.communicate(input=str(orinal_value[value_index]).encode())[0].decode(errors='replace'))
-                else:
-                    fuzzed_list.append(p.communicate(input=orinal_value[value_index].encode())[0].decode(errors='replace'))
-            return fuzzed_list
+            return [fuzz_one(value) for value in orinal_value]
         else:
-            fuzzed_str = p.communicate(input=orinal_value.encode())[0].decode(errors='replace')
-        # except UnicodeDecodeError:
-        #     fuzzed_str = orinal_value
+            fuzzed_str = fuzz_one(orinal_value)
 
         return fuzzed_str
 
     def mutate_parameter_by_radamsa(self, seed_dict, parameter_name):
         # 通过radamsa对数据进行模糊
+        if parameter_name not in seed_dict:
+            seed_dict[parameter_name] = ""
         seed_dict[parameter_name] = self.radamsa_fuzz(seed_dict[parameter_name])
 
     def process_hex_and_list(self, constraint_value):
@@ -557,7 +559,7 @@ class Sequence_Operator(Mutation_Operator):
             return self.phase_var.get("Packet_Identifier") or self.generate_binary_payload(2)
         if parameter_name == "Topic_Alias_Maximum":
             return 1
-        if parameter_name == "Maximum_Qos":
+        if parameter_name in ["Maximum_Qos", "Maximum_QoS"]:
             return self.phase_var.get("Qos", 0) if self.phase_var.get("Qos") in [0, 1, 2] else 1
         if parameter_name == "Maximum_Packet_Size":
             return 65535
@@ -568,6 +570,10 @@ class Sequence_Operator(Mutation_Operator):
     def _get_phase_parameter_value(self, packet_name, parameter_name):
         pkt_dict = self.phase_var.get("Pkt_Parameter_Dict", {})
         value = pkt_dict.get(packet_name, {}).get(parameter_name)
+        if value in [None, ""] and parameter_name == "Maximum_Qos":
+            value = pkt_dict.get(packet_name, {}).get("Maximum_QoS")
+        if value in [None, ""] and parameter_name == "Maximum_QoS":
+            value = pkt_dict.get(packet_name, {}).get("Maximum_Qos")
         if value in [None, ""]:
             value = self._default_relation_value(packet_name, parameter_name)
         if parameter_name == "Packet_Identifier" and isinstance(value, str) and len(value) >= 4:

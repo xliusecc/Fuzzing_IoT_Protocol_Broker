@@ -7,6 +7,11 @@ from libs.utils import *
 from libs.config import ConfigManager
 
 import json
+import os
+import traceback
+import copy
+import functools
+import signal
 from pprint import pprint
 try:
     from func_timeout import func_set_timeout, FunctionTimedOut
@@ -16,7 +21,24 @@ except ModuleNotFoundError:  # Offline/unit-test fallback; real fuzzing can inst
 
     def func_set_timeout(_seconds):
         def decorator(func):
-            return func
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                # Linux/WSL fallback used when the third-party func_timeout
+                # package is unavailable.  It is intentionally lightweight and
+                # keeps long-running packet generation from blocking the real
+                # broker runner forever.
+                def _raise_timeout(signum, frame):
+                    raise FunctionTimedOut(f"{func.__name__} timed out after {_seconds}s")
+
+                old_handler = signal.getsignal(signal.SIGALRM)
+                signal.signal(signal.SIGALRM, _raise_timeout)
+                signal.setitimer(signal.ITIMER_REAL, float(_seconds))
+                try:
+                    return func(*args, **kwargs)
+                finally:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                    signal.signal(signal.SIGALRM, old_handler)
+            return wrapper
         return decorator
 import selectors
 from time import sleep
@@ -44,6 +66,7 @@ class Fuzzing_Var:
         self.start_fuzzing_time = datetime.datetime.now()
         self.total_fuzzing_times = 0
         self.total_protocol_error = 0
+        self.sent_packets = 0
         self.dos_count = 0
         self.crash_count = 0
         self.current_proc = None
@@ -82,6 +105,7 @@ class Fuzzing_Var:
         print("Fuzzing_Var Information:")
         print(f"Start Fuzzing Time     : {self.start_fuzzing_time}")
         print(f"Total Fuzzing Times    : {self.total_fuzzing_times}")
+        print(f"Sent Packets           : {self.sent_packets}")
         # print(f"Total Protocol Error   : {self.total_protocol_error}")
         print(f"DoS Count              : {self.dos_count}")
         print(f"Crash Count            : {self.crash_count}")
@@ -94,7 +118,30 @@ class Fuzzing_Var:
 
 
 class MQSpecFuzzer:
-    def __init__(self, start_broker=True):
+    PROPERTY_NAMES = {
+        "Payload_Format_Indicator", "Message_Expiry_Interval", "Content_Type", "Response_Topic",
+        "Correlation_Data", "Subscription_Identifier", "Session_Expiry_Interval",
+        "Assigned_Client_Identifier", "Server_Keep_Alive", "Authentication_Method",
+        "Authentication_Data", "Request_Problem_Information", "Request_Response_Information",
+        "Response_Information", "Server_Reference", "Reason_String", "Receive_Maximum",
+        "Topic_Alias_Maximum", "Topic_Alias", "Maximum_QoS", "Maximum_Qos",
+        "Retain_Available", "User_Property", "Maximum_Packet_Size",
+        "Wildcard_Subscription_Available", "Subscription_Identifier_Available",
+        "Shared_Subscription_Available", "Will_Delay_Interval"
+    }
+    ONE_BYTE_PROPERTIES = {
+        "Payload_Format_Indicator", "Request_Problem_Information",
+        "Request_Response_Information", "Maximum_QoS", "Maximum_Qos",
+        "Retain_Available", "Wildcard_Subscription_Available",
+        "Subscription_Identifier_Available", "Shared_Subscription_Available"
+    }
+    TWO_BYTE_PROPERTIES = {"Receive_Maximum", "Topic_Alias_Maximum", "Topic_Alias", "Server_Keep_Alive"}
+    FOUR_BYTE_PROPERTIES = {
+        "Message_Expiry_Interval", "Session_Expiry_Interval",
+        "Will_Delay_Interval", "Maximum_Packet_Size"
+    }
+
+    def __init__(self, start_broker=True, run_dir=None, broker_cmd=None, allow_existing_broker=False):
         self.ipm_obj = MQTT_Interprocedual()
         self.ipm_obj.build_interprocedual_model("./sequence_constraint.json")
         # self.ipm_obj.generate_phase_image()
@@ -106,8 +153,33 @@ class MQSpecFuzzer:
         self.client_id_list = []
 
         self.Fuzzing_Var = Fuzzing_Var()
+        self.run_dir = run_dir
+        self.broker_log_path = None
+        self.current_sequence_repr = []
+        self.current_trigger_tokens = []
+        self.last_network_error = None
+        self.allow_existing_broker = allow_existing_broker
+        if self.run_dir is not None:
+            os.makedirs(self.run_dir, exist_ok=True)
+            self.broker_log_path = os.path.join(self.run_dir, "broker.log")
+            config["crash_pcap_path"] = os.path.join(self.run_dir, "crash_pcap")
+            config["dos_pcap_path"] = os.path.join(self.run_dir, "dos_pcap")
+            config["crash_log_file"] = os.path.join(self.run_dir, "legacy_crash.log")
+            config["dos_log_file"] = os.path.join(self.run_dir, "legacy_dos.log")
+            config["compliance_response_path"] = os.path.join(self.run_dir, "response.csv")
+            config["error_response_log"] = os.path.join(self.run_dir, "error_response.log")
+            config["error_response_count"] = os.path.join(self.run_dir, "error_counter.log")
+            for path_key in ["crash_pcap_path", "dos_pcap_path"]:
+                os.makedirs(config[path_key], exist_ok=True)
+        broker_cmd = broker_cmd or config.get("mqtt_broker_start_cmd")
         if start_broker:
-            self.Fuzzing_Var.current_proc = start_mqtt_broker(config["mqtt_broker_start_cmd"])
+            self.Fuzzing_Var.current_proc = start_mqtt_broker(
+                broker_cmd,
+                log_path=self.broker_log_path,
+                host=config["sut-info"]["host"],
+                port=config["sut-info"]["port"],
+                allow_existing=allow_existing_broker,
+            )
 
         self.Socket_Var = {
             "Client_Id": None,
@@ -133,6 +205,127 @@ class MQSpecFuzzer:
     def load_sequence_constraint(self, sequence_constraint_path):
         with open(sequence_constraint_path, "r") as f:
             self.sequence_constraint_dict = json.load(f)
+
+    def log_event(self, event, **fields):
+        record = {
+            "time": datetime.datetime.now().isoformat(),
+            "event": event,
+            "round": self.Fuzzing_Var.fuzz_iter_count,
+            **fields,
+        }
+        line = json.dumps(self.truncate_for_log(record), default=str, ensure_ascii=False)
+        if event != "response":
+            print(line)
+        if self.run_dir is not None:
+            os.makedirs(self.run_dir, exist_ok=True)
+            with open(os.path.join(self.run_dir, "fuzzer.log"), "a") as f:
+                f.write(line + "\n")
+
+    def truncate_for_log(self, value, max_string=1024, max_items=20, depth=0):
+        """Keep long-run logs bounded even when a mutation creates huge data."""
+        if depth > 5:
+            return "<truncated-depth>"
+        if isinstance(value, str):
+            if len(value) > max_string:
+                return value[:max_string] + f"...<truncated {len(value) - max_string} chars>"
+            return value
+        if isinstance(value, bytes):
+            text = value.hex()
+            if len(text) > max_string:
+                return text[:max_string] + f"...<truncated {len(text) - max_string} hex chars>"
+            return text
+        if isinstance(value, dict):
+            items = list(value.items())
+            truncated = {
+                str(k): self.truncate_for_log(v, max_string=max_string, max_items=max_items, depth=depth + 1)
+                for k, v in items[:max_items]
+            }
+            if len(items) > max_items:
+                truncated["..."] = f"<truncated {len(items) - max_items} keys>"
+            return truncated
+        if isinstance(value, (list, tuple)):
+            out = [self.truncate_for_log(v, max_string=max_string, max_items=max_items, depth=depth + 1)
+                   for v in list(value)[:max_items]]
+            if len(value) > max_items:
+                out.append(f"<truncated {len(value) - max_items} items>")
+            return out
+        return value
+
+    def write_run_artifact(self, filename, content, mode="w"):
+        if self.run_dir is None:
+            return
+        os.makedirs(self.run_dir, exist_ok=True)
+        with open(os.path.join(self.run_dir, filename), mode) as f:
+            f.write(content)
+
+    def serialize_phase_list(self, phase_obj_list):
+        serialized = []
+        for phase_index, phase in enumerate(phase_obj_list):
+            for qos, trigger_obj_list in phase.items():
+                phase_entry = {
+                    "phase_index": phase_index,
+                    "qos": qos,
+                    "triggers": []
+                }
+                for trigger_obj in trigger_obj_list:
+                    phase_entry["triggers"].append({
+                        "token": getattr(trigger_obj, "constraint_token", None),
+                        "trigger_num": getattr(trigger_obj, "trigger_num", None),
+                        "constraint": trigger_obj.get_trigger_constraint(),
+                    })
+                serialized.append(phase_entry)
+        return serialized
+
+    def save_last_context(self):
+        if self.run_dir is None:
+            return
+        self.write_run_artifact("last_sequence.json", json.dumps(self.current_sequence_repr, indent=2, default=str))
+        self.write_run_artifact("last_packet.hex", str(self.Fuzzing_Var.current_pkt_hex or ""))
+
+    def packet_name_from_constraint(self, pkt_constraint):
+        if pkt_constraint["Mode"] == "compliance":
+            packet_name = pkt_constraint["PacketInfo"]
+        else:
+            packet_name = pkt_constraint["PacketInfo"]["PacketName"]
+        if packet_name in ["C_AUTH", "S_AUTH"]:
+            return "AUTH"
+        return packet_name
+
+    def fallback_generate_packet(self, pkt_constraint):
+        packet_name = self.packet_name_from_constraint(pkt_constraint)
+        if packet_name in {"CONNECT", "PUBLISH", "PUBREL", "SUBSCRIBE", "UNSUBSCRIBE", "DISCONNECT", "AUTH"}:
+            try:
+                parameter_dict = self.select_seed(packet_name)
+                parameter_dict = self.sanitize_packet_parameters(packet_name, parameter_dict, pkt_constraint)
+                self.current_seed_template = parameter_dict
+                if packet_name == "CONNECT":
+                    return connect.Connect("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+                if packet_name == "PUBLISH":
+                    return publish.Publish("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+                if packet_name == "PUBREL":
+                    return pubrel.Pubrel("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+                if packet_name == "SUBSCRIBE":
+                    return subscribe.Subscribe("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+                if packet_name == "UNSUBSCRIBE":
+                    return unsubscribe.Unsubscribe("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+                if packet_name == "DISCONNECT":
+                    return disconnect.Disconnect("state_fuzz", parameter_dict, protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+                if packet_name == "AUTH":
+                    return auth.Auth(protocol_version=self.Socket_Var["MQTT_Version"]).toString()
+            except Exception as exc:
+                self.log_event("stateful_fallback_failed", packet=packet_name, error=repr(exc))
+        return self.gain_packet({"PacketName": packet_name}, None, generate_mode=True)
+
+    def restart_broker(self, reason="restart"):
+        self.log_event("broker_restart", reason=reason)
+        terminate_process(self.Fuzzing_Var.current_proc)
+        self.Fuzzing_Var.current_proc = start_mqtt_broker(
+            config["mqtt_broker_start_cmd"],
+            log_path=self.broker_log_path,
+            host=config["sut-info"]["host"],
+            port=config["sut-info"]["port"],
+            allow_existing=self.allow_existing_broker,
+        )
 
     def experiment_for_compliance_interaction(self):
         pass
@@ -214,148 +407,182 @@ class MQSpecFuzzer:
 
     @func_set_timeout(20)
     def start_fuzzing(self):
-        # ===============
+        """Run one fuzzing session/round against the broker.
+
+        This method is intentionally fail-soft for long real-broker runs: any
+        per-packet generation/network/decoder failure is logged and the current
+        round is terminated, while the runner can continue with the next round.
+        """
         if self.Fuzzing_Var.fuzz_iter_count % 100 == 0:
+            os.makedirs(os.path.dirname(config["error_response_count"]), exist_ok=True)
             with open(config["error_response_count"], "a") as file:
                 file.write(f"{self.Fuzzing_Var.error_parse_counter}\n")
-        # ===============
+
         self.terminal_fuzzing_flag = False
-        self.Fuzzing_Var.current_pkt_bytearray = ""
+        self.Fuzzing_Var.current_pkt_bytearray = b""
+        self.Fuzzing_Var.current_pkt_hex = ""
+        self.Fuzzing_Var.current_response_pkt = ""
         self.Fuzzing_Var.this_round_pkt_hex = ""
         self.Fuzzing_Var.fuzz_iter_count += 1
+        self.Fuzzing_Var.total_fuzzing_times += 1
         self.Fuzzing_Var.current_pkt_template = []
         self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
 
         phase_list = self.generate_interaction_sequence()
+        self.current_sequence_repr = self.serialize_phase_list(phase_list)
+        self.current_trigger_tokens = [
+            trigger.get("token")
+            for phase in self.current_sequence_repr
+            for trigger in phase["triggers"]
+            if trigger.get("token") is not None
+        ]
+        self.save_last_context()
         pkt_and_response_list = self.match_pkt_and_response(phase_list)
 
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        # s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.settimeout(0.1)
-
+        sock = None
         try:
-            s.connect((config["sut-info"]["host"], int(config["sut-info"]["port"])))
-        except ConnectionRefusedError:
-            print('socket connect fail...retrying')
+            try:
+                sock = socket.create_connection(
+                    (config["sut-info"]["host"], int(config["sut-info"]["port"])),
+                    timeout=max(1.0, config["time_settings"].get("timeout_limit", 0.05) * 10),
+                )
+                sock.settimeout(max(1.0, config["time_settings"].get("timeout_limit", 0.05) * 10))
+            except OSError as exc:
+                self.Fuzzing_Var.counter["connectionrefused"] += 1
+                self.Fuzzing_Var.total_protocol_error += 1
+                self.last_network_error = type(exc).__name__
+                self.log_event("connect_failed", error=repr(exc))
+                self.handel_crash(1, expected_response=True, reason="connect_failed")
+                return -1
 
-        self.Socket_Var["ClientId"] = self.generate_mqtt_id("ClientId")
-        for matched_dict in pkt_and_response_list:
-            if self.terminal_fuzzing_flag:
-                break
-            QoS = list(matched_dict.keys())[0]
-            pair_list = matched_dict[QoS]
-
-            self.set_phase_state_var(QoS)
-            for pair in pair_list:
+            self.Socket_Var["ClientId"] = self.generate_mqtt_id("ClientId")
+            for matched_dict in pkt_and_response_list:
                 if self.terminal_fuzzing_flag:
                     break
-                pkt_constraint = pair[0]
-                response_constraint = pair[1]
-                if pkt_constraint["Mode"] == "compliance":
-                    packet_name = pkt_constraint["PacketInfo"]
-                else:
-                    packet_name = pkt_constraint["PacketInfo"]["PacketName"]
+                QoS = list(matched_dict.keys())[0]
+                pair_list = matched_dict[QoS]
 
-                if packet_name == "DISCONNECT":
-                    # 如果一直到DISCONNECT数据包仍然没有连接中断，则进行序列变异，插入一些新的数据包
-                    pkt = self.sequence_mutator()
-                else:
-                    pkt = ''
+                self.set_phase_state_var(QoS)
+                for pkt_constraint, response_constraint in pair_list:
+                    if self.terminal_fuzzing_flag:
+                        break
+                    packet_name = self.packet_name_from_constraint(pkt_constraint)
+                    expect_response = response_constraint is not None
 
-                # pkt += self.gain_packet(pkt_constraint, response_constraint)
-                # pkt_bytearray = bytearray.fromhex(pkt)
-                # pkt_bytearray = hex_encode(pkt)
-                # pkt_bytearray = binascii.unhexlify(pkt + '0' if len(pkt) % 2!= 0 else '')
-                try:
-                    pkt += self.gain_packet(pkt_constraint, response_constraint)
-                    pkt_bytearray = binascii.unhexlify(pkt)
-                # except Exception as e:
-                except FunctionTimedOut:
-                    if pkt_constraint["Mode"] == "compliance":
-                        pkt_constraint = {"PacketName": pkt_constraint["PacketInfo"]}
-                    else:
-                        pkt_constraint = {"PacketName": pkt_constraint["PacketInfo"]["PacketName"]}
-                    pkt = self.gain_packet(pkt_constraint, None, generate_mode=True)
-                    pkt_bytearray = binascii.unhexlify(pkt)
-
-                    self.parameter_mutation_space.current_mutate_var = {
-                        "status": False,
-                        "packet": None,
-                        "parameter": None,
-                        "event": None
-                    }
-                except:
-                    if self.parameter_mutation_space.current_mutate_var["status"]:
-                        self.parameter_mutation_space.current_mutate_var["event"] = -1
-                        # 处理由radasma变异导致的数据包无法解析
-                        if pkt_constraint["Mode"] == "compliance":
-                            pkt_constraint = {"PacketName": pkt_constraint["PacketInfo"]}
-                        else:
-                            pkt_constraint = {"PacketName": pkt_constraint["PacketInfo"]["PacketName"]}
-                        pkt = self.gain_packet(pkt_constraint, None, generate_mode=True)
+                    pkt = self.sequence_mutator() if packet_name == "DISCONNECT" else ""
+                    try:
+                        pkt += self.gain_packet(pkt_constraint, response_constraint)
                         pkt_bytearray = binascii.unhexlify(pkt)
-                    elif self.terminal_fuzzing_flag:
-                        if pkt_constraint["Mode"] == "compliance":
-                            pkt_constraint = {"PacketName": pkt_constraint["PacketInfo"]}
-                        else:
-                            pkt_constraint = {"PacketName": pkt_constraint["PacketInfo"]["PacketName"]}
-                        pkt = self.gain_packet(pkt_constraint, None, generate_mode=True)
+                    except FunctionTimedOut as exc:
+                        self.log_event("packet_generation_timeout", packet=packet_name, error=repr(exc), constraint=pkt_constraint)
+                        pkt = self.fallback_generate_packet(pkt_constraint)
                         pkt_bytearray = binascii.unhexlify(pkt)
-                    else:
-                        pprint(self.current_seed_template)
-                        exit(f"binascii.unhexlify(pkt) error: {pkt}")
+                        self.parameter_mutation_space.current_mutate_var = {
+                            "status": False,
+                            "packet": None,
+                            "parameter": None,
+                            "event": None
+                        }
+                    except Exception as exc:
+                        self.log_event(
+                            "packet_generation_error",
+                            packet=packet_name,
+                            error=repr(exc),
+                            traceback=traceback.format_exc(limit=5),
+                            constraint=pkt_constraint,
+                            seed=self.current_seed_template,
+                        )
+                        if self.parameter_mutation_space.current_mutate_var["status"]:
+                            self.parameter_mutation_space.current_mutate_var["event"] = -1
+                        try:
+                            pkt = self.fallback_generate_packet(pkt_constraint)
+                            pkt_bytearray = binascii.unhexlify(pkt)
+                        except Exception as fallback_exc:
+                            self.log_event("packet_fallback_failed", packet=packet_name, error=repr(fallback_exc))
+                            self.terminal_fuzzing_flag = True
+                            break
 
-                self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
-                self.Fuzzing_Var.current_pkt_hex = pkt
-                self.Fuzzing_Var.this_round_pkt_hex += pkt
-                # print(f"{packet_name}: {pkt}")
-                # print(f"{packet_name}: {pkt_bytearray}")
-                response_code = self.send_and_recv(s, sleep_time=config["time_settings"]["sleep_time"], delay_time=config["time_settings"]["timeout_limit"])
-                if self.parameter_mutation_space.current_mutate_var["status"] is True:
-                    parse_code = self.parameter_mutation_space.parse_response(response_code, self.Fuzzing_Var.current_response_pkt)
-                    if parse_code == 1:
-                        self.Fuzzing_Var.error_parse_counter += 1
-                crash_state = self.handel_crash(response_code)
+                    self.Fuzzing_Var.current_pkt_bytearray = pkt_bytearray
+                    self.Fuzzing_Var.current_pkt_hex = pkt
+                    self.Fuzzing_Var.this_round_pkt_hex += pkt
+                    self.save_last_context()
 
-                # # ====== begin confirm bug ======
-                # confirm_result = self.confirm_bug(packet_name, self.current_seed_template)
-                # if confirm_result is not None:
-                #     if confirm_result == "CVE-2021-41039":
-                #         pkt_constraint["Property"] = len(pkt_constraint["Property"])
-                #     with open("./cve_re.log", "a") as c:
-                #         c.write(f"cve_num: {confirm_result} \ntrigger_seconds: {self.Fuzzing_Var.get_fuzzing_during_time()}\nseed: {self.current_seed_template} \n")
-                #         c.close()
-                # if len(self.cve_num_set) == 4:
-                #     self.safe_exit()
-                #     exit("cve down!")
-                # # ====== end confirm bug ======
+                    response_code = self.send_and_recv(
+                        sock,
+                        sleep_time=config["time_settings"].get("sleep_time", 0.02),
+                        delay_time=config["time_settings"].get("timeout_limit", 0.05),
+                        expect_response=expect_response,
+                    )
+                    self.Fuzzing_Var.sent_packets += 1
 
-                # 没有发生crash，解析数据包
-                if crash_state == 0 and response_code == 0 and response_constraint is not None:
-                    self.decoder = MQTT_Decoder(packet_name, self.Fuzzing_Var.current_pkt_hex, str(self.Fuzzing_Var.current_response_pkt), protocol_version=self.Socket_Var["MQTT_Version"], phase_var=self.Phase_State_Var)
-                    # try:
-                    # self.decoder.compare_packet_with_constraint(response_constraint)
-                    pkt_type = self.decoder.parse_pkt_to_pkt_type()
-                    if pkt_type == "DISCONNECT":
+                    if self.parameter_mutation_space.current_mutate_var["status"] is True:
+                        try:
+                            parse_code = self.parameter_mutation_space.parse_response(
+                                response_code, self.Fuzzing_Var.current_response_pkt)
+                            if parse_code == 1:
+                                self.Fuzzing_Var.error_parse_counter += 1
+                        except Exception as exc:
+                            self.log_event("mutation_response_parse_error", error=repr(exc))
+
+                    crash_state = self.handel_crash(
+                        response_code,
+                        expected_response=expect_response,
+                        reason=self.last_network_error,
+                    )
+                    if crash_state:
                         self.terminal_fuzzing_flag = True
-                    # except FunctionTimedOut:
-                    #     self.decoder.compare_fail_flag = True
+                        break
 
-                    # if self.decoder.compare_error_flag:
-                    #     self.decoder.save_error_response_pair_to_local()
+                    if response_code == 0 and expect_response and self.Fuzzing_Var.current_response_pkt:
+                        try:
+                            self.decoder = MQTT_Decoder(
+                                packet_name,
+                                self.Fuzzing_Var.current_pkt_hex,
+                                self.Fuzzing_Var.current_response_pkt,
+                                protocol_version=self.Socket_Var["MQTT_Version"],
+                                phase_var=self.Phase_State_Var,
+                            )
+                            pkt_type = self.decoder.parse_pkt_to_pkt_type()
+                            if pkt_type == "DISCONNECT":
+                                self.terminal_fuzzing_flag = True
 
-                    self.decoder = MQTT_Decoder(packet_name, self.Fuzzing_Var.current_pkt_hex,
-                                                str(self.Fuzzing_Var.current_response_pkt),
-                                                protocol_version=self.Socket_Var["MQTT_Version"],
-                                                phase_var=self.Phase_State_Var)
-                    self.decoder.compare_packet_with_constraint(response_constraint)
-                    if self.decoder.compare_error_flag:
-                        self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
-                        self.unexpected_testcase += 1
-                # # self.multi_arm_bandit(response_parser_result)
-                if response_code == -1:
-                    self.terminal_fuzzing_flag = True
-        s.close()
+                            self.decoder = MQTT_Decoder(
+                                packet_name,
+                                self.Fuzzing_Var.current_pkt_hex,
+                                self.Fuzzing_Var.current_response_pkt,
+                                protocol_version=self.Socket_Var["MQTT_Version"],
+                                phase_var=self.Phase_State_Var,
+                            )
+                            self.decoder.compare_packet_with_constraint(response_constraint)
+                            if self.decoder.compare_error_flag:
+                                self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
+                                self.unexpected_testcase += 1
+                                self.log_event(
+                                    "unexpected_response",
+                                    packet=packet_name,
+                                    response_constraint=response_constraint,
+                                    response=self.Fuzzing_Var.current_response_pkt,
+                                )
+                        except Exception as exc:
+                            self.Fuzzing_Var.error_parse_counter += 1
+                            self.log_event(
+                                "decoder_error",
+                                packet=packet_name,
+                                error=repr(exc),
+                                traceback=traceback.format_exc(limit=5),
+                                response=self.Fuzzing_Var.current_response_pkt,
+                            )
+
+                    if response_code == -1:
+                        self.terminal_fuzzing_flag = True
+
+            return 0
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
 
 
     def save_seed(self):
@@ -400,6 +627,20 @@ class MQSpecFuzzer:
     def multi_arm_bandit(self, response_parser_result):
         pass
 
+    def is_valid_seed_entry(self, seed):
+        """Return True for packet parameter seeds, False for constraint wrappers.
+
+        Older code appended unexpected-response constraint objects back into
+        the seed pool; selecting those as packet templates removed required
+        fields such as CONNECT.UsernameFlag and destabilized real runs.
+        """
+        return (
+            isinstance(seed, dict)
+            and "PacketInfo" not in seed
+            and "Mode" not in seed
+            and "Object" not in seed
+        )
+
     def select_seed(self, packet_name, constraint=None):
         """
         根据数据包名称选择种子
@@ -412,20 +653,23 @@ class MQSpecFuzzer:
         if packet_name not in ["CONNECT", "DISCONNECT", "PUBREL"]:
             for seed_template in self.seed_pool.pool[packet_name]:
                 # 找到列表中qos相符的种子
-                if seed_template["Qos"] == qos:
+                if self.is_valid_seed_entry(seed_template) and seed_template.get("Qos") == qos:
                     tmp_seed_list.append(seed_template)
         else:
-            tmp_seed_list = self.seed_pool.pool[packet_name]
+            tmp_seed_list = [
+                seed_template for seed_template in self.seed_pool.pool[packet_name]
+                if self.is_valid_seed_entry(seed_template)
+            ]
 
         with open(config["mqtt_template_file"], "r") as f:
-            template = json.load(f)[packet_name]
+            template = copy.deepcopy(json.load(f)[packet_name])
 
         if len(tmp_seed_list) == 0:
             # Some packet types (notably AUTH in the current seed file) have a
             # coder/template but no seed corpus entry.  Use the template as a
             # compliant base instead of terminating offline traversal/fuzzing.
             selected_seed = {}
-            selected_test_case = template
+            selected_test_case = copy.deepcopy(template)
             if "Packet_Identifier" in selected_test_case:
                 selected_test_case["Packet_Identifier"] = self.Phase_State_Var["Packet_Identifier"]
             if "Qos" in selected_test_case:
@@ -435,14 +679,15 @@ class MQSpecFuzzer:
             return selected_test_case
 
         if constraint is None:
-            selected_seed = random.choice(tmp_seed_list)
+            selected_seed = copy.deepcopy(random.choice(tmp_seed_list))
         else:
             # 根据约束条件选择种子
-            selected_seed = get_seed_from_constraint(tmp_seed_list, constraint)
+            selected_seed = copy.deepcopy(get_seed_from_constraint(tmp_seed_list, constraint))
 
         # debug info
         if selected_seed is None:
-            exit(f"select_seed in select_seed error: \n Qos: {qos} \n packet_name: {packet_name} \n constraint: {constraint} \n")
+            self.log_event("seed_select_fallback", packet=packet_name, qos=qos, constraint=constraint)
+            selected_seed = {}
         if template is None:
             exit(f"select_seed in template error: \n Qos: {qos} \n packet_name: {packet_name} \n constraint: {constraint} \n")
 
@@ -518,19 +763,270 @@ class MQSpecFuzzer:
                             mutator.mutate_parameter_by_radamsa(parameter_dict, para)
                         # mutator.mutate_parameter_by_radamsa(parameter_dict, radamsa_parameter)
                 except Exception as e:
-                    # 这个是输出错误的具体原因
-                    print(e)  # 输出：division by zero
-                    print(self.parameter_mutation_space.current_mutate_var)
-                    # print(radamsa_parameter)
-                    print(parameter_dict)
-                    print(
-                        sys.exc_info())  # 输出：(<class 'ZeroDivisionError'>, ZeroDivisionError('division by zero'), <traceback object at 0x000001A1A7B03380>)
-                    # 以下两步都是输出错误的具体位置，报错行号位置在第几行
-                    print('\n', '>>>' * 20)
-                    print(traceback.print_exc())
-                    print('\n', '>>>' * 20)
-                    print(traceback.format_exc())
-                    exit()
+                    # Parameter mutation must never terminate a long real run.
+                    self.parameter_mutation_space.current_mutate_var["event"] = -1
+                    self.log_event(
+                        "parameter_mutation_error",
+                        packet=packet_name,
+                        error=repr(e),
+                        mutate_var=self.parameter_mutation_space.current_mutate_var,
+                        seed=parameter_dict,
+                    )
+
+    def _coerce_int(self, value, default=0, minimum=None, maximum=None):
+        if isinstance(value, list):
+            try:
+                value = int("".join(str(x) for x in value), 16)
+            except Exception:
+                value = default
+        elif isinstance(value, bytes):
+            try:
+                value = int(value.hex(), 16)
+            except Exception:
+                value = default
+        elif isinstance(value, str):
+            try:
+                value = int(value, 0)
+            except Exception:
+                try:
+                    value = int(value.encode("utf-8", errors="ignore").hex()[:8] or "0", 16)
+                except Exception:
+                    value = default
+        elif value is None:
+            value = default
+        else:
+            try:
+                value = int(value)
+            except Exception:
+                value = default
+        if minimum is not None:
+            value = max(minimum, value)
+        if maximum is not None:
+            value = min(maximum, value)
+        return value
+
+    def _coerce_bit(self, value, default=0):
+        return self._coerce_int(value, default=default, minimum=0, maximum=1) & 1
+
+    def _coerce_string(self, value, default="", max_len=512, allow_empty=True):
+        if value is None:
+            value = default
+        if isinstance(value, (dict, list, tuple)):
+            value = json.dumps(value, default=str, ensure_ascii=False)
+        elif not isinstance(value, str):
+            value = str(value)
+        # The packet encoders assume one byte per character ("%.2x" % ord(c)).
+        # Restricting to printable ASCII prevents malformed Python-side hex
+        # strings from Unicode code points wider than one byte.
+        value = value.encode("ascii", errors="ignore").decode("ascii", errors="ignore")
+        if not allow_empty and value == "":
+            value = default or "x"
+        if len(value) > max_len:
+            value = value[:max_len]
+        return value
+
+    def _coerce_packet_identifier(self, value):
+        if isinstance(value, list):
+            parts = []
+            for item in value[:2]:
+                try:
+                    if isinstance(item, int):
+                        parts.append(f"{item & 0xff:02x}")
+                    else:
+                        number = int(str(item), 16)
+                        parts.append(f"{number & 0xff:02x}")
+                except Exception:
+                    parts.append(f"{random.getrandbits(8):02x}")
+            while len(parts) < 2:
+                parts.append(f"{random.getrandbits(8):02x}")
+            if parts == ["00", "00"]:
+                parts = ["00", "01"]
+            return parts
+        number = self._coerce_int(value, default=random.randint(1, 65535), minimum=1, maximum=65535)
+        return [f"{(number >> 8) & 0xff:02x}", f"{number & 0xff:02x}"]
+
+    def _normalize_property_name(self, name):
+        if name == "Maximum_Qos":
+            return "Maximum_QoS"
+        if name == "Server_Keepalive":
+            return "Server_Keep_Alive"
+        return name
+
+    def _sanitize_property_value(self, name, value):
+        name = self._normalize_property_name(name)
+        if value == "gen_by_generator":
+            return value
+        if name in self.ONE_BYTE_PROPERTIES:
+            max_value = 2 if name == "Maximum_QoS" else 1
+            return self._coerce_int(value, default=0, minimum=0, maximum=max_value)
+        if name in self.TWO_BYTE_PROPERTIES:
+            minimum = 1 if name in {"Receive_Maximum", "Topic_Alias"} else 0
+            return self._coerce_int(value, default=minimum, minimum=minimum, maximum=65535)
+        if name in self.FOUR_BYTE_PROPERTIES:
+            minimum = 1 if name == "Maximum_Packet_Size" else 0
+            return self._coerce_int(value, default=minimum, minimum=minimum, maximum=0xffffffff)
+        if name == "Subscription_Identifier":
+            return self._coerce_int(value, default=1, minimum=1, maximum=268435455)
+        if name == "User_Property":
+            if isinstance(value, dict):
+                clean = {}
+                for k, v in list(value.items())[:8]:
+                    clean[self._coerce_string(k, "k", 64, allow_empty=False)] = \
+                        self._coerce_string(v, "v", 256, allow_empty=True)
+                return clean or {"k": "v"}
+            return self._coerce_string(value, "v", 256, allow_empty=True)
+        if name in {
+            "Content_Type", "Response_Topic", "Assigned_Client_Identifier",
+            "Authentication_Method", "Authentication_Data", "Response_Information",
+            "Server_Reference", "Reason_String", "Correlation_Data"
+        }:
+            return self._coerce_string(value, "", 512, allow_empty=True)
+        return value
+
+    def _sanitize_properties(self, properties):
+        if not isinstance(properties, dict):
+            return {}
+        clean = {}
+        for raw_name, value in list(properties.items())[:32]:
+            name = self._normalize_property_name(str(raw_name))
+            if name in self.PROPERTY_NAMES:
+                if value is None:
+                    continue
+                clean[name] = self._sanitize_property_value(name, value)
+        return clean
+
+    def _move_top_level_properties(self, parameter_dict, target="Property"):
+        if target not in parameter_dict or not isinstance(parameter_dict.get(target), dict):
+            parameter_dict[target] = {}
+        for raw_name in list(parameter_dict.keys()):
+            name = self._normalize_property_name(str(raw_name))
+            if name in self.PROPERTY_NAMES and raw_name not in {"Property", "WillProperty"}:
+                value = parameter_dict.pop(raw_name)
+                if value is None:
+                    parameter_dict[target].pop(name, None)
+                else:
+                    parameter_dict[target][name] = self._sanitize_property_value(name, value)
+
+    def _constraint_targets_empty_client_id(self, constraint):
+        try:
+            info = constraint.get("PacketInfo", {})
+            return (
+                info.get("PacketName") == "CONNECT"
+                and info.get("ParameterName") == "ClientId"
+                and info.get("Property") == "Length"
+                and info.get("Constraint") == ["=", 0]
+            )
+        except Exception:
+            return False
+
+    def sanitize_packet_parameters(self, packet_name, parameter_dict, constraint=None):
+        """Normalize mutated parameters so encoders remain stable.
+
+        The fuzzer still sends malformed protocol values (e.g. invalid reason
+        codes or rejected CONNECTs), but Python-side data types/lengths are kept
+        within ranges that the packet coder can encode quickly and safely.
+        """
+        if parameter_dict is None:
+            parameter_dict = {}
+        if not isinstance(parameter_dict, dict):
+            parameter_dict = {}
+
+        parameter_dict.setdefault("Property", {})
+        parameter_dict["Property"] = self._sanitize_properties(parameter_dict.get("Property", {}))
+        if packet_name == "CONNECT":
+            parameter_dict.setdefault("WillProperty", {})
+            parameter_dict["WillProperty"] = self._sanitize_properties(parameter_dict.get("WillProperty", {}))
+            self._move_top_level_properties(parameter_dict, "Property")
+        else:
+            self._move_top_level_properties(parameter_dict, "Property")
+
+        if packet_name == "CONNECT":
+            parameter_dict["UsernameFlag"] = self._coerce_bit(parameter_dict.get("UsernameFlag", 1), 1)
+            parameter_dict["PasswordFlag"] = self._coerce_bit(parameter_dict.get("PasswordFlag", 1), 1)
+            parameter_dict["WillFlag"] = self._coerce_bit(parameter_dict.get("WillFlag", 0), 0)
+            parameter_dict["WillretainFlag"] = self._coerce_bit(parameter_dict.get("WillretainFlag", 0), 0)
+            parameter_dict["CleanStart"] = self._coerce_bit(parameter_dict.get("CleanStart", 1), 1)
+            parameter_dict["Reserved"] = self._coerce_bit(parameter_dict.get("Reserved", 0), 0)
+            # Two-bit field.  3 is intentionally allowed to exercise the
+            # invalid Will QoS value without breaking binary string assembly.
+            parameter_dict["Willqos"] = self._coerce_int(parameter_dict.get("Willqos", 0), 0, 0, 3)
+
+            allow_empty_client_id = self._constraint_targets_empty_client_id(constraint)
+            parameter_dict["ClientId"] = self._coerce_string(
+                parameter_dict.get("ClientId", self.Socket_Var.get("ClientId") or self.generate_mqtt_id("ClientId")),
+                default="" if allow_empty_client_id else (self.Socket_Var.get("ClientId") or self.generate_mqtt_id("ClientId")),
+                max_len=128,
+                allow_empty=allow_empty_client_id,
+            )
+            if not allow_empty_client_id and parameter_dict["ClientId"] == "":
+                parameter_dict["ClientId"] = self.Socket_Var.get("ClientId") or self.generate_mqtt_id("ClientId")
+
+            if parameter_dict["UsernameFlag"] == 1:
+                parameter_dict["Username"] = self._coerce_string(
+                    parameter_dict.get("Username", config["sut-info"].get("user", "test1")),
+                    config["sut-info"].get("user", "test1"), 256, allow_empty=False)
+            else:
+                parameter_dict["Username"] = self._coerce_string(parameter_dict.get("Username", ""), "", 256)
+            if parameter_dict["PasswordFlag"] == 1:
+                parameter_dict["Password"] = self._coerce_string(
+                    parameter_dict.get("Password", config["sut-info"].get("password", "testpassword")),
+                    config["sut-info"].get("password", "testpassword"), 256, allow_empty=False)
+            else:
+                parameter_dict["Password"] = self._coerce_string(parameter_dict.get("Password", ""), "", 256)
+
+            if parameter_dict["WillFlag"] == 1:
+                parameter_dict["WillTopic"] = self._coerce_string(
+                    parameter_dict.get("WillTopic", "will/topic"), "will/topic", 256, allow_empty=False)
+                parameter_dict["WillPayload"] = self._coerce_string(
+                    parameter_dict.get("WillPayload", "will"), "will", 1024, allow_empty=False)
+            else:
+                parameter_dict["WillTopic"] = self._coerce_string(parameter_dict.get("WillTopic", ""), "", 256)
+                parameter_dict["WillPayload"] = self._coerce_string(parameter_dict.get("WillPayload", ""), "", 1024)
+                parameter_dict["Willqos"] = 0
+                parameter_dict["WillretainFlag"] = 0
+
+        elif packet_name == "PUBLISH":
+            parameter_dict["Topic"] = self._coerce_string(parameter_dict.get("Topic", "mqspec/topic"),
+                                                          "mqspec/topic", 512, allow_empty=True)
+            parameter_dict["Msg"] = self._coerce_string(parameter_dict.get("Msg", "payload"),
+                                                        "payload", 4096, allow_empty=True)
+            parameter_dict["Qos"] = self._coerce_int(parameter_dict.get("Qos", self.Phase_State_Var.get("Qos", 0)),
+                                                     0, 0, 2)
+            parameter_dict["Retain"] = self._coerce_bit(parameter_dict.get("Retain", 0), 0)
+            parameter_dict["Dup"] = self._coerce_bit(parameter_dict.get("Dup", 0), 0)
+            parameter_dict["Packet_Identifier"] = self._coerce_packet_identifier(
+                parameter_dict.get("Packet_Identifier", self.Phase_State_Var.get("Packet_Identifier")))
+
+        elif packet_name == "SUBSCRIBE":
+            parameter_dict["Topic"] = self._coerce_string(parameter_dict.get("Topic", "mqspec/topic"),
+                                                          "mqspec/topic", 512, allow_empty=False)
+            parameter_dict["Qos"] = self._coerce_int(parameter_dict.get("Qos", self.Phase_State_Var.get("Qos", 0)),
+                                                     0, 0, 2)
+            parameter_dict["TopicNums"] = self._coerce_int(parameter_dict.get("TopicNums", 1), 1, 1, 32)
+            parameter_dict["NoLocal"] = self._coerce_bit(parameter_dict.get("NoLocal", 0), 0)
+            parameter_dict["RetainAsPublished"] = self._coerce_bit(parameter_dict.get("RetainAsPublished", 0), 0)
+            parameter_dict["RetainHandling"] = self._coerce_int(parameter_dict.get("RetainHandling", 0), 0, 0, 2)
+            parameter_dict["Packet_Identifier"] = self._coerce_packet_identifier(
+                parameter_dict.get("Packet_Identifier", self.Phase_State_Var.get("Packet_Identifier")))
+
+        elif packet_name == "UNSUBSCRIBE":
+            parameter_dict["Topic"] = self._coerce_string(parameter_dict.get("Topic", "mqspec/topic"),
+                                                          "mqspec/topic", 512, allow_empty=False)
+            parameter_dict["Qos"] = self._coerce_int(parameter_dict.get("Qos", self.Phase_State_Var.get("Qos", 0)),
+                                                     0, 0, 2)
+            parameter_dict["TopicNums"] = self._coerce_int(parameter_dict.get("TopicNums", 1), 1, 1, 32)
+            parameter_dict["Packet_Identifier"] = self._coerce_packet_identifier(
+                parameter_dict.get("Packet_Identifier", self.Phase_State_Var.get("Packet_Identifier")))
+
+        elif packet_name == "PUBREL":
+            parameter_dict["Packet_Identifier"] = self._coerce_packet_identifier(
+                parameter_dict.get("Packet_Identifier", self.Phase_State_Var.get("Packet_Identifier")))
+            parameter_dict["Reason_Code"] = self._coerce_int(parameter_dict.get("Reason_Code", 0), 0, 0, 255)
+
+        elif packet_name in ["DISCONNECT", "AUTH"]:
+            parameter_dict["Reason_Code"] = self._coerce_int(parameter_dict.get("Reason_Code", 0), 0, 0, 255)
+
+        return parameter_dict
 
 
     def generate_mqtt_id(self, id_name):
@@ -616,6 +1112,7 @@ class MQSpecFuzzer:
             #     pass
 
             ### 这里开始处理关于parameter的额外规定
+            parameter_dict = self.sanitize_packet_parameters(packet_name, parameter_dict, constraint)
             # 删除parameter_dict中长度为0的字段
             # parameter_dict = {k: v for k, v in parameter_dict.items() if v}
             para_list = ["ClientId", "Topic", "WillTopic", "WillPayload", "Msg", "Property", "WillProperty"]   # 白名单，与种子列表有关，请谨慎添加种子列表中没有的字段
@@ -797,158 +1294,193 @@ class MQSpecFuzzer:
 
         return matched_list
 
-    def send_and_recv(self, sock, sleep_time=0.02, delay_time=2):
+    def send_and_recv(self, sock, sleep_time=0.02, delay_time=2, expect_response=True):
+        """Send current packet bytes and optionally receive broker response.
+
+        Return codes remain compatible with the old flow:
+          0  send ok / response received when expected
+         -1  connection closed, reset, broken pipe, or expected response timeout
+          1  connection refused / broker not reachable
+        """
+        self.last_network_error = None
+        self.Fuzzing_Var.current_response_pkt = ""
         time.sleep(sleep_time)
         try:
-            sock.send(self.Fuzzing_Var.current_pkt_bytearray)
-        except ConnectionRefusedError:
-            print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
-            print(self.Fuzzing_Var.current_pkt_bytearray)
-            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
-                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "ConnectionRefusedError", config["compliance_response_path"])
-            # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionrefused/')
-            # self.Fuzzing_Var.crash_count += 1
-            sock.close()
+            sock.sendall(self.Fuzzing_Var.current_pkt_bytearray)
+        except ConnectionRefusedError as exc:
+            self.last_network_error = "ConnectionRefusedError"
+            self.Fuzzing_Var.counter["connectionrefused"] += 1
+            self.Fuzzing_Var.total_protocol_error += 1
+            self.log_event("send_connection_refused", error=repr(exc))
             return 1
-        except ConnectionResetError:
-            print('\033[31mConnection closed after sending the payload\033[0m')
-            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
-                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "ConnectionResetError", config["compliance_response_path"])
-            # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/connectionreset/')
+        except ConnectionResetError as exc:
+            self.last_network_error = "ConnectionResetError"
             self.Fuzzing_Var.counter["connectionreset"] += 1
             self.Fuzzing_Var.total_protocol_error += 1
-            sock.close()
+            self.log_event("send_connection_reset", error=repr(exc))
             return -1
-        except BrokenPipeError:
-            print('\033[31mBrokenPipeError: [Errno 32] Broken pipe\033[0m')
-            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
-                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "BrokenPipeError", config["compliance_response_path"])
-            # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/brokenpipe/')
+        except BrokenPipeError as exc:
+            self.last_network_error = "BrokenPipeError"
             self.Fuzzing_Var.counter["brokenpipe"] += 1
             self.Fuzzing_Var.total_protocol_error += 1
-            sock.close()
+            self.log_event("send_broken_pipe", error=repr(exc))
             return -1
-        except OSError:
-            print('\033[31mOSError: [Errno 22] Invalid argument\033[0m')
-            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
-                compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray, "OSError", config["compliance_response_path"])
-            print('\033[31mError packets:\033[0m', self.Fuzzing_Var.current_pkt_bytearray)
+        except OSError as exc:
+            self.last_network_error = type(exc).__name__
             self.Fuzzing_Var.total_protocol_error += 1
-            sock.close()
-            # self.Fuzzing_Var.total_protocol_error += 1
+            self.log_event("send_os_error", error=repr(exc), packet=self.Fuzzing_Var.current_pkt_hex)
             return -1
-        # except ValueError:
-        #     print('\033[31mValueError: non-hexadecimal number found in fromhex() arg\033[0m')
-        #     print('\033[31mError packets:\033[0m', raw)
-        #     sock.close()
 
-        # ready = select.select([sock], [], [], delay_time)
+        if not expect_response:
+            self.Fuzzing_Var.dos_count = 0
+            return 0
 
         poller = select.poll()
-        poller.register(sock, select.POLLIN)
-        events = poller.poll(delay_time * 1000)  # 将延迟时间转换为毫秒
-
-        # if ready[0]:
-        if events:
-            state_var.dos_count = 0
+        poller.register(sock, select.POLLIN | select.POLLERR | select.POLLHUP)
+        try:
+            events = poller.poll(max(1, int(delay_time * 1000)))
+        finally:
             try:
-                recv = sock.recv(1024)
-                print('\033[32mresponse: %s\033[0m' % binascii.hexlify(recv))
-                # self.Fuzzing_Var.current_response_pkt = str(binascii.hexlify(recv))
-                self.Fuzzing_Var.current_response_pkt = binascii.hexlify(recv)
-                if config["fuzzing_setting"]["enable_save_response_to_csv"]:
-                    compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
-                                               self.Fuzzing_Var.current_response_pkt, config["compliance_response_path"])
-                self.Fuzzing_Var.dos_count = 0
-                self.Fuzzing_Var.dos_tmp_pkt = ''
-                return 0
-            except socket.timeout:
-                print('\033[31mtime out!\033[0m')  # 会发生吗？
-                if config["fuzzing_setting"]["enable_save_response_to_csv"]:
-                    compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
-                                               "time out!", config["compliance_response_path"])
-                self.Fuzzing_Var.counter["timeout"] += 1
-                self.Fuzzing_Var.total_protocol_error += 1
-                sock.close()
-                return -1
-            except ConnectionResetError:
-                print('\033[31mConnection closed after sending the payload\033[0m')
-                if config["fuzzing_setting"]["enable_save_response_to_csv"]:
-                    compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
-                                               "ConnectionResetError", config["compliance_response_path"])
-                self.Fuzzing_Var.counter["connectionreset"] += 1
-                self.Fuzzing_Var.total_protocol_error += 1
-                sock.close()
-                return -1
-        else:
-            print('\033[31mError:\t\t\tBroker was not ready for reading.Shutdown this sock\033[0m')
-            # save_as_pcap(state_var.log_for_pkt, './data/log_pkt/timeout/')
+                poller.unregister(sock)
+            except Exception:
+                pass
+
+        if not events:
+            self.last_network_error = "ExpectedResponseTimeout"
             self.Fuzzing_Var.counter["timeout"] += 1
             self.Fuzzing_Var.dos_count += 1
             self.Fuzzing_Var.dos_tmp_pkt += self.Fuzzing_Var.current_pkt_hex
-            if config["fuzzing_setting"]["enable_save_response_to_csv"]:
+            self.Fuzzing_Var.total_protocol_error += 1
+            self.log_event("expected_response_timeout", packet=self.Fuzzing_Var.current_pkt_hex)
+            if config["fuzzing_setting"].get("enable_save_response_to_csv"):
                 compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
                                            "timeout", config["compliance_response_path"])
-            self.Fuzzing_Var.total_protocol_error += 1
-            sock.close()
             return -1
 
-    def handel_crash(self, response_code):
-        proc_status = self.Fuzzing_Var.current_proc.poll()
-        # proc_status = None
-        # print(proc_status)
-        if proc_status is None:
-            pass
-        elif proc_status <= 0 or response_code == 1:
-            print('\033[31mCRASH!!!FOLLOWING PACKETS CAUSED CRASH!!!\033[0m')
-            print(self.Fuzzing_Var.current_pkt_bytearray)
+        chunks = []
+        try:
+            while True:
+                ready = select.select([sock], [], [], 0)[0]
+                if not ready and chunks:
+                    break
+                if not ready:
+                    ready = [sock]
+                recv = sock.recv(4096)
+                if not recv:
+                    if chunks:
+                        break
+                    self.last_network_error = "ConnectionClosed"
+                    self.Fuzzing_Var.counter["connectionreset"] += 1
+                    self.Fuzzing_Var.total_protocol_error += 1
+                    return -1
+                chunks.append(recv)
+                if not select.select([sock], [], [], 0)[0]:
+                    break
+        except socket.timeout as exc:
+            if not chunks:
+                self.last_network_error = "SocketTimeout"
+                self.Fuzzing_Var.counter["timeout"] += 1
+                self.Fuzzing_Var.total_protocol_error += 1
+                self.log_event("recv_socket_timeout", error=repr(exc))
+                return -1
+        except ConnectionResetError as exc:
+            if not chunks:
+                self.last_network_error = "ConnectionResetError"
+                self.Fuzzing_Var.counter["connectionreset"] += 1
+                self.Fuzzing_Var.total_protocol_error += 1
+                self.log_event("recv_connection_reset", error=repr(exc))
+                return -1
+        except OSError as exc:
+            if not chunks:
+                self.last_network_error = type(exc).__name__
+                self.Fuzzing_Var.total_protocol_error += 1
+                self.log_event("recv_os_error", error=repr(exc))
+                return -1
 
+        response_hex = binascii.hexlify(b"".join(chunks)).decode("ascii")
+        self.Fuzzing_Var.current_response_pkt = response_hex
+        self.log_event("response", response=response_hex[:512], response_len=len(response_hex))
+        if config["fuzzing_setting"].get("enable_save_response_to_csv"):
+            compliance_response_to_csv(self.Fuzzing_Var.fuzz_iter_count, self.Fuzzing_Var.current_pkt_bytearray,
+                                       self.Fuzzing_Var.current_response_pkt, config["compliance_response_path"])
+        self.Fuzzing_Var.dos_count = 0
+        self.Fuzzing_Var.dos_tmp_pkt = ''
+        return 0
+
+    def handel_crash(self, response_code, expected_response=True, reason=None):
+        proc = self.Fuzzing_Var.current_proc
+        proc_status = proc.poll() if proc is not None else None
+        broker_exited = proc is not None and proc_status is not None
+        connection_refused = response_code == 1
+
+        if broker_exited or connection_refused:
             fuzz_during_time = self.Fuzzing_Var.get_fuzzing_during_time()
-            print('\033[31mlogging crash packet\033[0m')
-            log_crash = open(config["crash_log_file"], 'a')
-            # now_time = datetime.datetime.now()
-            # log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time).strftime('%Y-%m-%d %H:%M:%S'))
-            log_crash.write('%s\n' % fuzz_during_time)
-            log_crash.write('%s\n' % self.Fuzzing_Var.current_pkt_bytearray)
-            log_crash.write('%s\n' % self.Fuzzing_Var.this_round_pkt_hex)
-
+            self.log_event(
+                "broker_crash_or_unreachable",
+                reason=reason,
+                proc_status=proc_status,
+                current_packet=self.Fuzzing_Var.current_pkt_hex,
+                tokens=self.current_trigger_tokens,
+            )
+            self.write_run_artifact(
+                "crash.log",
+                json.dumps({
+                    "time": datetime.datetime.now().isoformat(),
+                    "duration": fuzz_during_time,
+                    "reason": reason,
+                    "proc_status": proc_status,
+                    "packet": self.Fuzzing_Var.current_pkt_hex,
+                    "round_hex": self.Fuzzing_Var.this_round_pkt_hex,
+                    "tokens": self.current_trigger_tokens,
+                }, default=str) + "\n",
+                mode="a",
+            )
             save_as_pcap(self.Fuzzing_Var.current_pkt_bytearray, config["crash_pcap_path"], fuzz_during_time)
-            log_crash.close()
-
             self.Fuzzing_Var.crash_count += 1
             self.Fuzzing_Var.dos_count = 0
             self.Fuzzing_Var.dos_tmp_pkt = ''
-            self.Fuzzing_Var.current_proc.kill()
-            self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
-
+            try:
+                self.restart_broker(reason=reason or "crash_or_unreachable")
+            except Exception as exc:
+                self.log_event("broker_restart_failed", error=repr(exc))
             return 1
 
-        if self.Fuzzing_Var.dos_count > 4:
-            print("\033[31mDOS!!!FOLLOWING PACKETS CAUSED DOS!!!\033[0m")
-            print(self.Fuzzing_Var.dos_tmp_pkt)
-            print('\033[31mlogging dos packet\033[0m')
-            # self.Fuzzing_Var.dos_count += 1
-            log_crash = open(config['dos_log_file'], 'a')
-            # now_time = datetime.datetime.now()
-            # log_crash.write('%s\n' % (now_time - state_var.start_fuzz_time).strftime('%Y-%m-%d %H:%M:%S'))
-            log_crash.write('%s\n' % self.Fuzzing_Var.get_fuzzing_during_time())
-            log_crash.write('%s\n' % self.Fuzzing_Var.dos_tmp_pkt)
-            log_crash.close()
-
+        if expected_response and self.Fuzzing_Var.dos_count > 4:
+            fuzz_during_time = self.Fuzzing_Var.get_fuzzing_during_time()
+            self.log_event(
+                "dos_suspected",
+                reason=reason,
+                dos_tmp_pkt=self.Fuzzing_Var.dos_tmp_pkt,
+                tokens=self.current_trigger_tokens,
+            )
+            self.write_run_artifact(
+                "dos.log",
+                json.dumps({
+                    "time": datetime.datetime.now().isoformat(),
+                    "duration": fuzz_during_time,
+                    "reason": reason,
+                    "dos_tmp_pkt": self.Fuzzing_Var.dos_tmp_pkt,
+                    "tokens": self.current_trigger_tokens,
+                }, default=str) + "\n",
+                mode="a",
+            )
+            if config.get("dos_pcap_path"):
+                save_as_pcap(self.Fuzzing_Var.dos_tmp_pkt, config["dos_pcap_path"], fuzz_during_time)
             self.Fuzzing_Var.dos_count = 0
             self.Fuzzing_Var.dos_tmp_pkt = ''
-            self.Fuzzing_Var.current_proc.kill()
-            self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
-            print('=' * 20)
-            print(self.Fuzzing_Var.current_proc.poll())
+            try:
+                self.restart_broker(reason="dos_suspected")
+            except Exception as exc:
+                self.log_event("broker_restart_failed", error=repr(exc))
             return 1
 
-        if self.Fuzzing_Var.total_protocol_error == config["protect_for_overload"]:
+        if proc is not None and self.Fuzzing_Var.total_protocol_error >= config["protect_for_overload"]:
             self.Fuzzing_Var.total_protocol_error = 0
-            self.Fuzzing_Var.current_proc.kill()
-            # 增加额外的休眠时间
-            time.sleep(config["time_settings"]["broker_start_delay"])
-            self.Fuzzing_Var.current_proc = start_mqtt_broker(config['mqtt_broker_start_cmd'])
+            try:
+                self.restart_broker(reason="protocol_error_threshold")
+            except Exception as exc:
+                self.log_event("broker_restart_failed", error=repr(exc))
+            return 1
         return 0
 
     # @atexit.register
@@ -956,7 +1488,7 @@ class MQSpecFuzzer:
         self.Fuzzing_Var.print_fuzzing_state_var_with_simple_ui()
         self.parameter_mutation_space.display_mutation_energy()
         if self.Fuzzing_Var.current_proc is not None:
-            self.Fuzzing_Var.current_proc.kill()
+            terminate_process(self.Fuzzing_Var.current_proc)
 
 
 if __name__ == "__main__":

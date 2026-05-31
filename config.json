@@ -6,9 +6,9 @@
         "enable_save_response_to_csv": false
     },
     "sut-info": {
-        "host": "localhost",
-        "user": "root",
-        "password": "123456",
+        "host": "127.0.0.1",
+        "user": "test1",
+        "password": "testpassword",
         "port": "1883",
         "version": 5
     },
@@ -20,7 +20,7 @@
             "phase_to_packet": 1
         },
         "parameter_mutation_rate": 0.3,
-        "sequence_mutation_rate" : 0.4,
+        "sequence_mutation_rate": 0.4,
         "parameter_constraint_mutation_rate": 0.3,
         "parameter_mutator_select_rate": {
             "single_radamsa_mutator": 1,
@@ -30,14 +30,14 @@
     },
     "time_settings": {
         "sleep_time": 0.02,
-        "timeout_limit": 0.05,
-        "broker_start_delay": 5
+        "timeout_limit": 0.25,
+        "broker_start_delay": 1
     },
     "protect_for_overload": 100,
     "init_seeds_file": "./data/seeds.json",
     "mqtt_template_file": "./data/mqtt_v5_template.json",
     "parameter_constraints_json_path": "./parameter_constraint.json",
-    "mqtt_broker_start_cmd": "/home/wpczoe/Server/emqx/bin/emqx foreground",
+    "mqtt_broker_start_cmd": "/home/wpczoe/Project/Fuzzing_IoT_Protocol_Broker/runtime/mosquitto/mosquitto.sh -c /home/wpczoe/Project/Fuzzing_IoT_Protocol_Broker/runtime/mosquitto/mos.conf",
     "crash_pcap_path": "./data/crash_pcap/",
     "crash_log_file": "./data/crash/crash.log",
     "dos_pcap_path": "./data/dos_pcap/",

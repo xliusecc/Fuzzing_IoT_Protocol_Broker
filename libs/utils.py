@@ -17,6 +17,8 @@ import socket
 import select
 import subprocess
 import time
+import shlex
+import signal
 try:
     from libs.config import ConfigManager
 except ModuleNotFoundError:  # pragma: no cover - fallback for direct script execution
@@ -51,7 +53,8 @@ def goc(dic, key):
 
 def save_as_pcap(raw, path, fuzz_during_time):
 
-    file_name = path + fuzz_during_time
+    os.makedirs(path, exist_ok=True)
+    file_name = os.path.join(path, fuzz_during_time)
 
     if Ether is None or IP is None or TCP is None or Raw is None:
         with open('{}.txt'.format(file_name), 'w') as f:
@@ -241,27 +244,100 @@ def log_packets(file_path, sending_time, pkt):
     file_point.close()
 
 
-def start_mqtt_broker(broker_exe):
+def is_tcp_port_open(host, port, timeout=0.25):
     try:
-        proc = subprocess.Popen(broker_exe.split(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        print(proc)
-        print("Waiting for broker to start")
-        time.sleep(config["time_settings"]["broker_start_delay"])
-        while True:
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def wait_for_tcp_port(host, port, timeout=10, interval=0.2):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if is_tcp_port_open(host, port, timeout=min(interval, 0.5)):
+            return True
+        time.sleep(interval)
+    return False
+
+
+def terminate_process(proc, timeout=5):
+    if proc is None:
+        return
+    if proc.poll() is not None:
+        return
+    try:
+        # start_mqtt_broker starts a new process group where possible.
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except Exception:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except Exception:
             try:
-                s.connect(('127.0.0.1', 1883))
-                s.close()
-                print('start success')
-                break
-            except ConnectionRefusedError:
-                time.sleep(0.5)
-                print("trying...")
+                proc.kill()
+            except Exception:
+                pass
+        try:
+            proc.wait(timeout=timeout)
+        except Exception:
+            pass
+    log_file = getattr(proc, "_mqspec_log_file", None)
+    if log_file is not None:
+        try:
+            log_file.close()
+        except Exception:
+            pass
+
+
+def start_mqtt_broker(broker_exe, log_path=None, host=None, port=None, startup_timeout=None, allow_existing=False):
+    host = host or config["sut-info"].get("host", "127.0.0.1")
+    port = int(port or config["sut-info"].get("port", 1883))
+    startup_timeout = startup_timeout or max(10, config["time_settings"].get("broker_start_delay", 1) + 5)
+
+    if is_tcp_port_open(host, port):
+        if allow_existing:
+            print(f"MQTT broker already reachable at {host}:{port}; using existing broker")
+            return None
+        raise RuntimeError(f"Port {host}:{port} is already in use before starting broker")
+
+    log_file = None
+    try:
+        if log_path is not None:
+            os.makedirs(os.path.dirname(log_path), exist_ok=True)
+            log_file = open(log_path, "a", buffering=1)
+            stdout_target = log_file
+        else:
+            stdout_target = subprocess.DEVNULL
+
+        proc = subprocess.Popen(
+            shlex.split(broker_exe),
+            stdout=stdout_target,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        proc._mqspec_log_file = log_file
+        print(f"Started MQTT broker pid={proc.pid}: {broker_exe}")
+        if not wait_for_tcp_port(host, port, timeout=startup_timeout):
+            return_code = proc.poll()
+            terminate_process(proc)
+            raise RuntimeError(
+                f"MQTT broker did not become reachable at {host}:{port} "
+                f"within {startup_timeout}s (returncode={return_code})"
+            )
+        print(f"MQTT broker is reachable at {host}:{port}")
         return proc
 
-    except FileNotFoundError:
-        print("The mqtt broker command/location you provided does not exist.")
-        exit()
+    except FileNotFoundError as exc:
+        if log_file is not None:
+            log_file.close()
+        raise RuntimeError(f"The mqtt broker command/location does not exist: {broker_exe}") from exc
 
 
 def start_coap_broker(broker_exe):
@@ -408,12 +484,32 @@ def compliance_response_to_csv(fuzz_iter_index, pkt_raw, response_raw, csv_path)
 
 def get_seed_from_constraint(seed_list, constraint):
     seed = []
+    packet_info = constraint.get("PacketInfo", {}) if isinstance(constraint, dict) else {}
+    parameter_name = packet_info.get("ParameterName")
+    if not parameter_name or parameter_name == "ALL":
+        valid = [
+            seed_json for seed_json in seed_list
+            if isinstance(seed_json, dict)
+            and "PacketInfo" not in seed_json
+            and "Mode" not in seed_json
+            and "Object" not in seed_json
+        ]
+        return random.choice(valid) if valid else None
     for seed_json in seed_list:
-        seed_parameter_value = seed_json[constraint["PacketInfo"]["ParameterName"]]
+        if not isinstance(seed_json, dict) or "PacketInfo" in seed_json or "Mode" in seed_json or "Object" in seed_json:
+            continue
+        seed_parameter_value = seed_json.get(parameter_name)
         if seed_parameter_value is not None:
             seed.append(seed_json)
     if len(seed) == 0:
-        exit(f"get_seed_from_constraint_error:\n{constraint}")
+        valid = [
+            seed_json for seed_json in seed_list
+            if isinstance(seed_json, dict)
+            and "PacketInfo" not in seed_json
+            and "Mode" not in seed_json
+            and "Object" not in seed_json
+        ]
+        return random.choice(valid) if valid else None
     return random.choice(seed)
 
 

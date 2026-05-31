@@ -126,9 +126,22 @@ class Packet:
 
     def fromValuetoBinaryData(self, identifier, byteLength, omitLength=False, value=None):
         if isinstance(value, int):
-            byte_data = [value]
+            max_value = (1 << (8 * max(1, byteLength))) - 1
+            value = max(0, min(value, max_value))
+            byte_data = list(value.to_bytes(max(1, byteLength), byteorder="big"))
         elif isinstance(value, str):
-            byte_data = [ord(char) for char in value]
+            # Binary MQTT properties are frequently represented in the JSON
+            # constraints as short hexadecimal strings.  Interpret exact-size
+            # hex strings as bytes; otherwise fall back to bounded ASCII bytes.
+            stripped = value[2:] if value.startswith(("0x", "0X")) else value
+            if len(stripped) == byteLength * 2 and all(c in string.hexdigits for c in stripped):
+                byte_data = list(bytes.fromhex(stripped))
+            else:
+                byte_data = [ord(char) & 0xff for char in value.encode("ascii", errors="ignore").decode("ascii")]
+                if len(byte_data) < byteLength:
+                    byte_data = ([0] * (byteLength - len(byte_data))) + byte_data
+                elif len(byte_data) > byteLength:
+                    byte_data = byte_data[-byteLength:]
         else:
             raise ValueError("Value must be an integer or a string.")
 

@@ -2,12 +2,28 @@ from mqtt_decoder.parse_initializer import ParseInitializer
 try:
     from func_timeout import func_set_timeout, FunctionTimedOut
 except ModuleNotFoundError:  # Offline/unit-test fallback; real fuzzing can install requirements.txt.
+    import functools
+    import signal
+
     class FunctionTimedOut(TimeoutError):
         pass
 
     def func_set_timeout(_seconds):
         def decorator(func):
-            return func
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                def _raise_timeout(signum, frame):
+                    raise FunctionTimedOut(f"{func.__name__} timed out after {_seconds}s")
+
+                old_handler = signal.getsignal(signal.SIGALRM)
+                signal.signal(signal.SIGALRM, _raise_timeout)
+                signal.setitimer(signal.ITIMER_REAL, float(_seconds))
+                try:
+                    return func(*args, **kwargs)
+                finally:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                    signal.signal(signal.SIGALRM, old_handler)
+            return wrapper
         return decorator
 import json
 
@@ -87,7 +103,7 @@ class MQTT_Decoder:
         self.compare_fail_flag = True
         if parameter_name == "Packet_Identifier":
             return ["00", "00"]
-        if parameter_name in ["Topic_Alias_Maximum", "Maximum_Qos", "Receive_Maximum"]:
+        if parameter_name in ["Topic_Alias_Maximum", "Maximum_Qos", "Maximum_QoS", "Receive_Maximum"]:
             return 0
         if parameter_name == "Maximum_Packet_Size":
             return 65535
@@ -167,8 +183,17 @@ class MQTT_Decoder:
                         constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][
                             constraint_relation_parametername]
                     except:
-                        constraint_value = self.default_missing_relation_value(
-                            constraint_relation_packetname, constraint_relation_parametername)
+                        alt_name = "Maximum_QoS" if constraint_relation_parametername == "Maximum_Qos" else \
+                            ("Maximum_Qos" if constraint_relation_parametername == "Maximum_QoS" else None)
+                        if alt_name:
+                            try:
+                                constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][alt_name]
+                            except Exception:
+                                constraint_value = self.default_missing_relation_value(
+                                    constraint_relation_packetname, constraint_relation_parametername)
+                        else:
+                            constraint_value = self.default_missing_relation_value(
+                                constraint_relation_packetname, constraint_relation_parametername)
 
                     if constraint_relation_parametername == "Packet_Identifier" and isinstance(constraint_value, str):
                         constraint_value = [constraint_value[0:2], constraint_value[2:4]]
@@ -185,8 +210,17 @@ class MQTT_Decoder:
                     constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][
                         constraint_relation_parametername]
                 except:
-                    constraint_value = self.default_missing_relation_value(
-                        constraint_relation_packetname, constraint_relation_parametername)
+                    alt_name = "Maximum_QoS" if constraint_relation_parametername == "Maximum_Qos" else \
+                        ("Maximum_Qos" if constraint_relation_parametername == "Maximum_QoS" else None)
+                    if alt_name:
+                        try:
+                            constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][alt_name]
+                        except Exception:
+                            constraint_value = self.default_missing_relation_value(
+                                constraint_relation_packetname, constraint_relation_parametername)
+                    else:
+                        constraint_value = self.default_missing_relation_value(
+                            constraint_relation_packetname, constraint_relation_parametername)
 
                 if constraint_relation_parametername == "Packet_Identifier" and isinstance(constraint_value, str):
                     constraint_value = [constraint_value[0:2], constraint_value[2:4]]
@@ -210,7 +244,7 @@ class MQTT_Decoder:
         except Exception as e:
             self.compare_error_flag = True
             print(f"Unexpected error: {e}")
-            exit()
+            return
         if status_code == -1:
             self.compare_fail_flag = True
             return
@@ -236,24 +270,26 @@ class MQTT_Decoder:
         if packet_dict["FixedHeader"] == "e0":
             packetname = "DISCONNECT"
         elif packet_dict["FixedHeader"] == "d0":
-            packetname = "PINGREQ"
-        elif packet_dict["FixedHeader"] == "c0":
             packetname = "PINGRESP"
+        elif packet_dict["FixedHeader"] == "c0":
+            packetname = "PINGREQ"
         elif packet_dict["FixedHeader"] == "f0":
             packetname = "AUTH"
         elif packet_dict["FixedHeader"] == "b0":
-            packetname = "SUBACK"
-        elif packet_dict["FixedHeader"] == "a0":
             packetname = "UNSUBACK"
+        elif packet_dict["FixedHeader"] == "a0":
+            packetname = "UNSUBSCRIBE"
         elif packet_dict["FixedHeader"] == "90":
-            packetname = "PUBACK"
+            packetname = "SUBACK"
         elif packet_dict["FixedHeader"] == "40":
-            packetname = "PUBCOMP"
+            packetname = "PUBACK"
         elif packet_dict["FixedHeader"] == "50":
             packetname = "PUBREC"
         elif packet_dict["FixedHeader"] == "62":
             packetname = "PUBREL"
-        elif packet_dict["FixedHeader"] == "30":
+        elif packet_dict["FixedHeader"] == "70":
+            packetname = "PUBCOMP"
+        elif isinstance(packet_dict["FixedHeader"], str) and packet_dict["FixedHeader"].startswith("3"):
             packetname = "PUBLISH"
         elif packet_dict["FixedHeader"] == "20":
             packetname = "CONNACK"
@@ -276,7 +312,7 @@ class MQTT_Decoder:
         except Exception as e:
             self.compare_error_flag = True
             print(f"Unexpected error: {e}")
-            exit()
+            return 1
         if status_code == -1:
             self.compare_fail_flag = True
             return
@@ -298,24 +334,26 @@ class MQTT_Decoder:
         if packet_dict["FixedHeader"] == "e0":
             packetname = "DISCONNECT"
         elif packet_dict["FixedHeader"] == "d0":
-            packetname = "PINGREQ"
-        elif packet_dict["FixedHeader"] == "c0":
             packetname = "PINGRESP"
+        elif packet_dict["FixedHeader"] == "c0":
+            packetname = "PINGREQ"
         elif packet_dict["FixedHeader"] == "f0":
             packetname = "AUTH"
         elif packet_dict["FixedHeader"] == "b0":
-            packetname = "SUBACK"
-        elif packet_dict["FixedHeader"] == "a0":
             packetname = "UNSUBACK"
+        elif packet_dict["FixedHeader"] == "a0":
+            packetname = "UNSUBSCRIBE"
         elif packet_dict["FixedHeader"] == "90":
-            packetname = "PUBACK"
+            packetname = "SUBACK"
         elif packet_dict["FixedHeader"] == "40":
-            packetname = "PUBCOMP"
+            packetname = "PUBACK"
         elif packet_dict["FixedHeader"] == "50":
             packetname = "PUBREC"
         elif packet_dict["FixedHeader"] == "62":
             packetname = "PUBREL"
-        elif packet_dict["FixedHeader"] == "30":
+        elif packet_dict["FixedHeader"] == "70":
+            packetname = "PUBCOMP"
+        elif isinstance(packet_dict["FixedHeader"], str) and packet_dict["FixedHeader"].startswith("3"):
             packetname = "PUBLISH"
         elif packet_dict["FixedHeader"] == "20":
             packetname = "CONNACK"
@@ -375,15 +413,16 @@ class MQTT_Decoder:
         elif constraint_property == "Status":
             if constraint_value == "SET":
                 if constraint_parameter in packet_dict:
-                    if len(packet_dict_G[constraint_parameter]) != 0 or len(packet_dict_H[constraint_parameter]) != 0:
+                    if len(str(packet_dict_G.get(constraint_parameter, ""))) != 0 or \
+                            len(str(packet_dict_H.get(constraint_parameter, ""))) != 0:
                         self.compare_error_flag = False
                     else:
                         self.compare_error_flag = True
             elif constraint_value == "UNSET":
                 if constraint_parameter not in packet_dict:
                     self.compare_error_flag = False
-                elif len(packet_dict_G.get(constraint_parameter, "")) == 0 and \
-                        len(packet_dict_H.get(constraint_parameter, "")) == 0:
+                elif len(str(packet_dict_G.get(constraint_parameter, ""))) == 0 and \
+                        len(str(packet_dict_H.get(constraint_parameter, ""))) == 0:
                     self.compare_error_flag = False
                 else:
                     self.compare_error_flag = True
@@ -417,21 +456,40 @@ class MQTT_Decoder:
         # 处理json中的16进制数
         if isinstance(packet_value, str) and packet_value.startswith("0x") and len(packet_value) < 5:
             packet_value = int(packet_value, 16)
+        def normalize(value):
+            if isinstance(value, list):
+                try:
+                    return int("".join(str(x) for x in value), 16)
+                except Exception:
+                    return value
+            if isinstance(value, str):
+                try:
+                    return int(value, 16) if all(c in "0123456789abcdefABCDEF" for c in value) else int(value)
+                except Exception:
+                    return value
+            return value
 
-        if operator == "<":
-            return packet_value < constraint_value
-        elif operator == "<=":
-            return packet_value <= constraint_value
-        elif operator == ">":
-            return packet_value > constraint_value
-        elif operator == ">=":
-            return packet_value >= constraint_value
-        elif operator in ["==", "="]:
-            return packet_value == constraint_value
-        elif operator == "!=":
-            return packet_value != constraint_value
-        else:
-            print("Invalid operator")
+        packet_value = normalize(packet_value)
+        constraint_value = normalize(constraint_value)
+
+        try:
+            if operator == "<":
+                return packet_value < constraint_value
+            elif operator == "<=":
+                return packet_value <= constraint_value
+            elif operator == ">":
+                return packet_value > constraint_value
+            elif operator == ">=":
+                return packet_value >= constraint_value
+            elif operator in ["==", "="]:
+                return packet_value == constraint_value
+            elif operator == "!=":
+                return packet_value != constraint_value
+            else:
+                print("Invalid operator")
+                return False
+        except TypeError:
+            self.compare_fail_flag = True
             return False
 
 def parse_local_packet():
