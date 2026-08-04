@@ -2,16 +2,27 @@ import base64
 import json
 import random
 import string
+from collections import deque
 
 from subprocess import Popen, PIPE, STDOUT
 from mqtt_decoder_mqttcodec.mqtt_decoder import decode_mqtt_packet
 
 
 class Mutation_Space:
-    def __init__(self):
-        self.ms_parameters_energy = dict()
-        self.E = 1
+    # Robust-sensitivity energy model.  A useful field is neither
+    # "always normal" (payload-like, low information) nor "almost always
+    # connection-breaking" (flag-like, low continuation value).  The active
+    # feedback classes are:
+    #   N: normal, including expected-empty packets such as QoS0 PUBLISH
+    #   A: abnormal but non-interrupting, e.g. unexpected empty/timeout
+    #   I: abnormal connection interruption, including broker DISCONNECT
+    DEFAULT_WINDOW_SIZE = 300
+    DEFAULT_WARMUP_PER_FIELD = 30
+    DEFAULT_EPSILON = 0.05
+    DEFAULT_INTERRUPTION_SENSITIVITY = 0.25
+    DEFAULT_INTERRUPTION_PENALTY_GAMMA = 4.0
 
+    def __init__(self):
         self.current_mutate_var = {
             "status": False,
             "packet": None,
@@ -19,64 +30,114 @@ class Mutation_Space:
             "event": None
         }
 
-        self.ms_parameters_energy['PUBLISH'] = {
-            'Msg': float(),
-            'Topic': float(),
-            'Qos': float(),
-            'Retain': float(),
-            'Dup': float()
+        # Keep the mutation-space model neutral: no semantic priors, no
+        # per-field caps/floors.  Every field of the same packet starts with
+        # identical energy, as in the original implementation.  The only extra
+        # state below is diagnostic counters used to explain online feedback.
+        self.ms_parameters_energy = {
+            'PUBLISH': {
+                'Msg': 0.0,
+                'Topic': 0.0,
+                'Qos': 0.0,
+                'Retain': 0.0,
+                'Dup': 0.0
+            },
+            'SUBSCRIBE': {
+                'Topic': 0.0,
+                'Qos': 0.0,
+                'TopicNums': 0.0,
+                'NoLocal': 0.0,
+                'RetainAsPublished': 0.0,
+                'RetainHandling': 0.0
+            },
+            'UNSUBSCRIBE': {
+                'Topic': 0.0,
+                'Qos': 0.0,
+                'TopicNums': 0.0
+            },
+            'CONNECT': {
+                'UsernameFlag': 0.0,
+                'PasswordFlag': 0.0,
+                'WillretainFlag': 0.0,
+                'WillFlag': 0.0,
+                'CleanStart': 0.0,
+                'Reserved': 0.0,
+                'ClientId': 0.0,
+                'WillTopic': 0.0,
+                'WillPayload': 0.0,
+                'Willqos': 0.0
+            },
+            'PUBREL': {
+                'Reason_Code': 0.0,
+                'Packet_Identifier': 0.0
+            },
+            'DISCONNECT': {
+                'Reason_Code': 0.0
+            }
         }
-        self.ms_parameters_energy['SUBSCRIBE'] = {
-            'Topic': float(),
-            'Qos': float(),
-            'TopicNums': float(),
-            'NoLocal': float(),
-            'RetainAsPublished': float(),
-            'RetainHandling': float()
+        self.energy_model_settings = {
+            "window_size": self.DEFAULT_WINDOW_SIZE,
+            "warmup_per_field": self.DEFAULT_WARMUP_PER_FIELD,
+            "epsilon": self.DEFAULT_EPSILON,
+            "interruption_sensitivity": self.DEFAULT_INTERRUPTION_SENSITIVITY,
+            "interruption_penalty_gamma": self.DEFAULT_INTERRUPTION_PENALTY_GAMMA,
         }
-        self.ms_parameters_energy['UNSUBSCRIBE'] = {
-            'Topic': float(),
-            'Qos': float(),
-            'TopicNums': float()
-        }
-        self.ms_parameters_energy['CONNECT'] = {
-            'UsernameFlag': float(),
-            'PasswordFlag': float(),
-            'WillretainFlag': float(),
-            'WillFlag': float(),
-            'CleanStart': float(),
-            'Reserved': float(),
-            'ClientId': float(),
-            'WillTopic': float(),
-            'WillPayload': float(),
-            'Willqos': float()
-        }
-        self.ms_parameters_energy['PUBREL'] = {
-            'Reason_Code': float(),
-            'Packet_Identifier': float()
-        }
-        self.ms_parameters_energy['DISCONNECT'] = {
-            'Reason_Code': float()
+        self.feedback_windows = self._init_feedback_windows()
+        self.energy_update_stats = self._init_energy_update_stats()
+        self._initialize_uniform_energy()
+
+    def _init_feedback_windows(self):
+        window_size = self.energy_model_settings["window_size"]
+        return {
+            pkt_name: {
+                parameter_name: deque(maxlen=window_size)
+                for parameter_name in parameters
+            }
+            for pkt_name, parameters in self.ms_parameters_energy.items()
         }
 
-        # 获取每个数据包的参数数量
-        for pkt_name in self.ms_parameters_energy.keys():
-            parameter_num = len(self.ms_parameters_energy[pkt_name])
-            # 为每个参数分配初始能量
-            for parameter_name in self.ms_parameters_energy[pkt_name].keys():
-                self.ms_parameters_energy[pkt_name][parameter_name] = self.E / parameter_num
+    def _init_energy_update_stats(self):
+        return {
+            pkt_name: {
+                parameter_name: {
+                    "selected": 0,
+                    "increased": 0,
+                    "decreased": 0,
+                    "normal_response": 0,
+                    "response_error": 0,
+                    "protocol_error_response": 0,
+                    "empty_response_rewarded": 0,
+                    "skipped_no_feedback": 0,
+                    "mutation_error": 0,
+                    "wire_patched": 0,
+                    "normal_feedback": 0,
+                    "abnormal_feedback": 0,
+                    "interruption_feedback": 0,
+                    "expected_empty_normal": 0,
+                    "unexpected_empty": 0,
+                    "robust_utility": 0.0,
+                }
+                for parameter_name in parameters
+            }
+            for pkt_name, parameters in self.ms_parameters_energy.items()
+        }
+
+    def _initialize_uniform_energy(self):
+        for pkt_name, parameter_energy_dict in self.ms_parameters_energy.items():
+            parameter_num = max(1, len(parameter_energy_dict))
+            for parameter_name in parameter_energy_dict.keys():
+                parameter_energy_dict[parameter_name] = 1.0 / parameter_num
 
     def update_mutation_energy(self, pkt_name, parameter_name, event, alpha=0.02, beta=0.01):
         """
-        Updates the mutation energy for a given parameter based on an event.
+        Update mutation energy using the original neutral bandit rule.
 
-        Args:
-            pkt_name (str): Name of the packet to update.
-            parameter_name (str): Name of the parameter to update.
-            event (str): "A" for increasing mutation energy, "B" for decreasing.
-            alpha (float, optional): Factor by which to increase mutation energy (for event A). Defaults to 0.02.
-            beta (float, optional): Factor by which to decrease mutation energy (for event B). Defaults to 0.01.
+        This intentionally has no semantic field prior and no per-field
+        type-aware cap/floor.  It keeps only the original generic 0.01/0.99
+        clamp to avoid a probability becoming negative or permanently zero.
         """
+        if pkt_name not in self.ms_parameters_energy:
+            raise ValueError("Invalid packet name: {}".format(pkt_name))
         parameter_energy_dict = self.ms_parameters_energy[pkt_name]
 
         if parameter_name not in parameter_energy_dict:
@@ -84,110 +145,247 @@ class Mutation_Space:
 
         if event == "Increasing_Energy":
             parameter_energy_dict[parameter_name] += alpha
+            self.energy_update_stats[pkt_name][parameter_name]["increased"] += 1
         elif event == "Decreasing_Energy":
             parameter_energy_dict[parameter_name] -= beta
+            self.energy_update_stats[pkt_name][parameter_name]["decreased"] += 1
         else:
             raise ValueError("Invalid event: {}".format(event))
 
-        # Ensure the updated parameter energy stays within valid range (0 to 1)
+        # Original generic clamp.  This is not semantic; it is only numerical
+        # protection for the probability distribution.
         parameter_energy_dict[parameter_name] = max(0.01, min(parameter_energy_dict[parameter_name], 0.99))
 
-        # Recalculate total energy
         total_energy = sum(parameter_energy_dict.values())
-
-        # Proportionally adjust remaining parameters to maintain total energy
         adjustment_factor = 1.0 - parameter_energy_dict[parameter_name]
         remaining_total_energy = total_energy - parameter_energy_dict[parameter_name]
+
+        if remaining_total_energy <= 0:
+            return
 
         for param in parameter_energy_dict:
             if param != parameter_name:
                 parameter_energy_dict[param] *= adjustment_factor / remaining_total_energy
-
-                # Ensure energy stays within valid range (0 to 1)
                 parameter_energy_dict[param] = max(0.01, min(parameter_energy_dict[param], 0.99))
 
-        # # Update remaining parameters proportionally to maintain total energy
-        # for param, energy in parameter_energy_dict.items():
-        #     if param != parameter_name:
-        #         delta = (alpha * energy) / (total_energy - parameter_energy_dict[parameter_name])
-        #         parameter_energy_dict[param] += delta if event == "Increasing_Energy" else -delta
-        #
-        #         # Ensure energy stays within valid range (0 to 1)
-        #         parameter_energy_dict[param] = max(0.01, min(parameter_energy_dict[param], 0.99))
+    def _record_parameter_selected(self, pkt_name, parameter_name):
+        try:
+            self.energy_update_stats[pkt_name][parameter_name]["selected"] += 1
+        except KeyError:
+            pass
+
+    def _record_stat(self, pkt_name, parameter_name, stat_name):
+        try:
+            self.energy_update_stats[pkt_name][parameter_name][stat_name] += 1
+        except KeyError:
+            pass
+
+    def _set_stat(self, pkt_name, parameter_name, stat_name, value):
+        try:
+            self.energy_update_stats[pkt_name][parameter_name][stat_name] = value
+        except KeyError:
+            pass
+
+    def _feedback_counts(self, pkt_name, parameter_name):
+        window = self.feedback_windows[pkt_name][parameter_name]
+        normal = sum(1 for item in window if item == "N")
+        abnormal = sum(1 for item in window if item == "A")
+        interruption = sum(1 for item in window if item == "I")
+        return normal, abnormal, interruption
+
+    def _robust_utility(self, normal, abnormal, interruption):
+        total = normal + abnormal + interruption
+        if total <= 0:
+            return 0.0
+        p_normal = normal / total
+        p_abnormal = abnormal / total
+        p_interruption = interruption / total
+        mu = self.energy_model_settings["interruption_sensitivity"]
+        gamma = self.energy_model_settings["interruption_penalty_gamma"]
+
+        sensitivity = p_abnormal + mu * p_interruption
+        survivability = p_normal + p_abnormal
+        interruption_penalty = max(0.0, 1.0 - p_interruption) ** gamma
+        return sensitivity * survivability * interruption_penalty
+
+    def _utility_energy_distribution(self, pkt_name):
+        fields = list(self.ms_parameters_energy[pkt_name].keys())
+        field_num = max(1, len(fields))
+        uniform = {field: 1.0 / field_num for field in fields}
+        utilities = {}
+        for field in fields:
+            normal, abnormal, interruption = self._feedback_counts(pkt_name, field)
+            utility = self._robust_utility(normal, abnormal, interruption)
+            utilities[field] = utility
+            self._set_stat(pkt_name, field, "robust_utility", utility)
+
+        total_utility = sum(utilities.values())
+        if total_utility <= 0:
+            utility_energy = uniform
+        else:
+            epsilon = self.energy_model_settings["epsilon"]
+            utility_energy = {
+                field: epsilon / field_num + (1.0 - epsilon) * utilities[field] / total_utility
+                for field in fields
+            }
+
+        warmup_per_field = self.energy_model_settings["warmup_per_field"]
+        if warmup_per_field <= 0:
+            omega = 1.0
+        else:
+            total_feedback = sum(len(self.feedback_windows[pkt_name][field]) for field in fields)
+            omega = min(1.0, total_feedback / (field_num * warmup_per_field))
+
+        return {
+            field: (1.0 - omega) * uniform[field] + omega * utility_energy[field]
+            for field in fields
+        }
+
+    def _recompute_packet_energy(self, pkt_name):
+        if pkt_name not in self.ms_parameters_energy:
+            return
+        new_energy = self._utility_energy_distribution(pkt_name)
+        self.ms_parameters_energy[pkt_name].update(new_energy)
+
+    def _record_feedback(self, pkt_name, parameter_name, feedback_class):
+        """Record one robust-model feedback event and recompute packet energy.
+
+        feedback_class is one of:
+          N: normal, including expected-empty normal behavior
+          A: abnormal but not connection-interrupting
+          I: connection interruption / broker DISCONNECT
+        """
+        if pkt_name not in self.feedback_windows or parameter_name not in self.feedback_windows[pkt_name]:
+            return
+        if feedback_class not in {"N", "A", "I"}:
+            feedback_class = "A"
+        self.feedback_windows[pkt_name][parameter_name].append(feedback_class)
+        if feedback_class == "N":
+            self._record_stat(pkt_name, parameter_name, "normal_feedback")
+        elif feedback_class == "A":
+            self._record_stat(pkt_name, parameter_name, "abnormal_feedback")
+        else:
+            self._record_stat(pkt_name, parameter_name, "interruption_feedback")
+        self._recompute_packet_energy(pkt_name)
+
+    @staticmethod
+    def _is_empty_response(response_raw):
+        if isinstance(response_raw, str):
+            return response_raw == ""
+        return response_raw == b""
+
+    @staticmethod
+    def _is_mqtt_disconnect_response(raw_response):
+        if isinstance(raw_response, bytes):
+            raw_response = raw_response.hex()
+        if not isinstance(raw_response, str) or len(raw_response) < 2:
+            return False
+        return raw_response.lower().startswith("e0")
+
+    @staticmethod
+    def _is_interruption_network_error(network_error):
+        return network_error in {
+            "ConnectionClosed",
+            "ConnectionResetError",
+            "BrokenPipeError",
+            "ConnectionRefusedError",
+            "BrokerExited",
+        }
 
     def select_random_parameter(self, pkt_name):
         """
-        Selects a random parameter from the Mutation_Space based on normalized mutation energy distribution.
-
-        Returns:
-            str: The selected parameter name.
+        Select a random parameter from the Mutation_Space based on normalized
+        mutation energy distribution.
         """
         parameter_energy_dict = self.ms_parameters_energy[pkt_name]
+        total = sum(parameter_energy_dict.values())
+        normalized_energy = {param: energy / total for param, energy in parameter_energy_dict.items()}
 
-        # Normalize mutation energy values to sum to 1
-        normalized_energy = {param: energy / sum(parameter_energy_dict.values()) for param, energy in
-                             parameter_energy_dict.items()}
-
-        # Generate a random number between 0 and 1
         random_value = random.random()
-
-        # Accumulate normalized energy until reaching the random value
         accumulated_energy = 0
         for param, energy in normalized_energy.items():
             accumulated_energy += energy
             if accumulated_energy >= random_value:
+                self._record_parameter_selected(pkt_name, param)
                 return param
 
-        # If no parameter is selected due to rounding errors, return the first parameter
-        return list(parameter_energy_dict.keys())[0]
+        fallback_param = list(parameter_energy_dict.keys())[0]
+        self._record_parameter_selected(pkt_name, fallback_param)
+        return fallback_param
 
     def select_random_parameters(self, pkt_name, k):
         """
-        Selects k random parameters from the Mutation_Space based on normalized mutation energy distribution.
-
-        Returns:
-            list: The selected parameter names.
+        Select k random parameters from the Mutation_Space based on normalized
+        mutation energy distribution.
         """
         parameter_energy_dict = self.ms_parameters_energy[pkt_name]
+        total = sum(parameter_energy_dict.values())
+        normalized_energy = {param: energy / total for param, energy in parameter_energy_dict.items()}
 
-        # Normalize mutation energy values to sum to 1
-        normalized_energy = {param: energy / sum(parameter_energy_dict.values()) for param, energy in
-                             parameter_energy_dict.items()}
-
-        # Generate a list of parameters and their corresponding probabilities
         parameters = list(normalized_energy.keys())
         probabilities = list(normalized_energy.values())
-
-        # Use random.choices to select k parameters, with replacement
         selected_parameters = random.choices(parameters, probabilities, k=k)
-
+        for parameter_name in selected_parameters:
+            self._record_parameter_selected(pkt_name, parameter_name)
         return selected_parameters
 
-    def parse_response(self, response_code, response_raw):
-        if isinstance(response_raw, str):
-            empty_response = response_raw == ""
-        else:
-            empty_response = response_raw == b""
-        if isinstance(self.current_mutate_var["parameter"], str):
-            # 变异为单个参数时才参与解析
-            if self.current_mutate_var["event"] == -1:
-                self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"],
-                                            "Decreasing_Energy")
-            elif response_code == -1:
-                self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Decreasing_Energy")
-            elif empty_response:
-                self.update_mutation_energy(self.current_mutate_var["packet"], self.current_mutate_var["parameter"], "Increasing_Energy")
-            elif response_raw:
-                pass
-            else:
-                return 1
+    def parse_response(
+        self,
+        response_code,
+        response_raw,
+        expect_response=True,
+        reward_no_feedback_empty=False,
+        network_error=None,
+    ):
+        """Update robust mutation energy from observed online feedback.
 
-        self.current_mutate_var = {
-            "status": False,
-            "packet": None,
-            "parameter": None,
-            "event": None
-        }
+        Feedback classes:
+          N: normal, including expected-empty packets (QoS0 PUBLISH, DISCONNECT)
+          A: abnormal but non-interrupting (unexpected empty/timeout/mismatch)
+          I: connection interruption, including broker DISCONNECT
+
+        reward_no_feedback_empty is accepted for backward-compatible callers
+        but is intentionally ignored by the robust model: expected-empty is
+        normal, and unexpected-empty is abnormal.
+        """
+        empty_response = self._is_empty_response(response_raw)
+        try:
+            pkt_name = self.current_mutate_var["packet"]
+            parameter_name = self.current_mutate_var["parameter"]
+            if isinstance(parameter_name, str):
+                if self.current_mutate_var["event"] == -1:
+                    self._record_stat(pkt_name, parameter_name, "mutation_error")
+                    self._record_feedback(pkt_name, parameter_name, "I")
+                elif self._is_mqtt_disconnect_response(response_raw):
+                    self._record_stat(pkt_name, parameter_name, "protocol_error_response")
+                    self._record_feedback(pkt_name, parameter_name, "I")
+                elif response_code == 1 or self._is_interruption_network_error(network_error):
+                    self._record_stat(pkt_name, parameter_name, "response_error")
+                    self._record_feedback(pkt_name, parameter_name, "I")
+                elif response_code == -1:
+                    self._record_stat(pkt_name, parameter_name, "response_error")
+                    self._record_feedback(pkt_name, parameter_name, "A")
+                elif empty_response:
+                    if expect_response:
+                        self._record_stat(pkt_name, parameter_name, "unexpected_empty")
+                        self._record_stat(pkt_name, parameter_name, "empty_response_rewarded")
+                        self._record_feedback(pkt_name, parameter_name, "A")
+                    else:
+                        self._record_stat(pkt_name, parameter_name, "expected_empty_normal")
+                        self._record_stat(pkt_name, parameter_name, "skipped_no_feedback")
+                        self._record_feedback(pkt_name, parameter_name, "N")
+                elif response_raw:
+                    self._record_stat(pkt_name, parameter_name, "normal_response")
+                    self._record_feedback(pkt_name, parameter_name, "N")
+                else:
+                    return 1
+        finally:
+            self.current_mutate_var = {
+                "status": False,
+                "packet": None,
+                "parameter": None,
+                "event": None
+            }
 
     def display_mutation_energy(self):
         for pkt_name, pkt_energy in self.ms_parameters_energy.items():
@@ -226,7 +424,10 @@ class Mutation_Operator:
         # 通过radamsa对数据进行模糊
         if parameter_name not in seed_dict:
             seed_dict[parameter_name] = ""
-        seed_dict[parameter_name] = self.radamsa_fuzz(seed_dict[parameter_name])
+        original_value = seed_dict[parameter_name]
+        mutated_value = self.radamsa_fuzz(original_value)
+        seed_dict[parameter_name] = mutated_value
+        return original_value, mutated_value
 
     def process_hex_and_list(self, constraint_value):
         # 处理json中的16进制数

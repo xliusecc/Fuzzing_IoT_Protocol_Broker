@@ -26,7 +26,10 @@
             "single_radamsa_mutator": 1,
             "multiple_radamsa_mutator": 0,
             "add_fields": 0
-        }
+        },
+        "expect_response_mode": "protocol",
+        "reward_no_feedback_empty": false,
+        "log_wire_flag_patch": false
     },
     "time_settings": {
         "sleep_time": 0.02,

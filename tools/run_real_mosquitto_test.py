@@ -58,7 +58,12 @@ def prepare_mosquitto_runtime() -> Path:
     return mos_conf
 
 
-def configure_for_run(run_dir: Path, broker_cmd: str) -> None:
+def configure_for_run(
+    run_dir: Path,
+    broker_cmd: str,
+    expect_response_mode: str = "protocol",
+    reward_no_feedback_empty: bool = False,
+) -> None:
     config["sut-info"]["host"] = "127.0.0.1"
     config["sut-info"]["port"] = "1883"
     config["sut-info"]["user"] = "test1"
@@ -68,6 +73,8 @@ def configure_for_run(run_dir: Path, broker_cmd: str) -> None:
     config["fuzzing_setting"]["enable_save_response_to_csv"] = False
     config["time_settings"]["timeout_limit"] = max(0.25, config["time_settings"].get("timeout_limit", 0.25))
     config["time_settings"]["broker_start_delay"] = min(config["time_settings"].get("broker_start_delay", 1), 1)
+    config["mutation-settings"]["expect_response_mode"] = expect_response_mode
+    config["mutation-settings"]["reward_no_feedback_empty"] = reward_no_feedback_empty
     config["crash_pcap_path"] = str(run_dir / "crash_pcap")
     config["dos_pcap_path"] = str(run_dir / "dos_pcap")
     config["crash_log_file"] = str(run_dir / "legacy_crash.log")
@@ -109,6 +116,7 @@ def snapshot_stats(run_dir: Path, fuzzer: MQSpecFuzzer, started_at: float, final
         "unexpected_responses": fuzzer.unexpected_testcase,
         "counters": fuzzer.Fuzzing_Var.counter,
         "mutation_energy": fuzzer.parameter_mutation_space.ms_parameters_energy,
+        "mutation_energy_stats": fuzzer.parameter_mutation_space.energy_update_stats,
     }
     write_json(run_dir / "stats.json", stats)
     return stats
@@ -122,6 +130,17 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--stats-interval", type=float, default=1800.0)
     parser.add_argument("--allow-existing-broker", action="store_true")
+    parser.add_argument(
+        "--expect-response-mode",
+        choices=["protocol", "paired"],
+        default="protocol",
+        help="protocol waits according to MQTT semantics; paired reproduces old ICM-pair-only behavior",
+    )
+    parser.add_argument(
+        "--reward-no-feedback-empty",
+        action="store_true",
+        help="reproduce old energy feedback: empty response increases energy even when no response was expected",
+    )
     args = parser.parse_args()
 
     if args.seed is not None:
@@ -154,7 +173,12 @@ def main() -> int:
     for sub in ["crash_pcap", "dos_pcap"]:
         (run_dir / sub).mkdir(exist_ok=True)
 
-    configure_for_run(run_dir, broker_cmd)
+    configure_for_run(
+        run_dir,
+        broker_cmd,
+        expect_response_mode=args.expect_response_mode,
+        reward_no_feedback_empty=args.reward_no_feedback_empty,
+    )
     write_json(run_dir / "effective_config.json", config)
     log_runner(run_dir, "runner_start", hours=args.hours, broker_cmd=broker_cmd, run_directory=str(run_dir))
 

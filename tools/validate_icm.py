@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from libs.IPM_Packet import MQTT_Interprocedual
-from libs.Mutation_Operator import Parameter_Operator, Sequence_Operator
+from libs.Mutation_Operator import Mutation_Space, Parameter_Operator, Sequence_Operator
 from libs.config import ConfigManager
 from MQSpecFuzz import MQSpecFuzzer, config
 
@@ -190,8 +190,125 @@ def validate_constraint_application() -> None:
     print(f"constraint application ok: field={field_count}, sequence={sequence_count}")
 
 
+def validate_mutation_energy_diagnostics() -> None:
+    mutation_space = Mutation_Space()
+
+    for pkt_name, energy in mutation_space.ms_parameters_energy.items():
+        values = list(energy.values())
+        _require(abs(sum(values) - 1.0) < 1e-9,
+                 f"{pkt_name} initial energy does not sum to 1: {energy}")
+        _require(max(values) - min(values) < 1e-12,
+                 f"{pkt_name} initial energy is not uniform: {energy}")
+
+    # Expected-empty packets (QoS0 PUBLISH / DISCONNECT style behavior) are
+    # normal, not no-feedback rewards.  A single normal-only observation has no
+    # sensitivity and should not move energy away from uniform.
+    mutation_space = Mutation_Space()
+    before = dict(mutation_space.ms_parameters_energy["PUBLISH"])
+    mutation_space.current_mutate_var = {
+        "status": True,
+        "packet": "PUBLISH",
+        "parameter": "Topic",
+        "event": None,
+    }
+    mutation_space.parse_response(0, "", expect_response=False, reward_no_feedback_empty=False)
+    _require(all(abs(before[k] - mutation_space.ms_parameters_energy["PUBLISH"][k]) < 1e-12 for k in before),
+             "expected-empty normal feedback unexpectedly changed mutation energy")
+    _require(mutation_space.energy_update_stats["PUBLISH"]["Topic"]["skipped_no_feedback"] == 1,
+             "expected-empty diagnostic counter was not updated")
+    _require(mutation_space.energy_update_stats["PUBLISH"]["Topic"]["normal_feedback"] == 1,
+             "expected-empty feedback was not classified as normal")
+
+    # Unexpected empty when a response is expected is abnormal and should give
+    # the field positive sensitivity under the robust utility model.
+    before = dict(mutation_space.ms_parameters_energy["PUBLISH"])
+    mutation_space.current_mutate_var = {
+        "status": True,
+        "packet": "PUBLISH",
+        "parameter": "Topic",
+        "event": None,
+    }
+    mutation_space.parse_response(0, "", expect_response=True)
+    _require(mutation_space.ms_parameters_energy["PUBLISH"]["Topic"] > before["Topic"],
+             "unexpected empty feedback did not increase Topic robust utility")
+    _require(mutation_space.energy_update_stats["PUBLISH"]["Topic"]["abnormal_feedback"] == 1,
+             "unexpected empty feedback was not classified as abnormal")
+
+    # A field that is always normal is not automatically rewarded.
+    mutation_space = Mutation_Space()
+    before = dict(mutation_space.ms_parameters_energy["PUBLISH"])
+    for _ in range(50):
+        mutation_space.current_mutate_var = {
+            "status": True,
+            "packet": "PUBLISH",
+            "parameter": "Msg",
+            "event": None,
+        }
+        mutation_space.parse_response(0, "40020001", expect_response=True)
+    _require(abs(mutation_space.ms_parameters_energy["PUBLISH"]["Msg"] - before["Msg"]) < 1e-12,
+             "always-normal payload field was incorrectly rewarded")
+
+    print("mutation energy diagnostics ok")
+
+
+def validate_wire_flag_patch() -> None:
+    fuzzer = MQSpecFuzzer(start_broker=False)
+
+    def mark(packet, parameter, value):
+        fuzzer.parameter_mutation_space.current_mutate_var = {
+            "status": True,
+            "packet": packet,
+            "parameter": parameter,
+            "event": None,
+            "mutated_value": value,
+        }
+
+    # CONNECT flags byte is after fixed header + protocol name + protocol level.
+    connect_hex = (
+        "102e00044d51545405c200000c6162636465666768696a6b6c"
+        "00057465737431000c7465737470617373776f7264"
+    )
+    mark("CONNECT", "UsernameFlag", "abc")
+    patched = fuzzer.apply_wire_flag_mutation(connect_hex, "CONNECT")
+    _require(patched[18:20] == "61", f"CONNECT flags byte was not patched: {patched}")
+
+    mark("PUBLISH", "Qos", 0x0f)
+    patched = fuzzer.apply_wire_flag_mutation("321000016100000061626364", "PUBLISH")
+    _require(patched[:2] == "3f", f"PUBLISH fixed-header flags were not patched: {patched}")
+    _require(fuzzer.publish_hex_expects_response(patched) is True,
+             "PUBLISH QoS bits from patched hex should expect a response")
+
+    mark("UNSUBSCRIBE", "Qos", 0x0f)
+    patched = fuzzer.apply_wire_flag_mutation("a20a000100000161", "UNSUBSCRIBE")
+    _require(patched[:2] == "af", f"UNSUBSCRIBE fixed-header flags were not patched: {patched}")
+
+    # Generate a real SUBSCRIBE packet so the variable property length and
+    # topic-filter length parser are exercised.
+    old_pm_rate = config["mutation-settings"]["parameter_mutation_rate"]
+    old_seq_rate = config["mutation-settings"]["sequence_mutation_rate"]
+    config["mutation-settings"]["parameter_mutation_rate"] = 0
+    config["mutation-settings"]["sequence_mutation_rate"] = 0
+    try:
+        fuzzer.Socket_Var["ClientId"] = fuzzer.generate_mqtt_id("ClientId")
+        fuzzer.set_phase_state_var(1)
+        subscribe_hex = fuzzer.gain_packet({"Object": "CLIENT", "Mode": "compliance", "Qos": 1, "PacketInfo": "SUBSCRIBE"})
+        offset = fuzzer._first_subscribe_options_offset(subscribe_hex)
+        _require(offset is not None, f"could not locate SUBSCRIBE options byte: {subscribe_hex}")
+        mark("SUBSCRIBE", "NoLocal", 0xc0)
+        patched = fuzzer.apply_wire_flag_mutation(subscribe_hex, "SUBSCRIBE")
+        _require(patched[offset * 2: offset * 2 + 2] == "c0",
+                 f"SUBSCRIBE options byte was not patched at {offset}: {patched}")
+    finally:
+        config["mutation-settings"]["parameter_mutation_rate"] = old_pm_rate
+        config["mutation-settings"]["sequence_mutation_rate"] = old_seq_rate
+
+    print("wire flag patch ok")
+
+
 def main() -> None:
     validate_json_schema()
+    validate_mutation_energy_diagnostics()
+    validate_wire_flag_patch()
     validate_icm_traversal()
     validate_matching()
     validate_packet_instantiation()

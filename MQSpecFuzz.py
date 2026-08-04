@@ -291,6 +291,55 @@ class MQSpecFuzzer:
             return "AUTH"
         return packet_name
 
+    def _qos_to_int(self, qos, default=0):
+        if isinstance(qos, int):
+            return qos
+        if isinstance(qos, str):
+            try:
+                return int(qos)
+            except ValueError:
+                pass
+        try:
+            return int(default)
+        except Exception:
+            return 0
+
+    def packet_expects_response(self, packet_name, qos=None, response_constraint=None):
+        """Return whether the socket should be drained after sending a packet.
+
+        The diagnostic option mutation-settings.expect_response_mode allows
+        online A/B testing:
+          - "paired": reproduce the old behavior, i.e. only wait when the ICM
+            matched an immediately following SERVER constraint.
+          - "protocol": wait whenever the MQTT packet semantics imply a broker
+            response, even if the ICM pairing missed it.
+        """
+        if config["mutation-settings"].get("expect_response_mode", "protocol") == "paired":
+            return response_constraint is not None
+        if packet_name == "PUBLISH":
+            # For PUBLISH, response semantics are determined by the actual
+            # QoS bits in the packet.  A parameter mutation can change QoS from
+            # 1/2 to 0 after the ICM pair has been selected; waiting for a
+            # PUBACK/PUBREC in that case creates a false timeout and an
+            # incorrect mutation-energy decrease.
+            return self._qos_to_int(qos, self.Phase_State_Var.get("Qos", 0)) > 0
+        if response_constraint is not None:
+            return True
+        if packet_name in {"CONNECT", "SUBSCRIBE", "UNSUBSCRIBE", "PUBREL", "PINGREQ"}:
+            return True
+        return False
+
+    def publish_hex_expects_response(self, packet_hex):
+        """Return whether a concrete PUBLISH wire packet has QoS > 0."""
+        try:
+            first_byte = int(str(packet_hex)[:2], 16)
+            if (first_byte >> 4) != 3:
+                return False
+            qos = (first_byte >> 1) & 0x03
+            return qos > 0
+        except Exception:
+            return True
+
     def fallback_generate_packet(self, pkt_constraint):
         packet_name = self.packet_name_from_constraint(pkt_constraint)
         if packet_name in {"CONNECT", "PUBLISH", "PUBREL", "SUBSCRIBE", "UNSUBSCRIBE", "DISCONNECT", "AUTH"}:
@@ -467,7 +516,8 @@ class MQSpecFuzzer:
                     if self.terminal_fuzzing_flag:
                         break
                     packet_name = self.packet_name_from_constraint(pkt_constraint)
-                    expect_response = response_constraint is not None
+                    expect_response = self.packet_expects_response(
+                        packet_name, QoS, response_constraint)
 
                     pkt = self.sequence_mutator() if packet_name == "DISCONNECT" else ""
                     try:
@@ -506,6 +556,8 @@ class MQSpecFuzzer:
                     self.Fuzzing_Var.current_pkt_hex = pkt
                     self.Fuzzing_Var.this_round_pkt_hex += pkt
                     self.save_last_context()
+                    if packet_name == "PUBLISH":
+                        expect_response = self.publish_hex_expects_response(pkt)
 
                     response_code = self.send_and_recv(
                         sock,
@@ -518,7 +570,13 @@ class MQSpecFuzzer:
                     if self.parameter_mutation_space.current_mutate_var["status"] is True:
                         try:
                             parse_code = self.parameter_mutation_space.parse_response(
-                                response_code, self.Fuzzing_Var.current_response_pkt)
+                                response_code,
+                                self.Fuzzing_Var.current_response_pkt,
+                                expect_response=expect_response,
+                                reward_no_feedback_empty=config["mutation-settings"].get(
+                                    "reward_no_feedback_empty", False),
+                                network_error=self.last_network_error,
+                            )
                             if parse_code == 1:
                                 self.Fuzzing_Var.error_parse_counter += 1
                         except Exception as exc:
@@ -745,11 +803,14 @@ class MQSpecFuzzer:
                         # parameter_dict.update(add_dict)
                     elif add_fields_rate < random.random() < single_radamsa_mutator_rate:
                         radamsa_parameter = self.parameter_mutation_space.select_random_parameter(packet_name)
-                        mutator.mutate_parameter_by_radamsa(parameter_dict, radamsa_parameter)
+                        original_value, mutated_value = mutator.mutate_parameter_by_radamsa(
+                            parameter_dict, radamsa_parameter)
 
                         self.parameter_mutation_space.current_mutate_var["status"] = True
                         self.parameter_mutation_space.current_mutate_var["packet"] = packet_name
                         self.parameter_mutation_space.current_mutate_var["parameter"] = radamsa_parameter
+                        self.parameter_mutation_space.current_mutate_var["original_value"] = original_value
+                        self.parameter_mutation_space.current_mutate_var["mutated_value"] = mutated_value
                     else:
                         select_parameter_num = random.choice([random.randint(2, 5), random.randint(6, 20)])
                         radamsa_parameters = self.parameter_mutation_space.select_random_parameters(packet_name, select_parameter_num)
@@ -807,6 +868,173 @@ class MQSpecFuzzer:
 
     def _coerce_bit(self, value, default=0):
         return self._coerce_int(value, default=default, minimum=0, maximum=1) & 1
+
+    WIRE_FLAG_PATCH_FIELDS = {
+        "CONNECT": {
+            "UsernameFlag", "PasswordFlag", "WillretainFlag",
+            "WillFlag", "CleanStart", "Reserved", "Willqos",
+        },
+        "PUBLISH": {"Dup", "Qos", "Retain"},
+        "SUBSCRIBE": {"Qos", "NoLocal", "RetainAsPublished", "RetainHandling"},
+        "UNSUBSCRIBE": {"Qos"},
+    }
+
+    def _derive_wire_byte(self, value):
+        """Map any Radamsa output to one byte for post-encode wire patching."""
+        if value is None:
+            return 0xff
+        if isinstance(value, bool):
+            return int(value) & 0xff
+        if isinstance(value, int):
+            return value & 0xff
+        if isinstance(value, bytes):
+            return value[0] if value else 0xff
+        if isinstance(value, (list, tuple, dict)):
+            value = json.dumps(value, default=str, ensure_ascii=False)
+        if isinstance(value, str):
+            stripped = value.strip()
+            if stripped:
+                try:
+                    return int(stripped, 0) & 0xff
+                except Exception:
+                    pass
+            encoded = value.encode("utf-8", errors="ignore")
+            return encoded[0] if encoded else 0xff
+        try:
+            return int(value) & 0xff
+        except Exception:
+            encoded = str(value).encode("utf-8", errors="ignore")
+            return encoded[0] if encoded else 0xff
+
+    def _replace_hex_byte(self, packet_hex, byte_offset, byte_value):
+        packet_hex = str(packet_hex)
+        hex_offset = byte_offset * 2
+        if byte_offset < 0 or hex_offset + 2 > len(packet_hex):
+            return packet_hex, None
+        old_byte = packet_hex[hex_offset:hex_offset + 2]
+        new_byte = f"{byte_value & 0xff:02x}"
+        return packet_hex[:hex_offset] + new_byte + packet_hex[hex_offset + 2:], old_byte
+
+    def _mqtt_fixed_header_len_from_hex(self, packet_hex):
+        """Return fixed header size in bytes (type byte + Remaining Length)."""
+        try:
+            data_len = len(packet_hex) // 2
+            offset = 1
+            for _ in range(4):
+                if offset >= data_len:
+                    return None
+                byte_value = int(packet_hex[offset * 2: offset * 2 + 2], 16)
+                offset += 1
+                if byte_value & 0x80 == 0:
+                    return offset
+        except Exception:
+            return None
+        return None
+
+    def _read_mqtt_varint(self, packet_hex, byte_offset):
+        multiplier = 1
+        value = 0
+        offset = byte_offset
+        for _ in range(4):
+            if offset * 2 + 2 > len(packet_hex):
+                return None, None
+            encoded_byte = int(packet_hex[offset * 2: offset * 2 + 2], 16)
+            value += (encoded_byte & 127) * multiplier
+            offset += 1
+            if encoded_byte & 128 == 0:
+                return value, offset - byte_offset
+            multiplier *= 128
+        return None, None
+
+    def _first_subscribe_options_offset(self, packet_hex):
+        """Return byte offset of the first SUBSCRIBE subscription options byte."""
+        fixed_header_len = self._mqtt_fixed_header_len_from_hex(packet_hex)
+        if fixed_header_len is None:
+            return None
+        # SUBSCRIBE variable header: Packet Identifier (2) + Properties.
+        prop_len_offset = fixed_header_len + 2
+        prop_len, prop_len_bytes = self._read_mqtt_varint(packet_hex, prop_len_offset)
+        if prop_len is None:
+            return None
+        payload_offset = prop_len_offset + prop_len_bytes + prop_len
+        if payload_offset * 2 + 4 > len(packet_hex):
+            return None
+        try:
+            topic_len = int(packet_hex[payload_offset * 2: payload_offset * 2 + 4], 16)
+        except Exception:
+            return None
+        options_offset = payload_offset + 2 + topic_len
+        if options_offset * 2 + 2 > len(packet_hex):
+            return None
+        return options_offset
+
+    def apply_wire_flag_mutation(self, packet_hex, packet_name):
+        """Patch encoded packet hex when a logical flag field was mutated.
+
+        The packet encoders require sanitized values to remain stable.  For
+        flag-like fields, however, sanitization hides invalid non-0/1 Radamsa
+        outputs from the broker.  This method keeps the stable encoded packet
+        and then injects the raw mutation into the containing wire byte.
+        """
+        mutate_var = self.parameter_mutation_space.current_mutate_var
+        if not mutate_var.get("status"):
+            return packet_hex
+        parameter_name = mutate_var.get("parameter")
+        if not isinstance(parameter_name, str):
+            return packet_hex
+        if parameter_name not in self.WIRE_FLAG_PATCH_FIELDS.get(packet_name, set()):
+            return packet_hex
+
+        raw_byte = self._derive_wire_byte(mutate_var.get("mutated_value"))
+        patch_kind = None
+        byte_offset = None
+        patched_byte = raw_byte
+
+        if packet_name == "CONNECT":
+            fixed_header_len = self._mqtt_fixed_header_len_from_hex(packet_hex)
+            if fixed_header_len is None:
+                return packet_hex
+            # Protocol Name (2+4) + Protocol Level (1) => Connect Flags byte.
+            byte_offset = fixed_header_len + 7
+            patch_kind = "connect_flags"
+        elif packet_name == "PUBLISH":
+            byte_offset = 0
+            # Keep packet type nibble as PUBLISH; fuzz DUP/QoS/RETAIN nibble.
+            patched_byte = 0x30 | (raw_byte & 0x0f)
+            patch_kind = "publish_fixed_header_flags"
+        elif packet_name == "SUBSCRIBE":
+            byte_offset = self._first_subscribe_options_offset(packet_hex)
+            if byte_offset is None:
+                return packet_hex
+            patched_byte = raw_byte
+            patch_kind = "subscribe_options"
+        elif packet_name == "UNSUBSCRIBE":
+            byte_offset = 0
+            # Keep packet type nibble as UNSUBSCRIBE; fuzz required low nibble.
+            patched_byte = 0xa0 | (raw_byte & 0x0f)
+            patch_kind = "unsubscribe_fixed_header_flags"
+        else:
+            return packet_hex
+
+        patched_packet, old_byte = self._replace_hex_byte(packet_hex, byte_offset, patched_byte)
+        if old_byte is None:
+            return packet_hex
+
+        patch_info = {
+            "kind": patch_kind,
+            "packet": packet_name,
+            "parameter": parameter_name,
+            "byte_offset": byte_offset,
+            "old_byte": old_byte,
+            "patched_byte": f"{patched_byte & 0xff:02x}",
+            "raw_byte": f"{raw_byte & 0xff:02x}",
+            "raw_value": mutate_var.get("mutated_value"),
+        }
+        mutate_var["wire_patch"] = patch_info
+        self.parameter_mutation_space._record_stat(packet_name, parameter_name, "wire_patched")
+        if config["mutation-settings"].get("log_wire_flag_patch", False):
+            self.log_event("wire_flag_patch", **patch_info)
+        return patched_packet
 
     def _coerce_string(self, value, default="", max_len=512, allow_empty=True):
         if value is None:
@@ -874,7 +1102,10 @@ class MQSpecFuzzer:
                     clean[self._coerce_string(k, "k", 64, allow_empty=False)] = \
                         self._coerce_string(v, "v", 256, allow_empty=True)
                 return clean or {"k": "v"}
-            return self._coerce_string(value, "v", 256, allow_empty=True)
+            value = self._coerce_string(value, "", 256, allow_empty=True)
+            if value == "":
+                return None
+            return {"k": value}
         if name in {
             "Content_Type", "Response_Topic", "Assigned_Client_Identifier",
             "Authentication_Method", "Authentication_Data", "Response_Information",
@@ -892,7 +1123,10 @@ class MQSpecFuzzer:
             if name in self.PROPERTY_NAMES:
                 if value is None:
                     continue
-                clean[name] = self._sanitize_property_value(name, value)
+                sanitized_value = self._sanitize_property_value(name, value)
+                if sanitized_value is None:
+                    continue
+                clean[name] = sanitized_value
         return clean
 
     def _move_top_level_properties(self, parameter_dict, target="Property"):
@@ -1182,6 +1416,7 @@ class MQSpecFuzzer:
                 mutator = Mutation_Operator()
                 pkt = mutator.radamsa_fuzz(pkt)
 
+            pkt = self.apply_wire_flag_mutation(pkt, packet_name)
             return pkt
         else:
             if constraint is None:

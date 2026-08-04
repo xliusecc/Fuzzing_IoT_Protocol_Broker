@@ -75,9 +75,14 @@ class PublishVariableHeader(Packet):
         if qos > 0:
             self.payload.append(self.packet_id)
 
-        # self.properties = Properties([0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x0b, 0x03], packet_parameters, fuzz_mode)
         if fuzz_mode == 'state_fuzz':
-            self.properties = Properties(None, packet_parameters["Property"], fuzz_mode)
+            # Client-to-server PUBLISH must not include server-added
+            # Subscription Identifier.  Restrict state_fuzz properties to the
+            # client-legal PUBLISH property set; otherwise a compliant seed can
+            # be encoded as a malformed packet and Mosquitto replies with
+            # DISCONNECT 0x81 before PUBACK/PUBREC.
+            self.properties = Properties([0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x03],
+                                         packet_parameters["Property"], fuzz_mode)
         else:
             self.properties = Properties([0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x0b, 0x03], None, fuzz_mode)
 
