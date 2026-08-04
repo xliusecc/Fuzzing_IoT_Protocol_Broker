@@ -9,7 +9,9 @@ class PubrelVariableHeader(Packet):
         super().__init__()
         if fuzz_mode == "state_fuzz":
             # self.packet_identifier = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
-            self.reason_code = self.fromValuetoBinaryData(None, 1, True, packet_parameters["Reason_Code"])
+            reason_value = packet_parameters.get("Reason_Code")
+            self.reason_code = None if reason_value is None else \
+                self.fromValuetoBinaryData(None, 1, True, reason_value)
             # self.payload.append(self.packet_identifier)
         else:
             self.reason_code = self.toBinaryData(None, 1, True)
@@ -22,7 +24,7 @@ class PubrelVariableHeader(Packet):
 
         self.payload.append(self.packet_identifier)
 
-        if protocol_version == 5:
+        if protocol_version == 5 and self.reason_code is not None:
             self.payload.append(self.reason_code)
 
         # self.properties = Properties([0x1f, 0x26], packet_parameters, fuzz_mode)

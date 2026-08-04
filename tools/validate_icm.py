@@ -26,6 +26,8 @@ from libs.IPM_Packet import MQTT_Interprocedual
 from libs.Mutation_Operator import Mutation_Space, Parameter_Operator, Sequence_Operator
 from libs.config import ConfigManager
 from MQSpecFuzz import MQSpecFuzzer, config
+from mqtt_coder.packet import Packet
+from mqtt_coder import auth, connect, disconnect, publish, pubrel, subscribe, unsubscribe
 
 
 PARAMETER_JSON = ROOT / "parameter_constraint.json"
@@ -148,7 +150,8 @@ def validate_constraint_application() -> None:
                 for spec in constraint.get(block, []):
                     data = copy.deepcopy(base)
                     parameter_operator.replace_compliance_data_to_templeate(spec, data)
-                    parameter_operator.mutate_data_to_template(spec, data)
+                    parameter_operator.mutate_data_to_template(
+                        spec, data, packet_name=packet_name)
                     field_count += 1
 
     phase_var = {
@@ -188,6 +191,377 @@ def validate_constraint_application() -> None:
             sequence_count += 1
 
     print(f"constraint application ok: field={field_count}, sequence={sequence_count}")
+
+
+def _constraint_holds(operator, specification, data, relation_value=None) -> bool:
+    parameter = specification["ParameterName"]
+    property_name = specification["Property"]
+    raw_constraint = specification["Constraint"]
+    if hasattr(operator, "constraint_parameter_value"):
+        value, present = operator.constraint_parameter_value(data, parameter)
+    else:
+        value = data.get(parameter)
+        present = parameter in data and value is not None
+    if property_name == "Status" and raw_constraint == "Unacknowledged" and relation_value is not None:
+        return value == relation_value
+    if property_name in {"Value", "Length"}:
+        constraint_operator, expected = raw_constraint
+    elif property_name in {"Relation", "Length-Relation"}:
+        constraint_operator = raw_constraint[0]
+        expected = relation_value
+    else:
+        constraint_operator = None
+        expected = raw_constraint
+    return operator.constraint_holds(
+        value, property_name, constraint_operator, expected, present=present)
+
+
+def validate_constraint_semantics() -> None:
+    """Prove both directions for every field-level constraint in the ICM."""
+    cfg = ConfigManager().get_config()
+    templates = json.loads((ROOT / cfg["mqtt_template_file"]).read_text())
+    parameter_operator = Parameter_Operator(cfg)
+
+    for packet_name in ["PUBLISH", "SUBSCRIBE", "UNSUBSCRIBE"]:
+        registered = [
+            spec
+            for rule in parameter_operator.parameter_constraint[packet_name]
+            for spec in rule["Specification"]
+        ]
+        _require(any(
+            spec["ParameterName"] == "Topic"
+            and spec["Property"] == "Length"
+            and spec["Constraint"] == ["<=", 65535]
+            for spec in registered
+        ), f"{packet_name} Topic <= 65535 was not registered")
+
+    parameter_count = 0
+    for packet_name, rules in parameter_operator.parameter_constraint.items():
+        base = copy.deepcopy(templates.get(packet_name, {}))
+        for rule in rules:
+            for specification in rule["Specification"]:
+                if specification["ParameterName"] == "ALL":
+                    compliant = copy.deepcopy(base)
+                    parameter_operator.replace_compliance_data_to_templeate(
+                        specification, compliant)
+                    _require(all(
+                        parameter_operator.constraint_holds(
+                            value, "Encoding", constraint_value=specification["Constraint"])
+                        for value in compliant.values() if isinstance(value, str)
+                    ), f"whole-packet encoding compliance failed: {packet_name}")
+                    violating = copy.deepcopy(base)
+                    parameter_operator.mutate_from_constraint(
+                        packet_name, violating, constraint=rule,
+                        specification=specification)
+                    _require(any(
+                        not parameter_operator.constraint_holds(
+                            value, "Encoding", constraint_value=specification["Constraint"])
+                        for value in violating.values() if isinstance(value, str)
+                    ), f"whole-packet encoding violation failed: {packet_name}")
+                    parameter_count += 1
+                    continue
+                relation_value = None
+                if specification["Property"] in {"Relation", "Length-Relation"}:
+                    relation_name = specification["Constraint"][1][1]
+                    relation_value = 65535 if relation_name == "Maximum_Packet_Size" else 1
+
+                compliant = copy.deepcopy(base)
+                parameter_operator.replace_compliance_data_to_templeate(specification, compliant)
+                _require(_constraint_holds(
+                    parameter_operator, specification, compliant, relation_value),
+                    f"compliant generator missed {packet_name}: {specification} -> {compliant.get(specification['ParameterName'])!r}")
+
+                violating = copy.deepcopy(base)
+                for precondition in rule.get("Pre-Condition", []):
+                    parameter_operator.replace_compliance_data_to_templeate(precondition, violating)
+                    _require(_constraint_holds(parameter_operator, precondition, violating),
+                             f"precondition generator missed {packet_name}: {precondition}")
+                parameter_operator.mutate_from_constraint(
+                    packet_name, violating, constraint=rule,
+                    specification=specification)
+                _require(not _constraint_holds(
+                    parameter_operator, specification, violating, relation_value),
+                    f"violation generator still satisfies {packet_name}: {specification} -> {violating.get(specification['ParameterName'])!r}")
+                parameter_count += 1
+
+    phase_var = {
+        "Qos": 1,
+        "Packet_Identifier": ["00", "01"],
+        "Pkt_Parameter_Dict": {
+            "CONNECT": copy.deepcopy(templates["CONNECT"]),
+            "CONNACK": {
+                "Topic_Alias_Maximum": 1,
+                "Maximum_Qos": 1,
+                "Maximum_Packet_Size": 65535,
+                "Packet_Identifier": ["00", "01"],
+            },
+            "PUBLISH": {"Packet_Identifier": ["00", "01"]},
+            "PUBREL": {"Packet_Identifier": ["00", "01"]},
+            "PUBREC": {"Packet_Identifier": ["00", "01"]},
+            "PUBCOMP": {"Packet_Identifier": ["00", "01"]},
+            "SUBSCRIBE": {"Packet_Identifier": ["00", "01"]},
+            "UNSUBSCRIBE": {"Packet_Identifier": ["00", "01"]},
+        },
+    }
+    sequence_operator = Sequence_Operator(phase_var)
+    sequence_count = 0
+    for item in json.loads(SEQUENCE_JSON.read_text()):
+        for step in item["Sequence"]:
+            specification = step.get("PacketInfo")
+            if not isinstance(specification, dict):
+                continue
+            parameter = specification["ParameterName"]
+            if parameter == "ALL":
+                data = {}
+                sequence_operator.replace_compliance_data_to_templeate(
+                    {"PacketInfo": specification}, data)
+                _require(data.get("__packet_status_constraint__") == specification["Constraint"],
+                         f"whole-packet constraint was not materialized: {specification}")
+                sequence_count += 1
+                continue
+
+            base = copy.deepcopy(templates.get(specification["PacketName"], {}))
+            relation_value = None
+            if specification["Property"] in {"Relation", "Length-Relation"}:
+                _, relation_value, _, _ = sequence_operator.gain_constraint_var(
+                    {"PacketInfo": specification})
+            elif specification["Property"] == "Status" and \
+                    specification["Constraint"] == "Unacknowledged":
+                relation_value = phase_var["Packet_Identifier"]
+
+            compliant = copy.deepcopy(base)
+            sequence_operator.replace_compliance_data_to_templeate(
+                {"PacketInfo": specification}, compliant)
+            _require(_constraint_holds(
+                sequence_operator, specification, compliant, relation_value),
+                f"sequence generator missed {specification} -> {compliant.get(parameter)!r}")
+
+            violating = copy.deepcopy(base)
+            sequence_operator.mutate_data_to_template(
+                {"PacketInfo": specification}, violating)
+            _require(not _constraint_holds(
+                sequence_operator, specification, violating, relation_value),
+                f"sequence violation still satisfies {specification} -> {violating.get(parameter)!r}")
+            sequence_count += 1
+
+    packet = Packet()
+    _require(parameter_operator.constraint_holds(
+        ["00", "01"], "Value", ">", 0),
+        "encoded non-zero Packet Identifier was not normalized numerically")
+    _require(not parameter_operator.constraint_holds(
+        ["00", "00"], "Value", ">", 0),
+        "encoded zero Packet Identifier unexpectedly satisfies > 0")
+    overlong = "mqspec/topic" * 5462
+    encoded = packet.toEncodedString(None, len(overlong), overlong)
+    _require(len(overlong) > 65535, "overlong encoder fixture is not over the MQTT limit")
+    _require(encoded[0] == "ffff", f"overlong declared length is not byte-aligned: {encoded[0]}")
+    _require(len(encoded[1]) == len(overlong), "overlong encoder dropped payload bytes")
+
+    print(f"constraint semantics ok: parameter={parameter_count}, sequence={sequence_count}, encoder=overlong")
+
+
+def validate_sanitized_constraint_violations() -> None:
+    """Ensure MQSpecFuzzer normalization does not erase intentional violations."""
+    cfg = ConfigManager().get_config()
+    templates = json.loads((ROOT / cfg["mqtt_template_file"]).read_text())
+    operator = Parameter_Operator(cfg)
+    fuzzer = MQSpecFuzzer(start_broker=False)
+    fuzzer.Socket_Var["ClientId"] = "constraint-audit"
+    fuzzer.set_phase_state_var(1)
+
+    client_packets = {
+        "CONNECT", "PUBLISH", "PUBREL", "SUBSCRIBE",
+        "UNSUBSCRIBE", "DISCONNECT", "AUTH",
+    }
+
+    def sanitized_value(data, parameter):
+        value, present = operator.constraint_parameter_value(data, parameter)
+        if present or parameter in operator.COLLECTION_ALIASES:
+            return value, present
+        if parameter in data:
+            return data[parameter], data[parameter] is not None
+        for container in ["Property", "WillProperty"]:
+            values = data.get(container, {})
+            if isinstance(values, dict) and parameter in values:
+                return values[parameter], values[parameter] is not None
+        return None, False
+
+    def encode_client_packet(packet_name, data):
+        version = fuzzer.Socket_Var["MQTT_Version"]
+        encoders = {
+            "CONNECT": lambda: connect.Connect("state_fuzz", data, protocol_version=version),
+            "PUBLISH": lambda: publish.Publish("state_fuzz", data, protocol_version=version),
+            "PUBREL": lambda: pubrel.Pubrel("state_fuzz", data, protocol_version=version),
+            "SUBSCRIBE": lambda: subscribe.Subscribe("state_fuzz", data, protocol_version=version),
+            "UNSUBSCRIBE": lambda: unsubscribe.Unsubscribe("state_fuzz", data, protocol_version=version),
+            "DISCONNECT": lambda: disconnect.Disconnect("state_fuzz", data, protocol_version=version),
+            "AUTH": lambda: auth.Auth("state_fuzz", data, protocol_version=version),
+        }
+        return encoders[packet_name]().toString()
+
+    checked = 0
+    for packet_name in client_packets:
+        base = copy.deepcopy(templates.get(packet_name, {}))
+        for rule in operator.parameter_constraint[packet_name]:
+            for specification in rule["Specification"]:
+                if specification["ParameterName"] == "ALL":
+                    continue
+                mutated = copy.deepcopy(base)
+                context = operator.mutate_from_constraint(
+                    packet_name, mutated, constraint=rule,
+                    specification=specification)
+                sanitized = fuzzer.sanitize_packet_parameters(
+                    packet_name, mutated, mutation_context=context)
+                parameter = specification["ParameterName"]
+                value, present = sanitized_value(sanitized, parameter)
+                check_data = {parameter: value} if present else {}
+                relation_value = None
+                if specification["Property"] in {"Relation", "Length-Relation"}:
+                    relation_name = specification["Constraint"][1][1]
+                    relation_value = 65535 if relation_name == "Maximum_Packet_Size" else 1
+                _require(not _constraint_holds(
+                    operator, specification, check_data, relation_value),
+                    f"sanitizer erased violation {packet_name}: {specification} -> {value!r}")
+                packet_hex = encode_client_packet(packet_name, sanitized)
+                packet_hex = fuzzer.apply_constraint_wire_values(
+                    packet_hex, packet_name, sanitized)
+                _require(packet_hex and len(packet_hex) % 2 == 0,
+                         f"wire encoding failed {packet_name}: {specification}")
+                if parameter == "Properties":
+                    _require(isinstance(sanitized.get("Property"), dict)
+                             and sanitized["Property"],
+                             f"Properties violation did not reach encoder input: {packet_name}")
+                    if specification["Property"] == "Length-Relation":
+                        _require(operator._constraint_length(sanitized["Property"])
+                                 >= relation_value,
+                                 f"property length relation was sanitized: {packet_name}")
+                        _require(len(packet_hex) // 2 >= relation_value,
+                                 f"property length relation did not reach wire: {packet_name}")
+                if parameter == "WillProperties":
+                    baseline = copy.deepcopy(sanitized)
+                    baseline.pop("__constraint_mutation__", None)
+                    baseline_hex = encode_client_packet(packet_name, baseline)
+                    _require(len(packet_hex) < len(baseline_hex),
+                             "WillProperties status violation did not omit its wire field")
+                checked += 1
+
+    property_rule = next(
+        rule for rule in operator.parameter_constraint["SUBSCRIBE"]
+        if any(operator._is_empty_collection_constraint(spec)
+               for spec in rule["Specification"])
+    )
+    property_spec = next(
+        spec for spec in property_rule["Specification"]
+        if operator._is_empty_collection_constraint(spec)
+    )
+    property_data = copy.deepcopy(templates["SUBSCRIBE"])
+    property_data.update({
+        "Topic": "audit/topic", "Qos": 0, "TopicNums": 1,
+        "NoLocal": 0, "RetainAsPublished": 0, "RetainHandling": 0,
+        "Packet_Identifier": ["00", "01"], "Property": {},
+    })
+    property_context = operator.mutate_from_constraint(
+        "SUBSCRIBE", property_data, constraint=property_rule,
+        specification=property_spec, boundary_offset=128)
+    property_data = fuzzer.sanitize_packet_parameters(
+        "SUBSCRIBE", property_data, mutation_context=property_context)
+    _require("Properties" not in property_data,
+             "modeled Properties alias leaked into the encoder input")
+    _require(isinstance(property_data["Property"], dict) and property_data["Property"],
+             "Properties=0 violation did not materialize a non-empty Property collection")
+    _require(set(property_data["Property"]).issubset(
+        set(operator.PACKET_PROPERTY_SUPPORT["SUBSCRIBE"])),
+        "Properties=0 violation used a property unsupported by SUBSCRIBE")
+    _require(not _constraint_holds(operator, property_spec, property_data),
+             "sanitizer restored the selected Properties=0 constraint")
+    companions = property_context.get("companions", [])
+    _require(len(companions) == 1 and companions[0]["parameter"] == "Topic",
+             "Properties violation did not compose the same-packet Topic boundary")
+    companion_spec = companions[0]["constraint"]
+    _require(len(property_data["Topic"]) == 65535 - 128,
+             "composed Topic does not equal the modeled maximum minus offset")
+    _require(_constraint_holds(operator, companion_spec, property_data),
+             "composed Topic unexpectedly violates its Length constraint")
+    _require(property_data["Topic"].count("/") == len(property_data["Topic"]),
+             "composed Topic did not derive its structure from Topic constraints")
+    property_hex = subscribe.Subscribe(
+        "state_fuzz", property_data,
+        protocol_version=fuzzer.Socket_Var["MQTT_Version"]).toString()
+    _, remaining_length_bytes = fuzzer._read_mqtt_varint(property_hex, 1)
+    property_length_offset = 1 + remaining_length_bytes + 2
+    property_wire_length, property_length_bytes = fuzzer._read_mqtt_varint(
+        property_hex, property_length_offset)
+    _require(property_wire_length > 0,
+             "non-empty Property collection was encoded with Property Length zero")
+    topic_length_offset = property_length_offset + property_length_bytes + property_wire_length
+    declared_topic_length = int(
+        property_hex[topic_length_offset * 2:topic_length_offset * 2 + 4], 16)
+    _require(declared_topic_length == len(property_data["Topic"]),
+             "composed Topic length changed during wire encoding")
+
+    topic_rule = next(
+        rule for rule in operator.parameter_constraint["SUBSCRIBE"]
+        if any(spec["ParameterName"] == "Topic" and spec["Property"] == "Length"
+               and spec["Constraint"] == ["<=", 65535]
+               for spec in rule["Specification"])
+    )
+    topic_spec = next(spec for spec in topic_rule["Specification"]
+                      if spec["ParameterName"] == "Topic")
+    subscribe_data = copy.deepcopy(templates["SUBSCRIBE"])
+    subscribe_data.update({
+        "Topic": "audit/topic", "Qos": 0, "TopicNums": 1,
+        "NoLocal": 0, "RetainAsPublished": 0, "RetainHandling": 0,
+        "Packet_Identifier": ["00", "01"], "Property": {},
+    })
+    context = operator.mutate_from_constraint(
+        "SUBSCRIBE", subscribe_data, constraint=topic_rule,
+        specification=topic_spec, boundary_offset=128)
+    subscribe_data = fuzzer.sanitize_packet_parameters(
+        "SUBSCRIBE", subscribe_data, mutation_context=context)
+    _require(len(subscribe_data["Topic"]) == 65536,
+             "SUBSCRIBE boundary violation was truncated before encoding")
+    _require(subscribe_data["Topic"].count("/") == 65536,
+             "SUBSCRIBE structural separators were not derived from related constraints")
+    from mqtt_coder.subscribe import Subscribe
+    subscribe_hex = Subscribe(
+        "state_fuzz", subscribe_data,
+        protocol_version=fuzzer.Socket_Var["MQTT_Version"]).toString()
+    _require("ff7f" in subscribe_hex[:32],
+             "SUBSCRIBE overlong topic did not retain a two-byte boundary length")
+    _require(len(subscribe_hex) // 2 > 65536,
+             "SUBSCRIBE overlong payload did not reach the wire packet")
+
+    structural_rule = next(
+        rule for rule in operator.parameter_constraint["SUBSCRIBE"]
+        if any(spec.get("Constraint") == ["multi_wildcard_valid", "#"]
+               for spec in rule["Specification"])
+    )
+    structural_spec = next(
+        spec for spec in structural_rule["Specification"]
+        if spec.get("Constraint") == ["multi_wildcard_valid", "#"]
+    )
+    structural_data = copy.deepcopy(subscribe_data)
+    structural_data["Topic"] = "seed/topic"
+    context = operator.mutate_from_constraint(
+        "SUBSCRIBE", structural_data, constraint=structural_rule,
+        specification=structural_spec, boundary_offset=128)
+    structural_data = fuzzer.sanitize_packet_parameters(
+        "SUBSCRIBE", structural_data, mutation_context=context)
+    _require(len(structural_data["Topic"]) == 65535 - 128,
+             "structural violation did not explore the modeled upper-bound neighborhood")
+    _require(structural_data["Topic"].count("/") >= len(structural_data["Topic"]) - 1,
+             "structural violation did not preserve deep topic levels")
+    _require(not operator.constraint_holds(
+        structural_data["Topic"], "Value", "multi_wildcard_valid", "#"),
+        "expanded structural value no longer violates wildcard placement")
+
+    print(
+        "sanitized violations ok: "
+        f"constraints={checked}, property_wire={property_wire_length}, "
+        f"companion={len(property_data['Topic'])}, overflow=65536, "
+        f"structural={len(structural_data['Topic'])}, "
+        f"slashes={structural_data['Topic'].count('/')}"
+    )
 
 
 def validate_mutation_energy_diagnostics() -> None:
@@ -313,6 +687,8 @@ def main() -> None:
     validate_matching()
     validate_packet_instantiation()
     validate_constraint_application()
+    validate_constraint_semantics()
+    validate_sanitized_constraint_violations()
     print("offline validation passed")
 
 

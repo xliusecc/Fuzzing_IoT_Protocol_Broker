@@ -6,6 +6,14 @@ import random
 import binascii
 from mqtt_coder import global_var
 
+
+def _constraint_declared_length(packet_parameters, parameter_name):
+    context = packet_parameters.get("__constraint_mutation__", {})
+    constraint = context.get("constraint", {}) if isinstance(context, dict) else {}
+    if isinstance(constraint, dict) and constraint.get("ParameterName") == parameter_name:
+        return context.get("declared_length")
+    return None
+
 class UnsubscribePayload(Packet):
     def __init__(self,fuzz_mode, packet_parameters, protocol_version):
         super().__init__()
@@ -32,7 +40,9 @@ class UnsubscribePayload(Packet):
             if fuzz_mode == 'state_fuzz':
                 topic_name = packet_parameters['Topic']
                 topic_name_length = len(topic_name)
-                topic_name = self.toEncodedString(None, topic_name_length, topic_name)
+                topic_name = self.toEncodedString(
+                    None, topic_name_length, topic_name,
+                    declaredLength=_constraint_declared_length(packet_parameters, "Topic"))
             else:
                 topicLength = random.randint(0, 30)
                 topic_name = self.toEncodedString(None, topicLength)

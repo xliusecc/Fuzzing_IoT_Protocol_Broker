@@ -6,6 +6,20 @@ import random
 import binascii
 from mqtt_coder import global_var
 
+
+def _constraint_targets(packet_parameters, parameter_name):
+    context = packet_parameters.get("__constraint_mutation__", {})
+    constraint = context.get("constraint", {}) if isinstance(context, dict) else {}
+    return isinstance(constraint, dict) and constraint.get("ParameterName") == parameter_name
+
+
+def _constraint_declared_length(packet_parameters, parameter_name):
+    context = packet_parameters.get("__constraint_mutation__", {})
+    constraint = context.get("constraint", {}) if isinstance(context, dict) else {}
+    if isinstance(constraint, dict) and constraint.get("ParameterName") == parameter_name:
+        return context.get("declared_length")
+    return None
+
 class PublishFixedHeader(Packet):
     def __init__(self, packet_parameters = None):
         super().__init__()
@@ -55,14 +69,20 @@ class PublishVariableHeader(Packet):
 
         if fuzz_mode == 'state_fuzz':
             topic_name = packet_parameters['Topic']
-            self.topic_name_length = len(topic_name)
-            self.topic_name = self.toEncodedString(None, self.topic_name_length, topic_name)
+            if topic_name is None:
+                self.topic_name = None
+            else:
+                self.topic_name_length = len(topic_name)
+                self.topic_name = self.toEncodedString(
+                    None, self.topic_name_length, topic_name,
+                    declaredLength=_constraint_declared_length(packet_parameters, "Topic"))
         else:
             self.topic_name_length = random.randint(0, 30)
             self.topic_name = self.toEncodedString(None, self.topic_name_length)
             self.payload.append(self.topic_name)
 
-        self.payload.append(self.topic_name)
+        if self.topic_name is not None:
+            self.payload.append(self.topic_name)
         if fuzz_mode == "state_fuzz":
             # self.packet_id = self.fromValuetoBinaryData(None, 2, True, packet_parameters["Packet_Identifier"])
             self.packet_id = packet_parameters["Packet_Identifier"]
@@ -72,7 +92,7 @@ class PublishVariableHeader(Packet):
         # self.payload.append(self.packet_id)
 
         # self.packet_id = self.toBinaryData(None, 2, True, 8)
-        if qos > 0:
+        if qos > 0 or _constraint_targets(packet_parameters, "Packet_Identifier"):
             self.payload.append(self.packet_id)
 
         if fuzz_mode == 'state_fuzz':
@@ -81,7 +101,10 @@ class PublishVariableHeader(Packet):
             # client-legal PUBLISH property set; otherwise a compliant seed can
             # be encoded as a malformed packet and Mosquitto replies with
             # DISCONNECT 0x81 before PUBACK/PUBREC.
-            self.properties = Properties([0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x03],
+            allowed_properties = [0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x03]
+            if _constraint_targets(packet_parameters, "Subscription_Identifier"):
+                allowed_properties.append(0x0b)
+            self.properties = Properties(allowed_properties,
                                          packet_parameters["Property"], fuzz_mode)
         else:
             self.properties = Properties([0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x0b, 0x03], None, fuzz_mode)

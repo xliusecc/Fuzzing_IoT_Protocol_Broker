@@ -1,4 +1,5 @@
 import base64
+import copy
 import json
 import random
 import string
@@ -461,6 +462,328 @@ class Mutation_Operator:
         except ValueError:
             return False
 
+    @staticmethod
+    def _normalize_constraint_scalar(value):
+        if isinstance(value, str) and value.startswith(("0x", "0X")):
+            return int(value, 16)
+        if value == "Null":
+            return "\x00"
+        return value
+
+    @staticmethod
+    def _is_bit_vector(value):
+        return isinstance(value, list) and len(value) == 4 and all(item in {0, 1} for item in value)
+
+    @staticmethod
+    def _encoded_integer(value):
+        if not isinstance(value, (list, tuple)) or not value:
+            return value
+        result = 0
+        try:
+            for item in value:
+                byte = item if isinstance(item, int) else int(str(item), 16)
+                if not 0 <= byte <= 0xff:
+                    return value
+                result = (result << 8) | byte
+        except (TypeError, ValueError):
+            return value
+        return result
+
+    @classmethod
+    def _constraint_length(cls, value):
+        """Return the modeled wire length of a constrained value."""
+        if isinstance(value, dict):
+            total = 0
+            for name, item in value.items():
+                if name == "User_Property" and isinstance(item, dict):
+                    total += sum(
+                        5 + len(str(key)) + len(str(property_value))
+                        for key, property_value in item.items()
+                    )
+                elif isinstance(item, dict):
+                    total += 1 + cls._constraint_length(item)
+                elif isinstance(item, str):
+                    total += 3 + len(item)
+                elif isinstance(item, (list, tuple, bytes, bytearray)):
+                    total += 1 + len(item)
+                else:
+                    total += 2
+            return total
+        try:
+            return len(value)
+        except TypeError:
+            raise TypeError("value has no modeled length")
+
+    @staticmethod
+    def _string_with_length(length, current_value=None, character=None):
+        """Build an exact-length value while retaining structure from the seed.
+
+        Repeating the current value is important for structured fields such as
+        MQTT topics: a seed containing level separators remains a deep topic at
+        a boundary length without embedding a CVE-specific payload here.
+        """
+        length = max(0, int(length))
+        if length == 0:
+            return ""
+        pattern = current_value if isinstance(current_value, str) and current_value else None
+        if pattern is None:
+            pattern = character if isinstance(character, str) and character else "A"
+        repeats = (length + len(pattern) - 1) // len(pattern)
+        return (pattern * repeats)[:length]
+
+    @staticmethod
+    def _is_multi_wildcard_valid(value, wildcard="#"):
+        if not isinstance(value, str):
+            return False
+        if wildcard not in value:
+            return True
+        return value.count(wildcard) == 1 and value.endswith(wildcard) and (
+            value == wildcard or value[-2] == "/"
+        )
+
+    @staticmethod
+    def _is_single_wildcard_valid(value, wildcard="+"):
+        if not isinstance(value, str):
+            return False
+        return all(wildcard not in level or level == wildcard for level in value.split("/"))
+
+    @classmethod
+    def _is_shared_filter_valid(cls, value):
+        if not isinstance(value, str) or not value.startswith("$share/"):
+            return False
+        remainder = value[len("$share/"):]
+        if "/" not in remainder:
+            return False
+        group, topic_filter = remainder.split("/", 1)
+        return bool(group) and "+" not in group and "#" not in group and bool(topic_filter)
+
+    def constraint_holds(self, value, constraint_property, constraint_operator=None,
+                         constraint_value=None, present=True):
+        """Evaluate one modeled constraint using the same semantics as generation."""
+        if constraint_property == "Status":
+            if constraint_value == "SET":
+                return present and value is not None
+            if constraint_value == "UNSET":
+                return not present or value is None
+            if constraint_value == "NEW_UNUSED":
+                return present and value not in [None, 0, "", ["00", "00"]]
+            if constraint_value == "Unacknowledged":
+                return present and value is not None
+            if constraint_value == "ERROR":
+                return False
+            return False
+
+        if constraint_property == "Encoding":
+            if not isinstance(value, str) or "\x00" in value:
+                return False
+            try:
+                value.encode("utf-8")
+                return True
+            except UnicodeError:
+                return False
+
+        if constraint_property in {"Length", "Length-Relation"}:
+            try:
+                value = self._constraint_length(value)
+            except TypeError:
+                return False
+
+        if constraint_property == "Value" and isinstance(value, dict) \
+                and isinstance(self._normalize_constraint_scalar(constraint_value), int):
+            value = len(value)
+
+        expected = self._normalize_constraint_scalar(constraint_value)
+        operator = constraint_operator
+        if isinstance(expected, int) and constraint_property in {"Value", "Relation"}:
+            value = self._encoded_integer(value)
+        try:
+            if operator == "=":
+                if constraint_property == "Value" and isinstance(expected, list) and \
+                        not self._is_bit_vector(expected) and not isinstance(value, (list, tuple)):
+                    return value in expected
+                return value == expected
+            if operator == "!=":
+                if constraint_property == "Value" and isinstance(expected, list) and \
+                        not self._is_bit_vector(expected) and not isinstance(value, (list, tuple)):
+                    return value not in expected
+                return value != expected
+            if operator == ">":
+                return value > expected
+            if operator == "<":
+                return value < expected
+            if operator == ">=":
+                return value >= expected
+            if operator == "<=":
+                return value <= expected
+            if operator == "in":
+                if isinstance(expected, str) and isinstance(value, str):
+                    return all(char in expected for char in value)
+                return value in expected
+            if operator == "not in":
+                if isinstance(expected, str) and isinstance(value, str):
+                    return all(char not in expected for char in value)
+                return value not in expected
+            if operator == "contains_any":
+                return isinstance(value, str) and any(token in value for token in expected)
+            if operator == "not contains_any":
+                return isinstance(value, str) and all(token not in value for token in expected)
+            if operator == "start":
+                return isinstance(value, str) and value.startswith(expected)
+            if operator == "multi_wildcard_valid":
+                return self._is_multi_wildcard_valid(value, expected)
+            if operator == "single_wildcard_valid":
+                return self._is_single_wildcard_valid(value, expected)
+            if operator == "shared_filter_valid":
+                return self._is_shared_filter_valid(value) is bool(expected)
+        except (TypeError, ValueError):
+            return False
+        raise ValueError("Unsupported constraint operator: {}".format(operator))
+
+    @classmethod
+    def _different_value(cls, expected, current_value=None):
+        if isinstance(expected, list):
+            if isinstance(current_value, (list, tuple)) or cls._is_bit_vector(expected):
+                value = list(expected)
+                if value:
+                    value[-1] = (value[-1] + 1) & 0xff if isinstance(value[-1], int) else "invalid"
+                else:
+                    value = [1]
+                return value
+            if all(isinstance(item, int) for item in expected):
+                return max(expected) + 1 if expected else 0
+            return "invalid"
+        if isinstance(expected, bool):
+            return not expected
+        if isinstance(expected, int):
+            return expected + 1
+        if expected is None:
+            return "present"
+        return str(expected) + "_invalid"
+
+    def generate_constraint_value(self, constraint_property, constraint_operator=None,
+                                  constraint_value=None, current_value=None,
+                                  violate=False, present=True):
+        """Generate a value that satisfies or violates one modeled constraint.
+
+        The result is derived from the operator and boundary in the JSON model;
+        callers do not need field- or CVE-specific payload recipes.
+        """
+        expected = self._normalize_constraint_scalar(constraint_value)
+
+        if constraint_property == "Status":
+            if expected == "SET":
+                return None if violate else (current_value if current_value is not None else 1)
+            if expected == "UNSET":
+                return (current_value if current_value is not None else 1) if violate else None
+            if expected == "NEW_UNUSED":
+                return 0 if violate else (current_value if current_value not in [None, 0, ""] else 1)
+            if expected == "Unacknowledged":
+                return self.generate_binary_payload(2) if violate else current_value
+            if expected == "ERROR":
+                return self.radamsa_fuzz(str(current_value or "MQTT")) if not violate else current_value
+            raise ValueError("Unsupported Status constraint: {}".format(expected))
+
+        if constraint_property == "Encoding":
+            if violate:
+                base = current_value if isinstance(current_value, str) else ""
+                return base + "\x00" if "\x00" not in base else base
+            base = current_value if isinstance(current_value, str) else "MQTT"
+            return base.replace("\x00", "")
+
+        if constraint_property in {"Length", "Length-Relation"}:
+            boundary = int(expected)
+            if violate:
+                target_lengths = {
+                    "=": boundary + 1,
+                    "!=": boundary,
+                    ">": boundary,
+                    "<": boundary,
+                    ">=": max(0, boundary - 1),
+                    "<=": boundary + 1,
+                }
+            else:
+                target_lengths = {
+                    "=": boundary,
+                    "!=": boundary + 1,
+                    ">": boundary + 1,
+                    "<": max(0, boundary - 1),
+                    ">=": boundary,
+                    "<=": boundary,
+                }
+            if constraint_operator not in target_lengths:
+                raise ValueError("Unsupported length operator: {}".format(constraint_operator))
+            return self._string_with_length(target_lengths[constraint_operator], current_value)
+
+        operator = constraint_operator
+        if violate:
+            if operator == "=":
+                return self._different_value(expected, current_value)
+            if operator == "!=":
+                return copy.deepcopy(expected)
+            if operator == ">":
+                return expected
+            if operator == "<":
+                return expected
+            if operator == ">=":
+                return expected - 1
+            if operator == "<=":
+                return expected + 1
+            if operator == "in":
+                excluded = expected if isinstance(expected, str) else "".join(map(str, expected))
+                return self._string_with_length(max(1, len(str(current_value or ""))), "!", "!") \
+                    if "!" not in excluded else "~"
+            if operator == "not in":
+                return expected[0] if expected else ""
+            if operator == "contains_any":
+                value = str(current_value or "mqtt/topic")
+                for token in expected:
+                    value = value.replace(token, "")
+                return value
+            if operator == "not contains_any":
+                return str(current_value or "mqtt/topic") + str(expected[0])
+            if operator == "start":
+                return "!" + str(current_value or expected)
+            if operator == "multi_wildcard_valid":
+                return str(expected) + "/"
+            if operator == "single_wildcard_valid":
+                return str(expected) + "x"
+            if operator == "shared_filter_valid":
+                return "$share//" + str(current_value or "topic")
+        else:
+            if operator == "=":
+                if constraint_property == "Value" and isinstance(expected, list) and \
+                        not self._is_bit_vector(expected) and not isinstance(current_value, (list, tuple)):
+                    return copy.deepcopy(expected[0]) if expected else None
+                return copy.deepcopy(expected)
+            if operator == "!=":
+                return self._different_value(expected, current_value)
+            if operator == ">":
+                return expected + 1
+            if operator == "<":
+                return expected - 1
+            if operator in {">=", "<="}:
+                return expected
+            if operator == "in":
+                return expected[0] if expected else ""
+            if operator == "not in":
+                return "!" if "!" not in expected else "~"
+            if operator == "contains_any":
+                return str(current_value or "topic") + str(expected[0])
+            if operator == "not contains_any":
+                value = str(current_value or "mqtt/topic")
+                for token in expected:
+                    value = value.replace(token, "")
+                return value
+            if operator == "start":
+                return str(expected) + str(current_value or "topic")
+            if operator == "multi_wildcard_valid":
+                return "topic/" + str(expected)
+            if operator == "single_wildcard_valid":
+                return "topic/" + str(expected) + "/tail"
+            if operator == "shared_filter_valid":
+                return "$share/group/topic"
+        raise ValueError("Unsupported constraint operator: {}".format(operator))
+
     def mutate_data_to_template(self, constraint, packet_data):
         parameter_name = constraint["ParameterName"]
         constraint_property = constraint["Property"]
@@ -470,7 +793,7 @@ class Mutation_Operator:
         elif constraint_property == "Status":
             constraint_value = constraint["Constraint"]
         elif constraint_property == "Encoding":
-            constraint_value = constraint
+            constraint_value = constraint["Constraint"]
         elif constraint_property == "Relation":
             constraint_operator = constraint["Constraint"][0]
             constraint_relation_parameter = constraint["Constraint"][1][0]
@@ -516,126 +839,15 @@ class Mutation_Operator:
             # Unsupported operator
             return None
 
-    def mutate_value_constraint(self, constraint_operator, constraint_value):
-        # if constraint_value == "Null":
-        #     self.generate_string()
-        # Generate packet data satisfying the constraint
-        if self.is_hex_string(constraint_value):
-            constraint_value = self.process_hex_and_list(constraint_value)
-        if constraint_operator == ">":
-            value = constraint_value - 1  # Ensure value is greater than constraint
-        elif constraint_operator == "<":
-            value = constraint_value + 1  # Ensure value is less than constraint
-        elif constraint_operator == "=":
-            # 判断是否为int类型或str类型，根据类型生成数据
-            if isinstance(constraint_value, int):
-                value = constraint_value + 1  # Ensure value is not equal to constraint
-            elif isinstance(constraint_value, list):
-                if all(isinstance(v, int) for v in constraint_value):
-                    value = max(constraint_value) + 1
-                else:
-                    value = "invalid_value"
-            elif isinstance(constraint_value, str):
-                value = constraint_value + self.generate_string("=", random.randint(1, 10))  # Ensure value is not equal to constraint
-        elif constraint_operator == ">=":
-            value = constraint_value - 1  # Ensure value is equal to or greater than constraint
-        elif constraint_operator == "<=":
-            value = constraint_value + 1  # Ensure value is equal to or less than constraint
-        elif constraint_operator == "!=":
-            if constraint_value == "Null":
-                value = None
-            else:
-                value = constraint_value  # Use the exact constraint value
-        elif constraint_operator == "in":
-            if isinstance(constraint_value, str):
-                value = self.generate_string("=", 4, not_used_charater=constraint_value)
-            elif isinstance(constraint_value, list) and all(isinstance(v, int) for v in constraint_value):
-                value = max(constraint_value) + 1
-            else:
-                value = "invalid_value"
-        elif constraint_operator == "not contains_any":
-            value = f"invalid{constraint_value[0]}topic"
-        elif constraint_operator == "contains_any":
-            value = "validtopic"
-        elif constraint_operator == "start":
-            value = "invalid_prefix"
-        elif constraint_operator == "multi_wildcard_valid":
-            value = "a/#/b"
-        elif constraint_operator == "single_wildcard_valid":
-            value = "a+b"
-        elif constraint_operator == "shared_filter_valid":
-            value = "$share//topic"
-        else:
-            exit(f"mutate_value_constraint error: {constraint_operator}")
-        return value
+    def mutate_value_constraint(self, constraint_operator, constraint_value, current_value=None):
+        return self.generate_constraint_value(
+            "Value", constraint_operator, constraint_value,
+            current_value=current_value, violate=True)
 
-    def replace_value_constraint(self, constraint_operator, constraint_value):
-        tmp_hex_flag = False
-        # if constraint_value == "Null":
-        #     self.generate_string()
-        # Generate packet data satisfying the constraint
-        if self.is_hex_string(constraint_value):
-            value = self.process_hex_and_list(constraint_value)
-        # if value is None:
-        #     pass
-        # else:
-            constraint_value = value
-            tmp_hex_flag = True
-        # if isinstance(constraint_value, str) and constraint_value.startswith("0x") and len(constraint_value) < 4:
-        #     value = int(constraint_value, 16)
-        #     tmp_hex_flag = True
-        if constraint_operator == ">":
-            value = constraint_value + 1  # Ensure value is greater than constraint
-        elif constraint_operator == "<":
-            value = constraint_value - 1  # Ensure value is less than constraint
-        elif constraint_operator == "=":
-            if isinstance(constraint_value, list):
-                value = constraint_value[0]
-            else:
-                value = constraint_value  # Use the exact constraint value
-        elif constraint_operator == ">=":
-            value = constraint_value  # Ensure value is equal to or greater than constraint
-        elif constraint_operator == "<=":
-            value = constraint_value  # Ensure value is equal to or less than constraint
-        elif constraint_operator == "!=":
-            # 判断是否为int类型或str类型，根据类型生成数据
-            if isinstance(constraint_value, int):
-                value = constraint_value + 1  # Ensure value is not equal to constraint
-            elif isinstance(constraint_value, str):
-                value = constraint_value + self.generate_string("=", random.randint(1,
-                                                                                    10))  # Ensure value is not equal to constraint
-        # elif constraint_operator == "WC":
-        #     value = constraint_value + self.generate_string("=", random.randint(1, 10))  # Ensure value contains the wildcard character
-        # elif constraint_operator == "!WC":
-        #     value = packet_data[constraint] + self.generate_string("=", random.randint(1, 10))  # Ensure value does not contain the wildcard character
-        elif constraint_operator == "start":
-            value = constraint_value + self.generate_string("=", random.randint(0,
-                                                                                10))  # Ensure value starts with the given string
-        elif constraint_operator == "in":
-            if isinstance(constraint_value, list):
-                value = random.choice(constraint_value)
-            else:
-                value = self.generate_string("=", random.randint(1, 10),
-                                             character=constraint_value)  # Ensure value is in the given character set
-        elif constraint_operator == "not in":
-            value = self.generate_string("=", random.randint(1, 10),
-                                         not_used_charater=constraint_value)  # Ensure value is not in the given character set
-        elif constraint_operator == "contains_any":
-            value = f"topic{constraint_value[0]}"
-        elif constraint_operator == "not contains_any":
-            value = "valid/topic"
-        elif constraint_operator == "multi_wildcard_valid":
-            value = "sport/#"
-        elif constraint_operator == "single_wildcard_valid":
-            value = "sport/+/score"
-        elif constraint_operator == "shared_filter_valid":
-            value = "$share/group/topic"
-        else:
-            exit(f"replace_value_constraint error: {constraint_operator}")
-        if tmp_hex_flag:
-            value = str(value)
-
-        return value
+    def replace_value_constraint(self, constraint_operator, constraint_value, current_value=None):
+        return self.generate_constraint_value(
+            "Value", constraint_operator, constraint_value,
+            current_value=current_value, violate=False)
 
     def generate_string(self, operator, length, character=None, not_used_charater=None, is_mutate = False):
         if character is None:
@@ -782,190 +994,109 @@ class Sequence_Operator(Mutation_Operator):
         return value
 
     def replace_compliance_data_to_templeate(self, constraint_dict, packet_data):
-        # parameter_name = constraint["ParameterName"]
-        # constraint_property = constraint["Property"]
-        # if constraint_property == "Value" or constraint_property == "Length":
-        #     constraint_operator = constraint["Constraint"][0]
-        #     constraint_value = constraint["Constraint"][1]
-        # elif constraint_property == "Status":
-        #     constraint_value = constraint
-        # elif constraint_property == "Encoding":
-        #     constraint_value = constraint
-        # elif constraint_property == "Length-Relation":
-        #     constraint_operator = constraint["Constraint"][0]
-        #     constraint_relation_packetname = constraint["Constraint"][1]
-        #     constraint_relation_parametername = constraint["Constraint"][2]
-        # elif constraint_property == "Relation":
-        #     constraint_operator = constraint["Constraint"][0]
-        #     constraint_relation_packetname = constraint["Constraint"][1][0]
-        #     constraint_relation_parametername = constraint["Constraint"][1][1]
-        # else:
-        #     # Unsupported operator
-        #     return None
-
-        constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
-        if constraint_parameter in ["FixedHeader", "Reserved_Bits"]:
-            return 1
-        if constraint_parameter == "ALL":
+        info = constraint_dict["PacketInfo"]
+        parameter = info["ParameterName"]
+        if parameter == "ALL":
+            packet_data["__packet_status_constraint__"] = info["Constraint"]
             return 0
-        constraint_property = constraint_dict["PacketInfo"]["Property"]
-        # if constraint_property in ["Value", "Relation", "Length-Relation", "Length"]:
-        #     constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
-        #     if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
-        #         if constraint_property == "Length-Relation":
-        #             constraint_relation_packetname = constraint_dict["Constraint"][1]
-        #             constraint_relation_parametername = constraint_dict["Constraint"][2]
-        #             constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
-        #         else:
-        #             constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
-        #     elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
-        #         constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
-        #         constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
-        #         constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
-        # elif constraint_property == "Status":
-        #     constraint_value = constraint_dict["PacketInfo"]["Constraint"]
-        # else:
-        #     exit(f"replace_compliance_data_to_templeate error:\n {constraint_dict}")
-
-
-        if constraint_property == "Value":
-            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
-            value = self.replace_value_constraint(constraint_operator, constraint_value)
-        elif constraint_property == "Length":
-            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
-            # Generate packet data satisfying the constraint
-            value = self.generate_string(constraint_operator, constraint_value)
-
-        elif constraint_property == "Status":
-            constraint_value = self.gain_constraint_var(constraint_dict)
-            # Generate packet data satisfying the constraint
-            if constraint_value == "SET":
-                # value = "SET"
-                if constraint_parameter in packet_data and packet_data[constraint_parameter] not in [None, ""]:
-                    value = packet_data[constraint_parameter]
-                else:
-                    value = self.generate_random_num()
-            elif constraint_value == "UNSET":
-                value = None
-            elif constraint_value == "ERROR":
-                mutator = Mutation_Operator()
-                value = mutator.radamsa_fuzz(str(packet_data.get(constraint_parameter, "")))
-            elif constraint_value == "Unacknowledged":
-                value = self.phase_var.get("Packet_Identifier") or self._default_relation_value(
-                    constraint_dict["PacketInfo"]["PacketName"], constraint_parameter)
-            elif constraint_value == "NEW_UNUSED":
-                value = self.generate_random_num()
-            else:
-                # Unsupported operator
-                exit(f"replace_compliance_data_to_templeate error in Status:\n {constraint_dict}")
-        elif constraint_property == "Encoding":
-            # constraint_value = self.gain_constraint_var(constraint_dict)
-            # Generate packet data satisfying the constraint
-            # value = self.radamsa_fuzz(packet_data[constraint_parameter])
-            # pass
-            value = packet_data[constraint_parameter]
-        elif constraint_property == "Relation":
-            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
-            # for debug
-            # if constraint_relation_packetname == "PUBCOMP":
-            #     print("debug")
-            # Generate packet data satisfying the constraint
-            # value = self.generate_string(constraint_operator, len(packet_data[constraint_relation_parameter]))
-            value = self._get_phase_parameter_value(constraint_relation_packetname, constraint_relation_parametername)
-            # Equality relations should copy structured values such as the
-            # two-byte Packet Identifier byte list exactly.
-            if constraint_operator != "=":
-                value = self.replace_value_constraint(constraint_operator, value)
-        elif constraint_property == "Length-Relation":
-            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
-            value = self._get_phase_parameter_value(constraint_relation_packetname, constraint_relation_parametername)
-            value = self.generate_string(constraint_operator, value)
-
-        packet_data.update({constraint_parameter: value})
+        property_name = info["Property"]
+        current = packet_data.get(parameter)
+        if property_name in {"Value", "Length"}:
+            operator, expected = self.gain_constraint_var(constraint_dict)
+        elif property_name in {"Relation", "Length-Relation"}:
+            operator, expected, _, _ = self.gain_constraint_var(constraint_dict)
+        else:
+            operator = None
+            expected = self.gain_constraint_var(constraint_dict)
+        if property_name == "Status" and expected == "Unacknowledged":
+            value = copy.deepcopy(
+                self.phase_var.get("Packet_Identifier")
+                or self._default_relation_value(info["PacketName"], parameter))
+        else:
+            value = self.generate_constraint_value(
+                property_name, operator, expected, current_value=current,
+                violate=False, present=parameter in packet_data)
+        packet_data[parameter] = value
+        return 0
 
     def mutate_data_to_template(self, constraint_dict, packet_data):
-        # parameter_name = constraint["ParameterName"]
-        # constraint_property = constraint["Property"]
-        # if constraint_property == "Value" or constraint_property == "Length":
-        #     constraint_operator = constraint["Constraint"][0]
-        #     constraint_value = constraint["Constraint"][1]
-        # elif constraint_property == "Status":
-        #     constraint_value = constraint
-        # elif constraint_property == "Encoding":
-        #     constraint_value = constraint
-        # elif constraint_property == "Relation":
-        #     constraint_operator = constraint["Constraint"][0]
-        #     constraint_relation_parameter = constraint["Constraint"][1][0]
-        #     constraint_relation_value = constraint["Constraint"][1][1]
-        # else:
-        #     # Unsupported operator
-        #     return None
-
-        constraint_parameter = constraint_dict["PacketInfo"]["ParameterName"]
-        if constraint_parameter in ["FixedHeader", "Reserved_Bits"]:
-            return 1
-        if constraint_parameter == "ALL":
+        info = constraint_dict["PacketInfo"]
+        parameter = info["ParameterName"]
+        if parameter == "ALL":
+            packet_data["__packet_status_constraint__"] = (
+                "SET" if info["Constraint"] == "ERROR" else "ERROR")
             return 0
-        constraint_property = constraint_dict["PacketInfo"]["Property"]
-        # if constraint_property in ["Value", "Relation", "Length-Relation"]:
-        #     constraint_operator = constraint_dict["PacketInfo"]["Constraint"][0]
-        #     if len(constraint_dict["PacketInfo"]["Constraint"]) == 2:
-        #         if constraint_property == "Length-Relation":
-        #             constraint_relation_packetname = constraint_dict["Constraint"][1]
-        #             constraint_relation_parametername = constraint_dict["Constraint"][2]
-        #             constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
-        #         else:
-        #             constraint_value = constraint_dict["PacketInfo"]["Constraint"][1]
-        #     elif len(constraint_dict["PacketInfo"]["Constraint"]) == 3:
-        #         constraint_relation_packetname = constraint_dict["PacketInfo"]["Constraint"][1]
-        #         constraint_relation_parametername = constraint_dict["PacketInfo"]["Constraint"][2]
-        #         constraint_value = self.phase_var["Pkt_Parameter_Dict"][constraint_relation_packetname][constraint_relation_parametername]
-        # elif constraint_property == "Status":
-        #     constraint_value = constraint_dict["PacketInfo"]["Constraint"]
-        # else:
-        #     exit(f"mutate_data_to_template constraint var error:\n {constraint_dict}")
-
-        if constraint_property == "Value":
-            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
-            value = self.mutate_value_constraint(constraint_operator, constraint_value)
-        elif constraint_property == "Length":
-            constraint_operator, constraint_value = self.gain_constraint_var(constraint_dict)
-            # Generate packet data satisfying the constraint
-            value = self.generate_string(constraint_operator, constraint_value, is_mutate=True)
-        elif constraint_property == "Status":
-            constraint_value = self.gain_constraint_var(constraint_dict)
-            # Generate packet data satisfying the constraint
-            if constraint_value == "SET":
-                value = None
-            elif constraint_value == "UNSET":
-                value = self.generate_string("=", random.randint(1, 10))
-            elif constraint_value == "ERROR":
-                value = self.radamsa_fuzz(str(packet_data.get(constraint_parameter, "")))
-            elif constraint_value == "NEW_UNUSED":
-                value = 0
-            elif constraint_value == "Unacknowledged":
-                value = self.generate_binary_payload(2)
+        property_name = info["Property"]
+        current = packet_data.get(parameter)
+        if property_name in {"Value", "Length"}:
+            operator, expected = self.gain_constraint_var(constraint_dict)
+        elif property_name in {"Relation", "Length-Relation"}:
+            operator, expected, _, _ = self.gain_constraint_var(constraint_dict)
+        else:
+            operator = None
+            expected = self.gain_constraint_var(constraint_dict)
+        if property_name == "Status" and expected == "Unacknowledged":
+            acknowledged = self.phase_var.get("Packet_Identifier") or ["00", "01"]
+            value = copy.deepcopy(acknowledged)
+            if isinstance(value, list) and value:
+                value[-1] = "02" if str(value[-1]).lower() != "02" else "03"
             else:
-                exit(f"mutate_data_to_template constraint_property== \"Status\" error:\n {constraint_dict}")
-        elif constraint_property == "Encoding":
-            # Generate packet data satisfying the constraint
-            value = self.radamsa_fuzz(str(packet_data.get(constraint_parameter, "")))
-        elif constraint_property == "Relation":
-            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
-            # Generate packet data satisfying the constraint
-            # value = self.generate_string(constraint_operator, len(packet_data[constraint_relation_parameter]))
-            value = self._get_phase_parameter_value(constraint_relation_packetname, constraint_relation_parametername)
-            value = self.mutate_value_constraint(constraint_operator, value)
-        elif constraint_property == "Length-Relation":
-            constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername = self.gain_constraint_var(constraint_dict)
-            value = self._get_phase_parameter_value(constraint_relation_packetname, constraint_relation_parametername)
-            value = self.generate_string(constraint_operator, value, is_mutate=True)
-
-        packet_data.update({constraint_parameter: value})
+                value = ["00", "02"]
+        else:
+            value = self.generate_constraint_value(
+                property_name, operator, expected, current_value=current,
+                violate=True, present=parameter in packet_data)
+        packet_data[parameter] = value
         return 0
 
 
 class Parameter_Operator(Mutation_Operator):
+    UPPER_BOUNDARY_OFFSETS = list(range(257))
+    COLLECTION_ALIASES = {
+        "Properties": "Property",
+        "WillProperties": "WillProperty",
+    }
+    PACKET_PROPERTY_SUPPORT = {
+        "CONNECT": (
+            "Session_Expiry_Interval", "Receive_Maximum", "Maximum_Packet_Size",
+            "Topic_Alias_Maximum", "Request_Response_Information",
+            "Request_Problem_Information", "User_Property",
+            "Authentication_Method", "Authentication_Data",
+        ),
+        "CONNACK": (
+            "Session_Expiry_Interval", "Receive_Maximum", "Maximum_QoS",
+            "Retain_Available", "Maximum_Packet_Size", "Assigned_Client_Identifier",
+            "Topic_Alias_Maximum", "User_Property", "Wildcard_Subscription_Available",
+            "Subscription_Identifier_Available", "Shared_Subscription_Available",
+            "Server_Keep_Alive", "Response_Information", "Server_Reference",
+            "Authentication_Method", "Authentication_Data",
+        ),
+        "PUBLISH": (
+            "Payload_Format_Indicator", "Message_Expiry_Interval", "Topic_Alias",
+            "Response_Topic", "Correlation_Data", "User_Property",
+            "Subscription_Identifier", "Content_Type",
+        ),
+        "PUBACK": ("Reason_String", "User_Property"),
+        "PUBREC": ("Reason_String", "User_Property"),
+        "PUBREL": ("Reason_String", "User_Property"),
+        "PUBCOMP": ("Reason_String", "User_Property"),
+        "SUBSCRIBE": ("Subscription_Identifier", "User_Property"),
+        "SUBACK": ("Reason_String", "User_Property"),
+        "UNSUBSCRIBE": ("User_Property",),
+        "UNSUBACK": ("Reason_String", "User_Property"),
+        "DISCONNECT": (
+            "Session_Expiry_Interval", "Reason_String", "User_Property",
+            "Server_Reference",
+        ),
+        "AUTH": (
+            "Authentication_Method", "Authentication_Data", "Reason_String",
+            "User_Property",
+        ),
+    }
+    PROPERTY_NAMES = frozenset(
+        name for names in PACKET_PROPERTY_SUPPORT.values() for name in names
+    )
+
     def __init__(self, config):
         super().__init__()
         self.parameter_constraint = {
@@ -1010,19 +1141,35 @@ class Parameter_Operator(Mutation_Operator):
         #     parameter_constraints = {}
 
         for constraint in parameter_constraints:
-            for spec in constraint["Parameter"]:
-                try:
-                    packet_name = spec["Specification"][0]["PacketName"]
-                except Exception:
-                    # 打印constraint和报错信息
-                    print(constraint)
-                    print(spec)
-                    exit()
-                if packet_name == "ALL":
-                    for pkt_name in self.parameter_constraint.keys():
-                        self.parameter_constraint[pkt_name].append(spec)
-                else:
-                    self.parameter_constraint[packet_name].append(spec)
+            for raw_spec in constraint["Parameter"]:
+                target_names = {
+                    item["PacketName"]
+                    for item in raw_spec.get("Specification", [])
+                }
+                expanded_names = set(self.parameter_constraint) if "ALL" in target_names else target_names
+                if any(
+                    item.get("PacketName") == "ALL"
+                    and item.get("ParameterName") == "Properties"
+                    for item in raw_spec.get("Specification", [])
+                ):
+                    expanded_names &= set(self.PACKET_PROPERTY_SUPPORT)
+                for packet_name in expanded_names:
+                    if packet_name not in self.parameter_constraint:
+                        continue
+                    spec = copy.deepcopy(raw_spec)
+                    spec["Specification"] = [
+                        item for item in spec.get("Specification", [])
+                        if item["PacketName"] in {packet_name, "ALL"}
+                    ]
+                    spec["Pre-Condition"] = [
+                        item for item in spec.get("Pre-Condition", [])
+                        if item["PacketName"] in {packet_name, "ALL"}
+                    ]
+                    for item in spec["Specification"] + spec["Pre-Condition"]:
+                        if item["PacketName"] == "ALL":
+                            item["PacketName"] = packet_name
+                    if spec["Specification"]:
+                        self.parameter_constraint[packet_name].append(spec)
 
     def test_constraint_mutate(self):
         i = 0
@@ -1033,31 +1180,218 @@ class Parameter_Operator(Mutation_Operator):
                 i += 1
                 self.mutate_from_constraint(pkt_name, constraint)
 
-    def mutate_from_constraint(self, packet_name, test_case_template):
-        constraint = random.choice(self.parameter_constraint[packet_name])
-        # TODO: 跑完复现实验记得删掉！！！！！！！！
-        # [{'Constraint': ['<=', 65535], 'PacketName': 'SUBSCRIBE', 'ParameterName': 'Topic', 'Property': 'Length'}]
-        if packet_name == "SUBSCRIBE" and any(
-                spec.get("Constraint") == ['<=', 65535]
-                for spec in constraint.get("Specification", [])
-        ):
-            # Historical CVE reproduction logging is optional; plain
-            # constraint mutation must not require fuzzer runtime state.
-            if hasattr(self, "Fuzzing_Var") and hasattr(self, "current_seed_template"):
-                with open("./cve_re.log", "a") as c:
-                    c.write(
-                        f"cve_num: CVE-2019-11779\ntrigger_seconds: {self.Fuzzing_Var.get_fuzzing_during_time()}\nseed: {self.current_seed_template} \n")
+    def _structural_pattern_for(self, packet_name, parameter_name, fallback):
+        """Derive a compact structural pattern from related field constraints."""
+        separators = []
+        for rule in self.parameter_constraint.get(packet_name, []):
+            for item in rule.get("Specification", []):
+                if item.get("ParameterName") != parameter_name or item.get("Property") != "Value":
+                    continue
+                raw = item.get("Constraint")
+                if not isinstance(raw, list) or len(raw) != 2:
+                    continue
+                operator, expected = raw
+                if operator in {"multi_wildcard_valid", "single_wildcard_valid", "shared_filter_valid"}:
+                    separators.append("/")
+                values = expected if isinstance(expected, list) else [expected]
+                for value in values:
+                    if isinstance(value, str):
+                        separators.extend(char for char in value if not char.isalnum() and char not in {"#", "+"})
+        if separators:
+            counts = {separator: separators.count(separator) for separator in set(separators)}
+            return max(sorted(counts), key=counts.get)
+        return fallback
 
-        Pre_Conditions = constraint.get("Pre-Condition", [])
-        Specification = constraint.get("Specification", [])
-        if len(Pre_Conditions) != 0:
-            # 解析约束中的前置条件
-            for pre_c in Pre_Conditions:
-                # property = Pre_Conditions["Property"]
-                self.replace_compliance_data_to_templeate(pre_c, test_case_template)
-        # else:
-        for spec in Specification:
-            self.mutate_data_to_template(spec, test_case_template)
+    def _maximum_length_for(self, packet_name, parameter_name):
+        maximum = None
+        for rule in self.parameter_constraint.get(packet_name, []):
+            for item in rule.get("Specification", []):
+                if item.get("ParameterName") != parameter_name or item.get("Property") != "Length":
+                    continue
+                raw = item.get("Constraint")
+                if isinstance(raw, list) and len(raw) == 2 and raw[0] in {"<", "<="} \
+                        and isinstance(raw[1], int):
+                    candidate = raw[1] - 1 if raw[0] == "<" else raw[1]
+                    maximum = candidate if maximum is None else min(maximum, candidate)
+        return maximum
+
+    def constraint_parameter_value(self, packet_data, parameter_name):
+        """Resolve an ICM parameter name to the representation consumed by coders."""
+        if parameter_name in packet_data:
+            value = packet_data[parameter_name]
+            return value, value is not None
+        alias = self.COLLECTION_ALIASES.get(parameter_name, parameter_name)
+        value = packet_data.get(alias)
+        return value, alias in packet_data and value is not None
+
+    @classmethod
+    def _storage_parameter_name(cls, parameter_name):
+        # WillProperties also needs an explicit model-side absence marker;
+        # ConnectPayload uses mutation context to omit its wire field.
+        if parameter_name == "Properties":
+            return cls.COLLECTION_ALIASES[parameter_name]
+        return parameter_name
+
+    def _property_candidates(self, packet_name, packet_data):
+        supported = self.PACKET_PROPERTY_SUPPORT.get(packet_name, ())
+        from_template = [name for name in supported if name in packet_data]
+        return from_template or list(supported)
+
+    def _nonempty_property_collection(self, packet_name, packet_data):
+        candidates = self._property_candidates(packet_name, packet_data)
+        if not candidates:
+            raise ValueError("Packet has no modeled property field: {}".format(packet_name))
+        property_name = candidates[0]
+        property_value = self.generate_property_value(property_name)
+        packet_data.pop(property_name, None)
+        return {property_name: property_value}
+
+    def _oversized_property_collection(self, packet_name, packet_data, minimum_length):
+        supported = self.PACKET_PROPERTY_SUPPORT.get(packet_name, ())
+        if "User_Property" not in supported:
+            raise ValueError("Packet has no variable-length property: {}".format(packet_name))
+        packet_data.pop("User_Property", None)
+        value_length = max(1, int(minimum_length))
+        return {"User_Property": {"k": self._string_with_length(value_length, "v")}}
+
+    @staticmethod
+    def _is_empty_collection_constraint(specification):
+        return (
+            specification.get("ParameterName") == "Properties"
+            and specification.get("Property") == "Value"
+            and specification.get("Constraint") == ["=", 0]
+        )
+
+    def _length_bounds_for(self, packet_name, parameter_name):
+        minimum = 0
+        maximum = None
+        upper_specification = None
+        for rule in self.parameter_constraint.get(packet_name, []):
+            for item in rule.get("Specification", []):
+                if item.get("ParameterName") != parameter_name or item.get("Property") != "Length":
+                    continue
+                raw = item.get("Constraint")
+                if not isinstance(raw, list) or len(raw) != 2 or not isinstance(raw[1], int):
+                    continue
+                operator, boundary = raw
+                if operator in {">", ">="}:
+                    candidate = boundary + 1 if operator == ">" else boundary
+                    minimum = max(minimum, candidate)
+                elif operator in {"<", "<="}:
+                    candidate = boundary - 1 if operator == "<" else boundary
+                    if maximum is None or candidate < maximum:
+                        maximum = candidate
+                        upper_specification = item
+        return minimum, maximum, upper_specification
+
+    def _apply_upper_boundary_companion(self, packet_name, selected, packet_data,
+                                        boundary_offset=None):
+        if not self._is_empty_collection_constraint(selected):
+            return None
+        candidates = []
+        for parameter_name in packet_data:
+            if parameter_name in self.PROPERTY_NAMES or parameter_name.startswith("__"):
+                continue
+            minimum, maximum, specification = self._length_bounds_for(
+                packet_name, parameter_name)
+            if maximum is not None and specification is not None:
+                candidates.append((maximum, parameter_name, minimum, specification))
+        if not candidates:
+            return None
+        maximum, parameter_name, minimum, specification = max(
+            candidates, key=lambda item: (item[0], item[1]))
+        offset = random.choice(self.UPPER_BOUNDARY_OFFSETS) \
+            if boundary_offset is None else boundary_offset
+        if offset not in self.UPPER_BOUNDARY_OFFSETS:
+            raise ValueError("Unsupported boundary offset: {}".format(offset))
+        target_length = max(minimum, maximum - offset)
+        pattern = self._structural_pattern_for(
+            packet_name, parameter_name, packet_data.get(parameter_name))
+        packet_data[parameter_name] = self._string_with_length(
+            target_length, pattern, character="A")
+        return {
+            "constraint": copy.deepcopy(specification),
+            "parameter": parameter_name,
+            "boundary_offset": offset,
+            "value_length": len(packet_data[parameter_name]),
+        }
+
+    def _expand_structural_violation(self, packet_name, specification, packet_data,
+                                     boundary_offset=None):
+        raw = specification.get("Constraint")
+        if specification.get("Property") != "Value" or not isinstance(raw, list):
+            return
+        if raw[0] not in {
+            "start", "multi_wildcard_valid", "single_wildcard_valid",
+            "shared_filter_valid",
+        }:
+            return
+        parameter = specification["ParameterName"]
+        maximum = self._maximum_length_for(packet_name, parameter)
+        separator = self._structural_pattern_for(
+            packet_name, parameter, packet_data.get(parameter))
+        if maximum is None or not isinstance(separator, str) or not separator:
+            return
+        offsets = self.UPPER_BOUNDARY_OFFSETS
+        if boundary_offset is None:
+            boundary_offset = random.choice(offsets)
+        if boundary_offset not in offsets:
+            raise ValueError("Unsupported boundary offset: {}".format(boundary_offset))
+        # Preserve the selected structural violation while independently
+        # exploring the upper neighborhood of the related length constraint.
+        target_length = max(1, maximum - boundary_offset)
+        value = str(packet_data.get(parameter, ""))
+        if len(value) < target_length:
+            value = self._string_with_length(target_length - len(value), separator) + value
+        packet_data[parameter] = value[:target_length]
+
+    def mutate_from_constraint(self, packet_name, test_case_template, constraint=None,
+                               specification=None, boundary_offset=None):
+        """Satisfy preconditions and violate one clause from a spec rule."""
+        if constraint is None:
+            constraint = random.choice(self.parameter_constraint[packet_name])
+
+        for precondition in constraint.get("Pre-Condition", []):
+            self.replace_compliance_data_to_templeate(precondition, test_case_template)
+
+        candidates = constraint.get("Specification", [])
+        if not candidates:
+            raise ValueError("Constraint has no Specification: {}".format(constraint))
+        selected = specification if specification is not None else random.choice(candidates)
+        declared_length = None
+        if selected.get("Property") == "Length":
+            parameter = selected["ParameterName"]
+            test_case_template[parameter] = self._structural_pattern_for(
+                packet_name, parameter, test_case_template.get(parameter))
+        self.mutate_data_to_template(selected, test_case_template, packet_name=packet_name)
+        if selected.get("Property") == "Length":
+            operator, boundary = selected["Constraint"]
+            if operator in {"<", "<="} and isinstance(boundary, int):
+                maximum = boundary - 1 if operator == "<" else boundary
+                offset = random.choice(self.UPPER_BOUNDARY_OFFSETS) \
+                    if boundary_offset is None else boundary_offset
+                if offset not in self.UPPER_BOUNDARY_OFFSETS:
+                    raise ValueError("Unsupported boundary offset: {}".format(offset))
+                declared_length = max(0, maximum - offset)
+        self._expand_structural_violation(
+            packet_name, selected, test_case_template,
+            boundary_offset=boundary_offset)
+        companion = self._apply_upper_boundary_companion(
+            packet_name, selected, test_case_template,
+            boundary_offset=boundary_offset)
+        selected_value, _ = self.constraint_parameter_value(
+            test_case_template, selected["ParameterName"])
+        mutation = {
+            "kind": "parameter_constraint",
+            "packet": packet_name,
+            "constraint": copy.deepcopy(selected),
+            "value": copy.deepcopy(selected_value),
+        }
+        if declared_length is not None:
+            mutation["declared_length"] = declared_length
+        if companion is not None:
+            mutation["companions"] = [companion]
+        return mutation
 
     def check_constraint_value(self, constraint, packet_data):
         """
@@ -1100,6 +1434,12 @@ class Parameter_Operator(Mutation_Operator):
     def replace_compliance_data_to_templeate(self, constraint, packet_data):
         parameter_name = constraint["ParameterName"]
         if parameter_name == "ALL":
+            if constraint.get("Property") == "Encoding":
+                for name, current in list(packet_data.items()):
+                    if isinstance(current, str):
+                        packet_data[name] = self.generate_constraint_value(
+                            "Encoding", constraint_value=constraint["Constraint"],
+                            current_value=current, violate=False)
             return packet_data
         constraint_property = constraint["Property"]
         if constraint_property == "Value" or constraint_property == "Length":
@@ -1108,7 +1448,7 @@ class Parameter_Operator(Mutation_Operator):
         elif constraint_property == "Status":
             constraint_value = constraint["Constraint"]
         elif constraint_property == "Encoding":
-            constraint_value = constraint
+            constraint_value = constraint["Constraint"]
         elif constraint_property == "Relation" or constraint_property == "Length-Relation":
             constraint_operator = constraint["Constraint"][0]
             constraint_relation_parameter = constraint["Constraint"][1][0]
@@ -1120,61 +1460,63 @@ class Parameter_Operator(Mutation_Operator):
         #     # Missing keys in packet_info or packet_data
         #     return False
 
-        if constraint_property == "Value":
-            value = self.replace_value_constraint(constraint_operator, constraint_value)
-        elif constraint_property == "Length":
-            # Generate packet data satisfying the constraint
-            value = self.generate_string(constraint_operator, constraint_value)
-
-        elif constraint_property == "Status":
-            # Generate packet data satisfying the constraint
-            # if constraint_value == "SET":
-            #     value = "SET"
-            if constraint_value == "SET":
-                if parameter_name in packet_data and packet_data[parameter_name] not in [None, ""]:
-                    value = packet_data[parameter_name]
-                else:
-                    value = self.generate_random_num()
-            elif constraint_value == "UNSET":
-                value = None
-            elif constraint_value == "ERROR":
-                value = self.radamsa_fuzz(str(packet_data.get(parameter_name, "")))
-            elif constraint_value == "NEW_UNUSED":
-                value = self.generate_random_num()
-            else:
-                # Unsupported operator
-                return None
-        elif constraint_property == "Encoding":
-            # Generate packet data satisfying the constraint
-            value = self.radamsa_fuzz(str(packet_data.get(parameter_name, "")))
-        # elif constraint_property == "Length-Relation":
-        #     # Generate packet data satisfying the constraint
-        #     value = self.generate_string(constraint_operator, len(packet_data[constraint_relation_parameter]))
-        #     if constraint_operator == "=":
-        #         value = constraint_relation_parameter
+        storage_name = self._storage_parameter_name(parameter_name)
+        current_value = packet_data.get(storage_name)
+        if parameter_name == "Properties" and constraint_property == "Value":
+            packet_data[storage_name] = {}
+            packet_data.pop(parameter_name, None)
+            return packet_data
+        if parameter_name == "Properties" and constraint_property == "Length-Relation":
+            packet_data[storage_name] = {}
+            packet_data.pop(parameter_name, None)
+            return packet_data
+        if constraint_property in {"Value", "Length"}:
+            value = self.generate_constraint_value(
+                constraint_property, constraint_operator, constraint_value,
+                current_value=current_value, violate=False,
+                present=parameter_name in packet_data)
+        elif constraint_property in {"Status", "Encoding"}:
+            value = self.generate_constraint_value(
+                constraint_property, constraint_value=constraint_value,
+                current_value=current_value, violate=False,
+                present=parameter_name in packet_data)
+        elif constraint_property in {"Relation", "Length-Relation"}:
+            relation_default = 65535 if constraint_relation_value == "Maximum_Packet_Size" else 1
+            value = self.generate_constraint_value(
+                constraint_property, constraint_operator, relation_default,
+                current_value=current_value, violate=False)
         else:
-            # Unsupported operator
-            return None
+            raise ValueError("Unsupported constraint: {}".format(constraint))
 
         # Construct the packet data
-        packet_data[parameter_name] = value
+        packet_data[storage_name] = value
         # packet_data = {parameter_name: value}
         return packet_data
 
-    def mutate_data_to_template(self, constraint, packet_data):
+    def mutate_data_to_template(self, constraint, packet_data, packet_name=None):
         parameter_name = constraint["ParameterName"]
         if parameter_name == "ALL":
+            if constraint.get("Property") == "Encoding":
+                candidates = sorted(
+                    name for name, value in packet_data.items()
+                    if isinstance(value, str)
+                )
+                if not candidates:
+                    candidates = ["__encoding_violation__"]
+                selected = random.choice(candidates)
+                packet_data[selected] = self.generate_constraint_value(
+                    "Encoding", constraint_value=constraint["Constraint"],
+                    current_value=packet_data.get(selected, ""), violate=True)
             return packet_data
         constraint_property = constraint["Property"]
-        radamsa_mutator = Mutation_Operator()
         if constraint_property == "Value" or constraint_property == "Length":
             constraint_operator = constraint["Constraint"][0]
             constraint_value = constraint["Constraint"][1]
         elif constraint_property == "Status":
             constraint_value = constraint["Constraint"]
         elif constraint_property == "Encoding":
-            constraint_value = constraint
-        elif constraint_property == "Relation":
+            constraint_value = constraint["Constraint"]
+        elif constraint_property == "Relation" or constraint_property == "Length-Relation":
             constraint_operator = constraint["Constraint"][0]
             constraint_relation_parameter = constraint["Constraint"][1][0]
             constraint_relation_value = constraint["Constraint"][1][1]
@@ -1182,46 +1524,39 @@ class Parameter_Operator(Mutation_Operator):
             # Unsupported operator
             return None
 
-        if constraint_property == "Value":
-            value = self.mutate_value_constraint(constraint_operator, constraint_value)
-        elif constraint_property == "Length":
-            # Generate packet data satisfying the constraint
-            current_value = packet_data.get(parameter_name, "")
-            if current_value and (len(str(current_value)) < 2) and (random.random() < 0.5):
-                value = self.generate_string(constraint_operator, constraint_value, character=str(current_value), is_mutate=True)
-            else:
-                value = self.generate_string(constraint_operator, constraint_value, is_mutate=True)
-        elif constraint_property == "Status":
-            # Generate packet data satisfying the constraint
-            if constraint_value == "SET":
-                value = None
-            elif constraint_value == "UNSET":
-                value = self.generate_string("=", random.randint(1, 10))
-            elif constraint_value == "ERROR":
-                value = radamsa_mutator.radamsa_fuzz(str(packet_data.get(parameter_name, "")))
-            elif constraint_value == "NEW_UNUSED":
-                value = 0
-            else:
-                # Unsupported operator
-                return None
-        elif constraint_property == "Encoding":
-            # Generate packet data satisfying the constraint
-            value = radamsa_mutator.radamsa_fuzz(str(packet_data.get(parameter_name, "")))
-        # elif constraint_property == "Length-Relation":
-        #     # Generate packet data satisfying the constraint
-        #     if constraint_value == "SET":
-        #         value = packet_data[constraint_relation_parameter] + constraint_relation_value
-        #     elif constraint_value == "UNSET":
-        #         value = packet_data[constraint_relation_parameter].replace(constraint_relation_value, "")
-        #     else:
-        #         # Unsupported operator
-        #         return None
+        storage_name = self._storage_parameter_name(parameter_name)
+        current_value = packet_data.get(storage_name)
+        if parameter_name == "Properties" and constraint_property == "Value":
+            packet_data[storage_name] = self._nonempty_property_collection(
+                packet_name or self.current_packet_name, packet_data)
+            packet_data.pop(parameter_name, None)
+            return packet_data
+        if parameter_name == "Properties" and constraint_property == "Length-Relation":
+            relation_default = 65535 if constraint_relation_value == "Maximum_Packet_Size" else 1
+            packet_data[storage_name] = self._oversized_property_collection(
+                packet_name or self.current_packet_name, packet_data, relation_default)
+            packet_data.pop(parameter_name, None)
+            return packet_data
+        if constraint_property in {"Value", "Length"}:
+            value = self.generate_constraint_value(
+                constraint_property, constraint_operator, constraint_value,
+                current_value=current_value, violate=True,
+                present=parameter_name in packet_data)
+        elif constraint_property in {"Status", "Encoding"}:
+            value = self.generate_constraint_value(
+                constraint_property, constraint_value=constraint_value,
+                current_value=current_value, violate=True,
+                present=parameter_name in packet_data)
+        elif constraint_property in {"Relation", "Length-Relation"}:
+            relation_default = 65535 if constraint_relation_value == "Maximum_Packet_Size" else 1
+            value = self.generate_constraint_value(
+                constraint_property, constraint_operator, relation_default,
+                current_value=current_value, violate=True)
         else:
-            # Unsupported operator
-            return None
+            raise ValueError("Unsupported constraint: {}".format(constraint))
 
         # Construct the packet data
-        packet_data[parameter_name] = value
+        packet_data[storage_name] = value
         # packet_data = {parameter_name: value}
         return packet_data
 
@@ -1239,7 +1574,7 @@ class Parameter_Operator(Mutation_Operator):
             property_value = self.generate_binary_payload(4, 8, 1)
         elif property_name in ["Request_Response_Information", "Request_Problem_Information"]:
             property_value = self.generate_binary_payload(1, 8, 1)
-        elif property_name in ["Retain_Available", "Maximum_Qos", "Wildcard_Subscription_Available",
+        elif property_name in ["Retain_Available", "Maximum_QoS", "Wildcard_Subscription_Available",
                                "Subscription_Identifier_Available", "Shared_Subscription_Available"]:
             property_value = self.generate_binary_payload(1, 1)
         elif property_name in ["Will_Delay_Interval"]:
@@ -1256,17 +1591,8 @@ class Parameter_Operator(Mutation_Operator):
         return property_value
 
     def mutate_by_add_fields(self, packet_data):
-        # Property字段列表
-        Properties = [
-            "Payload_Format_Indicator", "Message_Expiry_Interval", "Content_Type", "Response_Topic", "Correlation_Data",
-            "Subscription_Identifier", "Session_Expiry_Interval", "Assigned_Client_Identifier", "Server_Keep_Alive",
-            "Authentication_Method", "Authentication_Data", "Request_Problem_Information", "Request_Response_Information",
-            "Response_Information", "Server_Reference", "Reason_String", "Receive_Maximum", "Topic_Alias_Maximum",
-            "Topic_Alias", "Maximum_QoS", "Retain_Available", "User_Property", "Maximum_Packet_Size",
-            "Wildcard_Subscription_Available", "Subscription_Identifier_Available"
-        ]
         # 从Properties中随机选择若干个packet_data中没有的property，将其添加到packet_data中
-        ps = random.choices(Properties, k=random.randint(1, 20))
+        ps = random.choices(tuple(self.PROPERTY_NAMES), k=random.randint(1, 20))
         # 根据packet_data判断是不是CONNECT
         if "UsernameFlag" in packet_data:
             s = random.choice(["Property", "WillProperty"])

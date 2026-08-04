@@ -6,6 +6,8 @@ import time
 from mqtt_coder import global_var
 
 class Packet:
+    MAX_TWO_BYTE_LENGTH = 0xffff
+
     def __init__(self):
         self.payload = []
 
@@ -68,18 +70,29 @@ class Packet:
         alphanum = string.ascii_letters + string.digits
         return ["%.2x" % ord(random.choice(alphanum)) for i in range(stringLength)]
 
+    def encodeTwoByteLength(self, actual_length):
+        """Encode a two-byte MQTT length without dropping fuzz payload bytes.
+
+        Values above the protocol maximum are intentional malformed cases.
+        Saturating the declared length keeps the wire stream byte-aligned and
+        exposes the full payload to the broker; the old ``%.4x`` formatting
+        emitted a five-digit hex fragment and corrupted every following byte.
+        """
+        return "{:04x}".format(min(max(0, int(actual_length)), self.MAX_TWO_BYTE_LENGTH))
+
     # identifier: a 1-byte integer (may be null)
     # stringLength: a 2-byte integer
     # userstring: an optional user-defined string. If not defined, the string is random.
     # Return: an encoding in the format [ID, Len, String] or [Len, String]
-    def toEncodedString(self, identifier, stringLength, userstring = None):
+    def toEncodedString(self, identifier, stringLength, userstring=None, declaredLength=None):
         if userstring is None:
             userstring = self.getAlphanumHexString(stringLength)
         else:
             userstring = self.getAlphanumHexString(stringLength, userstring)
+        encoded_length = len(userstring) if declaredLength is None else declaredLength
         if identifier is None:
-            return ["%.4x" % len(userstring), userstring]
-        return ["%.2x" % identifier, "%.4x" % len(userstring), userstring]
+            return [self.encodeTwoByteLength(encoded_length), userstring]
+        return ["%.2x" % identifier, self.encodeTwoByteLength(encoded_length), userstring]
     # def toEncodedString(self, identifier, stringLength, userstring=None):
     #     if userstring is None:
     #         userstring = self.getAlphanumHexString(stringLength)
@@ -94,10 +107,10 @@ class Packet:
     # string1Length/string2Length: 2-byte integers
     # Return: an encoding in the format [ID, Len1, String1, Len2, String2]
     def toEncodedStringPair(self, identifier, string1Length, string2Length):
-        return ["%.2x" % identifier, "%.4x" % string1Length, self.getAlphanumHexString(string1Length), "%.4x" % string2Length, self.getAlphanumHexString(string2Length)]
+        return ["%.2x" % identifier, self.encodeTwoByteLength(string1Length), self.getAlphanumHexString(string1Length), self.encodeTwoByteLength(string2Length), self.getAlphanumHexString(string2Length)]
 
     def toEncode_String_Pair_with_Value(self, identifier, string1Length, string1value, string2Length, string2value):
-        return ["%.2x" % identifier, "%.4x" % string1Length, self.getAlphanumHexString(string1Length, string1value), "%.4x" % string2Length, self.getAlphanumHexString(string2Length, string2value)]
+        return ["%.2x" % identifier, self.encodeTwoByteLength(string1Length), self.getAlphanumHexString(string1Length, string1value), self.encodeTwoByteLength(string2Length), self.getAlphanumHexString(string2Length, string2value)]
 
     # identifier: a 1-byte integer (may be null)
     # byteLength: a 2-byte integer
@@ -112,13 +125,13 @@ class Packet:
     def toBinaryData(self, identifier, byteLength, omitLength = False, maxBits = 8, minValue = 0):
         
         if identifier is None:
-            fullData = ["%.4x" % byteLength, ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
+            fullData = [self.encodeTwoByteLength(byteLength), ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
             if omitLength:
                 return fullData[1]
             else:
                 return fullData
         else:
-            fullData = ["%.2x" % identifier, "%.4x" % byteLength, ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
+            fullData = ["%.2x" % identifier, self.encodeTwoByteLength(byteLength), ["%.2x" % max(minValue, random.getrandbits(maxBits)) for i in range(byteLength)]]
             if omitLength:
                 return [fullData[0], fullData[2]]
             else:
@@ -146,13 +159,13 @@ class Packet:
             raise ValueError("Value must be an integer or a string.")
 
         if identifier is None:
-            fullData = ["%.4x" % byteLength, ["%.2x" % byte for byte in byte_data]]
+            fullData = [self.encodeTwoByteLength(byteLength), ["%.2x" % byte for byte in byte_data]]
             if omitLength:
                 return fullData[1]
             else:
                 return fullData
         else:
-            fullData = ["%.2x" % identifier, "%.4x" % byteLength, ["%.2x" % byte for byte in byte_data]]
+            fullData = ["%.2x" % identifier, self.encodeTwoByteLength(byteLength), ["%.2x" % byte for byte in byte_data]]
             if omitLength:
                 return [fullData[0], fullData[2]]
             else:

@@ -6,6 +6,20 @@ from mqtt_coder.packet import Packet
 from mqtt_coder.packet import packetTest
 from mqtt_coder.properties import Properties
 
+
+def _constraint_targets(packet_parameters, parameter_name):
+    context = packet_parameters.get("__constraint_mutation__", {})
+    constraint = context.get("constraint", {}) if isinstance(context, dict) else {}
+    return isinstance(constraint, dict) and constraint.get("ParameterName") == parameter_name
+
+
+def _constraint_declared_length(packet_parameters, parameter_name):
+    context = packet_parameters.get("__constraint_mutation__", {})
+    constraint = context.get("constraint", {}) if isinstance(context, dict) else {}
+    if isinstance(constraint, dict) and constraint.get("ParameterName") == parameter_name:
+        return context.get("declared_length")
+    return None
+
 class ConnectFlags(Packet):
     def __init__(self, packet_parameters, fuzz_mode):
         if fuzz_mode == 'state_fuzz':
@@ -115,12 +129,6 @@ class ConnectFlags(Packet):
         #     else:
         #         self.reserved = random.getrandbits(1)
         
-        if self.will_flag == 0:
-            self.will_qos = 0
-
-        if self.will_flag == 0:
-            self.will_retain = 0
-
         payload_tmp = [self.username_flag, self.password_flag, self.will_retain, self.will_qos & 1, (self.will_qos >> 1) & 1, self.will_flag, self.clean_start, self.reserved]
 
         self.payload = ["%.2x" % int("".join(bin(s)[2:] for s in payload_tmp), 2)]
@@ -171,8 +179,13 @@ class ConnectPayload(Packet):
     def __init__(self, header, packet_parameters, fuzz_mode):
         if fuzz_mode == 'state_fuzz':
             clientId = packet_parameters['ClientId']
-            self.clientid_len = len(clientId)
-            self.clientid = self.toEncodedString(None, self.clientid_len, clientId)
+            if clientId is None:
+                self.clientid = None
+            else:
+                self.clientid_len = len(clientId)
+                self.clientid = self.toEncodedString(
+                    None, self.clientid_len, clientId,
+                    declaredLength=_constraint_declared_length(packet_parameters, "ClientId"))
         else:
             self.clientid_len = random.randint(0, 30)
             self.clientid = self.toEncodedString(None, self.clientid_len)   
@@ -243,8 +256,11 @@ class ConnectPayload(Packet):
 
         if fuzz_mode == 'state_fuzz':
             username = packet_parameters['Username']
-            self.username_length = len(username)
-            self.username = self.toEncodedString(None, self.username_length, username)
+            if username is None:
+                self.username = None
+            else:
+                self.username_length = len(username)
+                self.username = self.toEncodedString(None, self.username_length, username)
         else:
             self.username_length = random.randint(0, 30)
             self.username = self.toEncodedString(None, self.username_length)   
@@ -268,8 +284,11 @@ class ConnectPayload(Packet):
 
         if fuzz_mode == 'state_fuzz':
             password = packet_parameters['Password']
-            self.password_length = len(password)
-            self.password = self.toEncodedString(None, self.password_length, password)
+            if password is None:
+                self.password = None
+            else:
+                self.password_length = len(password)
+                self.password = self.toEncodedString(None, self.password_length, password)
         else:
             self.password_length = random.randint(0, 30)
             self.password = self.toEncodedString(None, self.password_length)   
@@ -283,10 +302,12 @@ class ConnectPayload(Packet):
         #         self.password_length = random.randint(0, 30)
         #         self.password = self.toEncodedString(None, self.password_length)
 
-        self.payload = [self.clientid]
+        self.payload = []
+        if self.clientid is not None:
+            self.payload.append(self.clientid)
 
         if header.flags.will_flag == 1:
-            if int(header.protocol_version[0]) == 5:
+            if int(header.protocol_version[0]) == 5 and not _constraint_targets(packet_parameters, "WillProperties"):
                 self.payload.append(self.will_properties.toList())
             if self.will_topic is not None:
                 self.payload.append(self.will_topic)
@@ -294,10 +315,12 @@ class ConnectPayload(Packet):
             if self.will_payload is not None:
                 self.payload.append(self.will_payload)
             
-        if header.flags.username_flag == 1:
+        if self.username is not None and (
+                header.flags.username_flag == 1 or _constraint_targets(packet_parameters, "Username")):
             self.payload.append(self.username)
         
-        if header.flags.password_flag == 1:
+        if self.password is not None and (
+                header.flags.password_flag == 1 or _constraint_targets(packet_parameters, "Password")):
             self.payload.append(self.password)
 
 class Connect(Packet):
