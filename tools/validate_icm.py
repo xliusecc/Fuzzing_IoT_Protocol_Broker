@@ -23,7 +23,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from libs.IPM_Packet import MQTT_Interprocedual
-from libs.Mutation_Operator import Mutation_Space, Parameter_Operator, Sequence_Operator
+from libs.Mutation_Operator import (
+    ConstraintStateUnavailable, Mutation_Space, Parameter_Operator, Sequence_Operator,
+)
 from libs.config import ConfigManager
 from MQSpecFuzz import MQSpecFuzzer, config
 from mqtt_decoder.mqtt_decoder import MQTT_Decoder
@@ -38,6 +40,21 @@ SEQUENCE_JSON = ROOT / "sequence_constraint.json"
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise AssertionError(message)
+
+
+def _audit_phase_var():
+    return {
+        "Qos": 1,
+        "Packet_Identifier": ["00", "01"],
+        "Pkt_Parameter_Dict": {
+            "PUBLISH": {"Packet_Identifier": ["00", "01"], "Qos": 1},
+        },
+        "Packet_History": {
+            "PUBLISH": [{"Packet_Identifier": ["00", "01"], "Qos": 1}],
+        },
+        "In_Flight_Packet_Identifiers": {1},
+        "Assigned_Client_Identifiers": set(),
+    }
 
 
 def validate_json_schema() -> None:
@@ -144,7 +161,7 @@ def validate_constraint_application() -> None:
     cfg = ConfigManager().get_config()
     templates = json.loads((ROOT / cfg["mqtt_template_file"]).read_text())
 
-    parameter_operator = Parameter_Operator(cfg)
+    parameter_operator = Parameter_Operator(cfg, _audit_phase_var())
     field_count = 0
     for packet_name, constraints in parameter_operator.parameter_constraint.items():
         base = copy.deepcopy(templates.get(packet_name, {}))
@@ -226,7 +243,7 @@ def validate_constraint_semantics() -> None:
     """Prove both directions for every field-level constraint in the ICM."""
     cfg = ConfigManager().get_config()
     templates = json.loads((ROOT / cfg["mqtt_template_file"]).read_text())
-    parameter_operator = Parameter_Operator(cfg)
+    parameter_operator = Parameter_Operator(cfg, _audit_phase_var())
 
     for packet_name in ["PUBLISH", "SUBSCRIBE", "UNSUBSCRIBE"]:
         registered = [
@@ -370,7 +387,7 @@ def validate_sanitized_constraint_violations() -> None:
     """Ensure MQSpecFuzzer normalization does not erase intentional violations."""
     cfg = ConfigManager().get_config()
     templates = json.loads((ROOT / cfg["mqtt_template_file"]).read_text())
-    operator = Parameter_Operator(cfg)
+    operator = Parameter_Operator(cfg, _audit_phase_var())
     fuzzer = MQSpecFuzzer(start_broker=False)
     fuzzer.Socket_Var["ClientId"] = "constraint-audit"
     fuzzer.set_phase_state_var(1)
@@ -922,7 +939,347 @@ def validate_corrected_semantics() -> None:
     _require(omission_candidates == ["Reason_String", "User_Property"],
              "CONNACK oversize oracle lost its optional-property omission scope")
 
+    parameter_data = json.loads(PARAMETER_JSON.read_text())
+    expected_roles = {
+        23: "SERVER_CAPABILITY", 25: "SERVER_ORACLE", 34: "SERVER_ORACLE",
+        35: "SERVER_ORACLE", 37: "SERVER_ORACLE", 54: "SERVER_ORACLE",
+        56: "SERVER_ORACLE", 57: "SERVER_ORACLE",
+    }
+    for rule_id, role in expected_roles.items():
+        _require(parameter_data[rule_id - 1].get("Role") == role,
+                 f"P{rule_id:02d} endpoint role is not explicit")
+
+    empty_state = {
+        "Pkt_Parameter_Dict": {}, "Packet_History": {},
+        "In_Flight_Packet_Identifiers": set(),
+    }
+    empty_operator = Parameter_Operator(cfg, empty_state)
+    new_unused_rule = next(
+        rule for rule in empty_operator.parameter_constraint["PUBLISH"]
+        if any(spec.get("Constraint") == "NEW_UNUSED"
+               for spec in rule["Specification"]))
+    new_unused_spec = next(
+        spec for spec in new_unused_rule["Specification"]
+        if spec.get("Constraint") == "NEW_UNUSED")
+    try:
+        empty_operator.mutate_from_constraint(
+            "PUBLISH", copy.deepcopy(templates["PUBLISH"]),
+            constraint=new_unused_rule, specification=new_unused_spec)
+    except ConstraintStateUnavailable:
+        pass
+    else:
+        raise AssertionError("NEW_UNUSED fabricated an in-flight identifier")
+    _require(not empty_state["In_Flight_Packet_Identifiers"],
+             "failed NEW_UNUSED generation changed protocol history")
+
+    stateful_operator = Parameter_Operator(cfg, _audit_phase_var())
+    retransmission_rule = next(
+        rule for rule in stateful_operator.parameter_constraint["PUBLISH"]
+        if any(pre.get("Constraint") == "RETRANSMISSION"
+               for pre in rule.get("Pre-Condition", [])))
+    dup_spec = next(spec for spec in retransmission_rule["Specification"]
+                    if spec["ParameterName"] == "Dup")
+    retransmission_data = copy.deepcopy(templates["PUBLISH"])
+    retransmission_data.update({
+        "Qos": 1, "Dup": 1, "Topic": "audit/retry", "Msg": "retry",
+        "Packet_Identifier": ["00", "09"], "Property": {},
+    })
+    retransmission_context = stateful_operator.mutate_from_constraint(
+        "PUBLISH", retransmission_data, constraint=retransmission_rule,
+        specification=dup_spec)
+    retransmission_data = fuzzer.sanitize_packet_parameters(
+        "PUBLISH", retransmission_data, mutation_context=retransmission_context)
+    retransmission_hex = publish.Publish(
+        "state_fuzz", retransmission_data,
+        protocol_version=fuzzer.Socket_Var["MQTT_Version"]).toString()
+    fixed_length = fuzzer._mqtt_fixed_header_len_from_hex(retransmission_hex)
+    topic_bytes = retransmission_data["Topic"].encode("utf-8")
+    identifier_offset = fixed_length + 2 + len(topic_bytes)
+    _require(retransmission_data["Packet_Identifier"] == ["00", "01"]
+             and retransmission_data["Dup"] == 0
+             and retransmission_hex[identifier_offset * 2:identifier_offset * 2 + 4] == "0001",
+             "P26 did not reuse the actual unacknowledged PUBLISH identifier on wire")
+
+    order_rule = next(
+        rule for rule in stateful_operator.parameter_constraint["PUBLISH"]
+        if any(spec["ParameterName"] == "Variable_Header_Order"
+               for spec in rule["Specification"]))
+    order_spec = next(spec for spec in order_rule["Specification"]
+                      if spec["ParameterName"] == "Variable_Header_Order")
+    order_data = copy.deepcopy(templates["PUBLISH"])
+    order_data.update({
+        "Qos": 1, "Topic": "audit/order", "Msg": "order",
+        "Packet_Identifier": ["00", "01"], "Property": {},
+    })
+    order_context = stateful_operator.mutate_from_constraint(
+        "PUBLISH", order_data, constraint=order_rule, specification=order_spec)
+    order_data = fuzzer.sanitize_packet_parameters(
+        "PUBLISH", order_data, mutation_context=order_context)
+    order_hex = publish.Publish(
+        "state_fuzz", order_data,
+        protocol_version=fuzzer.Socket_Var["MQTT_Version"]).toString()
+    order_offset = fuzzer._mqtt_fixed_header_len_from_hex(order_hex)
+    _require(order_hex[order_offset * 2:order_offset * 2 + 4] == "0001",
+             "P11 variable-header order mutation did not put Packet Identifier before Topic")
+
+    reserved_info = next(
+        item["Sequence"][0]["PacketInfo"] for item in sequence_data
+        if item["RAW"].startswith("The Client or Server MUST validate that reserved bits"))
+    variant_fuzzer = MQSpecFuzzer(start_broker=False)
+    variant_fuzzer.Socket_Var["ClientId"] = "variant-audit"
+    variant_fuzzer.set_phase_state_var(1)
+    old_sequence_rate = config["mutation-settings"]["sequence_mutation_rate"]
+    config["mutation-settings"]["sequence_mutation_rate"] = 1
+    try:
+        for packet_name in reserved_info["PacketVariants"]:
+            info = copy.deepcopy(reserved_info)
+            info["PacketVariants"] = [packet_name]
+            packet_hex = variant_fuzzer.gain_packet({
+                "Object": "CLIENT", "Mode": "constraint", "Qos": "Any",
+                "PacketInfo": info,
+            })
+            legal = int("".join(map(str, reserved_info["PacketSpecificMasks"][packet_name])), 2)
+            _require(int(packet_hex[:2], 16) & 0x0f != legal,
+                     f"S20 {packet_name} reserved-bit variant stayed legal on wire")
+
+        order_sequence = next(
+            item for item in sequence_data
+            if item["RAW"].startswith("The Client MUST send PUBREL packets in the order"))
+        variant_fuzzer.Phase_State_Var["Packet_History"]["PUBREC"] = [
+            {"Packet_Identifier": ["00", "07"]},
+            {"Packet_Identifier": ["00", "08"]},
+        ]
+        generated_ids = []
+        for step in order_sequence["Sequence"]:
+            info = step.get("PacketInfo", {})
+            if step.get("Object") != "Client" or info.get("PacketName") != "PUBREL":
+                continue
+            variant_fuzzer.gain_packet({
+                "Object": "CLIENT", "Mode": "constraint", "Qos": 2,
+                "PacketInfo": copy.deepcopy(info),
+            })
+            generated_ids.append(variant_fuzzer.current_seed_template["Packet_Identifier"])
+        _require(generated_ids == [["00", "08"], ["00", "07"]],
+                 f"S31 production ordering mutation did not reverse PUBREC order: {generated_ids}")
+    finally:
+        config["mutation-settings"]["sequence_mutation_rate"] = old_sequence_rate
+
+    model = MQTT_Interprocedual()
+    model.build_interprocedual_model(str(SEQUENCE_JSON))
+    expected_action_count = sum(
+        1 for item in sequence_data
+        for left, right in zip(item["Sequence"], item["Sequence"][1:])
+        if left.get("Action") == "SendingPacket" and right.get("Action") == "CCASP")
+    modeled_actions = [
+        trigger for phase in [
+            model.Auth_Phase.get_phase(), model.Publish_Phase.get_phase(),
+            model.Subscribe_Phase.get_phase(), model.Unsubscribe_Phase.get_phase(),
+            model.Disconnect_Phase.get_phase(), model.Ping_Phase.get_phase(),
+        ]
+        for trigger in phase.triggers.values()
+        if isinstance(trigger.constraint, dict)
+        and trigger.constraint.get("ExpectedAction", {}).get("Action") == "CCASP"
+    ]
+    _require(len({trigger.constraint_token for trigger in modeled_actions}) == expected_action_count,
+             "CCASP actions were lost while constructing the ICM")
+    variant_fuzzer.last_network_error = "ExpectedResponseTimeout"
+    variant_fuzzer.last_network_closed_after_response = False
+    action_constraint = {"PacketInfo": {"Action": "CCASP"}}
+    _require(variant_fuzzer.response_satisfies_action(-1, action_constraint) is False,
+             "CCASP oracle still treats a timeout as a closed connection")
+    variant_fuzzer.last_network_error = "ConnectionClosed"
+    _require(variant_fuzzer.response_satisfies_action(-1, action_constraint) is True,
+             "CCASP oracle rejected an observed connection close")
+    _require(variant_fuzzer.response_satisfies_action(
+        0, {"PacketInfo": "CONNACK"}) is None,
+        "compliance packet-name response was misclassified as an action oracle")
+    variant_fuzzer.last_network_closed_after_response = False
+    _require(variant_fuzzer.fatal_server_packet_close_oracle(
+        0, "2003008000") is False,
+        "fatal CONNACK without a close passed the passive S09 oracle")
+    variant_fuzzer.last_network_closed_after_response = True
+    _require(variant_fuzzer.fatal_server_packet_close_oracle(
+        0, "2003008000") is True,
+        "fatal CONNACK followed by close failed the passive S09 oracle")
+
+    duplicate_rule = next(
+        item for item in sequence_data if "second CONNECT" in item["RAW"])
+    duplicate_info = copy.deepcopy(duplicate_rule["Sequence"][1]["PacketInfo"])
+    duplicate_hex = variant_fuzzer.gain_packet({
+        "Object": "CLIENT", "Mode": "constraint", "Qos": "Any",
+        "PacketInfo": duplicate_info,
+    }, {"Object": "SERVER", "PacketInfo": {"Action": "CCASP"}})
+    duplicate_decoder = MQTT_Decoder(
+        "CONNECT", "", duplicate_hex, protocol_version=5,
+        phase_var=variant_fuzzer.Phase_State_Var)
+    _require(duplicate_decoder.packet_types_in_payload() == ["CONNECT", "CONNECT"],
+             "S12 did not place two CONNECT packets on the same wire send")
+
+    lifecycle_fuzzer = MQSpecFuzzer(start_broker=False)
+    lifecycle_fuzzer._track_outbound_packet_identifier(
+        "PUBLISH", {"Qos": 2, "Packet_Identifier": ["00", "07"]})
+    _require(7 in lifecycle_fuzzer.Phase_State_Var[
+        "Unacknowledged_PUBLISH_Identifiers"],
+        "QoS2 PUBLISH was not tracked as unacknowledged")
+    lifecycle_decoder = MQTT_Decoder(
+        "PUBLISH", "", "500400070000", protocol_version=5,
+        phase_var=lifecycle_fuzzer.Phase_State_Var)
+    lifecycle_decoder.compare_packet_with_constraint({
+        "PacketInfo": {
+            "PacketName": "PUBREC", "ParameterName": "Packet_Identifier",
+            "Property": "Value", "Constraint": ["=", "0x0007"],
+        },
+    })
+    _require(7 not in lifecycle_fuzzer.Phase_State_Var[
+        "Unacknowledged_PUBLISH_Identifiers"],
+        "PUBREC did not end the QoS2 PUBLISH-unacknowledged lifetime")
+
+    class _SyntheticTrigger:
+        def __init__(self, constraint):
+            self.constraint = constraint
+
+        def get_trigger_constraint(self):
+            return copy.deepcopy(self.constraint)
+
+    new_process_trigger = _SyntheticTrigger({
+        "Object": "CLIENT", "Mode": "mutated", "Qos": 2,
+        "PacketInfo": {
+            "PacketName": "PUBLISH", "ParameterName": "Packet_Identifier",
+            "Property": "Relation", "Constraint": ["=", ["PUBCOMP", "Packet_Identifier"]],
+            "Action": "NewProcess",
+        },
+    })
+    matched = variant_fuzzer.match_pkt_and_response([{2: [new_process_trigger]}])
+    process_response = matched[0][2][0][1]
+    _require(process_response["PacketInfo"]["PacketName"] == "PUBREC"
+             and process_response["PacketInfo"]["ProcessState"] == "NEW",
+             "NewProcess did not become an observable PUBREC oracle")
+    variant_fuzzer.Phase_State_Var["Completed_QoS2_Packet_Identifiers"] = {7}
+    variant_fuzzer._track_outbound_packet_identifier(
+        "PUBLISH", {"Qos": 2, "Packet_Identifier": ["00", "07"]})
+    _require(7 in variant_fuzzer.Phase_State_Var["New_Process_Packet_Identifiers"],
+             "completed QoS2 identifier was not classified as a new process")
+    variant_fuzzer.Phase_State_Var["Pkt_Parameter_Dict"]["PUBLISH"] = {
+        "Packet_Identifier": ["00", "07"],
+    }
+    process_decoder = MQTT_Decoder(
+        "PUBLISH", "", "500400070000", protocol_version=5,
+        phase_var=variant_fuzzer.Phase_State_Var)
+    process_decoder.compare_packet_with_constraint(process_response)
+    _require(not process_decoder.compare_error_flag
+             and 7 not in variant_fuzzer.Phase_State_Var["New_Process_Packet_Identifiers"],
+             "new-process PUBREC oracle was not consumed by the decoder")
+
+    variant_fuzzer.Phase_State_Var["Pkt_Parameter_Dict"]["UNSUBSCRIBE"] = {
+        "TopicNums": 1,
+    }
+    oracle_fixtures = {
+        "2003020000": 25,
+        "400400010100": 34,
+        "500400010100": 35,
+        "700400010100": 37,
+        "b00400010001": 54,
+        "2003018000": 56,
+        "2003000100": 57,
+    }
+    observed_oracles = set()
+    for payload, expected_rule in oracle_fixtures.items():
+        decoder = MQTT_Decoder(
+            "audit", "", payload, protocol_version=5,
+            phase_var=variant_fuzzer.Phase_State_Var)
+        failures = decoder.compare_server_parameter_oracles(
+            variant_fuzzer.server_parameter_oracles)
+        _require(any(item["rule"] == expected_rule for item in failures),
+                 f"P{expected_rule:02d} server oracle did not reject its wire fixture")
+        observed_oracles.update(item["rule"] for item in failures)
+    _require(observed_oracles == set(oracle_fixtures.values()),
+             f"unexpected server-oracle coverage: {observed_oracles}")
+    valid_connack = MQTT_Decoder(
+        "CONNECT", "", "2003000000", protocol_version=5,
+        phase_var=variant_fuzzer.Phase_State_Var)
+    _require(not valid_connack.compare_server_parameter_oracles(
+        variant_fuzzer.server_parameter_oracles),
+        "valid CONNACK failed a server parameter oracle")
+
     print("corrected semantic wire/runtime proofs ok")
+
+
+def validate_sequence_production_coverage() -> None:
+    sequence_data = json.loads(SEQUENCE_JSON.read_text())
+    expected = [
+        (rule_index, step_index, step["PacketInfo"])
+        for rule_index, rule in enumerate(sequence_data, 1)
+        for step_index, step in enumerate(rule["Sequence"], 1)
+        if isinstance(step.get("PacketInfo"), dict)
+        and step["PacketInfo"].get("Mutation") == "NEGATE"
+    ]
+    fuzzer = MQSpecFuzzer(start_broker=False)
+    fuzzer.Socket_Var["ClientId"] = "production-coverage"
+    fuzzer.set_phase_state_var(2)
+    fuzzer.Phase_State_Var.update({
+        "Packet_Identifier": ["00", "07"],
+        "Pkt_Parameter_Dict": {
+            "CONNACK": {
+                "Topic_Alias_Maximum": 1, "Maximum_Qos": 1,
+                "Maximum_QoS": 1, "Retain_Available": 0,
+            },
+            "PUBLISH": {"Packet_Identifier": ["00", "07"], "Qos": 2},
+            "PUBREC": {"Packet_Identifier": ["00", "07"], "Reason_Code": 0},
+            "PUBCOMP": {"Packet_Identifier": ["00", "07"]},
+        },
+        "Packet_History": {
+            "PUBREC": [
+                {"Packet_Identifier": ["00", "07"]},
+                {"Packet_Identifier": ["00", "08"]},
+            ],
+        },
+        "In_Flight_Packet_Identifiers": {7},
+    })
+    old_parameter_rate = config["mutation-settings"]["parameter_mutation_rate"]
+    old_sequence_rate = config["mutation-settings"]["sequence_mutation_rate"]
+    config["mutation-settings"]["parameter_mutation_rate"] = 0
+    config["mutation-settings"]["sequence_mutation_rate"] = 1
+    covered = []
+    try:
+        for rule_index, step_index, info in expected:
+            packet_hex = fuzzer.gain_packet({
+                "Object": "CLIENT", "Mode": "constraint", "Qos": 2,
+                "PacketInfo": copy.deepcopy(info),
+            })
+            parameter = info["ParameterName"]
+            data = fuzzer.current_seed_template
+            if info.get("PacketIndex") == 0 and info.get("PacketName") == "CONNECT":
+                violated = int(packet_hex[:2], 16) >> 4 != 1
+            elif parameter == "Retain":
+                violated = int(packet_hex[:2], 16) & 1 == 1
+            elif parameter == "Topic_Alias":
+                alias = data.get("Property", {}).get("Topic_Alias")
+                if info["Property"] == "Status":
+                    violated = alias is not None
+                else:
+                    violated = Parameter_Operator._encoded_integer(alias) > 1
+            elif parameter == "Qos":
+                violated = ((int(packet_hex[:2], 16) >> 1) & 0x03) > 1
+            elif parameter == "Packet_Identifier":
+                relation_packet = info["Constraint"][1][0]
+                if relation_packet == "PUBLISH":
+                    violated = data[parameter] != ["00", "07"]
+                elif relation_packet == "PUBREC[0]":
+                    violated = data[parameter] == ["00", "08"]
+                elif relation_packet == "PUBREC[1]":
+                    violated = data[parameter] == ["00", "07"]
+                else:
+                    violated = True
+            else:
+                violated = False
+            _require(violated,
+                     f"S{rule_index:02d}.{step_index} NEGATE did not reach production wire")
+            covered.append((rule_index, step_index))
+    finally:
+        config["mutation-settings"]["parameter_mutation_rate"] = old_parameter_rate
+        config["mutation-settings"]["sequence_mutation_rate"] = old_sequence_rate
+    _require(len(covered) == len(expected), "not every sequence NEGATE clause was executed")
+    print(f"sequence production coverage ok: negate={len(covered)}")
 
 
 def main() -> None:
@@ -936,6 +1293,7 @@ def main() -> None:
     validate_constraint_semantics()
     validate_sanitized_constraint_violations()
     validate_corrected_semantics()
+    validate_sequence_production_coverage()
     print("offline validation passed")
 
 

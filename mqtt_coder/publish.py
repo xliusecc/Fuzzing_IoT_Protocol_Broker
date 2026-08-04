@@ -113,6 +113,15 @@ class PublishVariableHeader(Packet):
 
         if protocol_version == 5:
             self.payload.append(self.properties.toString())
+
+        order = packet_parameters.get("Variable_Header_Order")
+        if fuzz_mode == "state_fuzz" and isinstance(order, (list, tuple)):
+            fields = {
+                "Topic": self.topic_name,
+                "Packet_Identifier": self.packet_id if qos > 0 else None,
+                "Properties": self.properties.toString() if protocol_version == 5 else None,
+            }
+            self.payload = [fields[name] for name in order if fields.get(name) is not None]
     
 
 class Publish(Packet):

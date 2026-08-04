@@ -149,6 +149,12 @@ class MQSpecFuzzer:
         # self.parameter_constraint = Parameter_Operator().load_parameter_constraint(config["parameter_constraints_json_path"])
         self.sequence_constraint_dict = {}
         self.load_sequence_constraint("./sequence_constraint.json")
+        with open("./parameter_constraint.json", "r") as parameter_file:
+            self.server_parameter_oracles = [
+                {**rule, "_RuleId": index}
+                for index, rule in enumerate(json.load(parameter_file), 1)
+                if rule.get("Role") == "SERVER_ORACLE"
+            ]
 
         self.packet_identifier_list = []
         self.client_id_list = []
@@ -159,6 +165,7 @@ class MQSpecFuzzer:
         self.current_sequence_repr = []
         self.current_trigger_tokens = []
         self.last_network_error = None
+        self.last_network_closed_after_response = False
         self.allow_existing_broker = allow_existing_broker
         if self.run_dir is not None:
             os.makedirs(self.run_dir, exist_ok=True)
@@ -192,6 +199,10 @@ class MQSpecFuzzer:
             "Pkt_Parameter_Dict": {},
             "Packet_History": {},
             "In_Flight_Packet_Identifiers": set(),
+            "Completed_QoS2_Packet_Identifiers": set(),
+            "New_Process_Packet_Identifiers": set(),
+            "Unacknowledged_PUBLISH_Identifiers": set(),
+            "Unacknowledged_PUBREL_Identifiers": set(),
             "Assigned_Client_Identifiers": set(),
             "SUT_Capabilities": {
                 "Maximum_Will_Qos": config.get("sut-info", {}).get(
@@ -337,6 +348,41 @@ class MQSpecFuzzer:
             return True
         return False
 
+    def response_satisfies_action(self, response_code, response_constraint):
+        packet_info = response_constraint.get("PacketInfo", {}) \
+            if isinstance(response_constraint, dict) else {}
+        if not isinstance(packet_info, dict):
+            return None
+        if packet_info.get("Action") != "CCASP":
+            return None
+        closed_errors = {
+            "ConnectionClosed", "ConnectionResetError", "BrokenPipeError",
+            "ConnectionAbortedError",
+        }
+        return (
+            response_code == -1 and self.last_network_error in closed_errors
+        ) or self.last_network_closed_after_response
+
+    def fatal_server_packet_close_oracle(self, response_code, response_hex):
+        if not response_hex:
+            return None
+        decoder = MQTT_Decoder(
+            "oracle", "", response_hex,
+            protocol_version=self.Socket_Var["MQTT_Version"],
+            phase_var=self.Phase_State_Var)
+        packet_name = decoder.parse_pkt_to_pkt_type()
+        packet_dict = decoder.parse_pkt_to_dict() or {}
+        if packet_name not in {"CONNACK", "DISCONNECT"}:
+            return None
+        try:
+            reason = int(str(packet_dict.get("Reason_Code")), 16)
+        except (TypeError, ValueError):
+            return None
+        if reason < 0x80:
+            return None
+        return self.response_satisfies_action(
+            response_code, {"PacketInfo": {"Action": "CCASP"}})
+
     def publish_hex_expects_response(self, packet_hex):
         """Return whether a concrete PUBLISH wire packet has QoS > 0."""
         try:
@@ -396,6 +442,10 @@ class MQSpecFuzzer:
         self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
         self.Phase_State_Var["Packet_History"] = {}
         self.Phase_State_Var["In_Flight_Packet_Identifiers"] = set()
+        self.Phase_State_Var["Completed_QoS2_Packet_Identifiers"] = set()
+        self.Phase_State_Var["New_Process_Packet_Identifiers"] = set()
+        self.Phase_State_Var["Unacknowledged_PUBLISH_Identifiers"] = set()
+        self.Phase_State_Var["Unacknowledged_PUBREL_Identifiers"] = set()
         for matched_dict in pkt_and_response_list:
             QoS = list(matched_dict.keys())[0]
             pair_list = matched_dict[QoS]
@@ -482,6 +532,10 @@ class MQSpecFuzzer:
         self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
         self.Phase_State_Var["Packet_History"] = {}
         self.Phase_State_Var["In_Flight_Packet_Identifiers"] = set()
+        self.Phase_State_Var["Completed_QoS2_Packet_Identifiers"] = set()
+        self.Phase_State_Var["New_Process_Packet_Identifiers"] = set()
+        self.Phase_State_Var["Unacknowledged_PUBLISH_Identifiers"] = set()
+        self.Phase_State_Var["Unacknowledged_PUBREL_Identifiers"] = set()
 
         phase_list = self.generate_interaction_sequence()
         self.current_sequence_repr = self.serialize_phase_list(phase_list)
@@ -574,6 +628,30 @@ class MQSpecFuzzer:
                     )
                     self.Fuzzing_Var.sent_packets += 1
 
+                    action_oracle = self.response_satisfies_action(
+                        response_code, response_constraint)
+                    if action_oracle is None:
+                        action_oracle = self.fatal_server_packet_close_oracle(
+                            response_code, self.Fuzzing_Var.current_response_pkt)
+                    if action_oracle is False:
+                        self.unexpected_testcase += 1
+                        self.log_event(
+                            "unexpected_action",
+                            packet=packet_name,
+                            response_constraint=response_constraint,
+                            response=self.Fuzzing_Var.current_response_pkt,
+                            network_error=self.last_network_error,
+                        )
+                    elif action_oracle is True:
+                        self.terminal_fuzzing_flag = True
+
+                    expected_action = pkt_constraint.get("PacketInfo", {}).get(
+                        "ExpectedAction", {}) if isinstance(
+                            pkt_constraint.get("PacketInfo"), dict) else {}
+                    if str(expected_action.get("Object", "")).upper() == "CLIENT" and \
+                            expected_action.get("Action") == "CCASP":
+                        self.terminal_fuzzing_flag = True
+
                     if self.parameter_mutation_space.current_mutate_var["status"] is True:
                         try:
                             parse_code = self.parameter_mutation_space.parse_response(
@@ -598,7 +676,8 @@ class MQSpecFuzzer:
                         self.terminal_fuzzing_flag = True
                         break
 
-                    if response_code == 0 and expect_response and self.Fuzzing_Var.current_response_pkt:
+                    if response_code == 0 and expect_response and \
+                            self.Fuzzing_Var.current_response_pkt:
                         try:
                             self.decoder = MQTT_Decoder(
                                 packet_name,
@@ -618,14 +697,26 @@ class MQSpecFuzzer:
                                 protocol_version=self.Socket_Var["MQTT_Version"],
                                 phase_var=self.Phase_State_Var,
                             )
-                            self.decoder.compare_packet_with_constraint(response_constraint)
-                            if self.decoder.compare_error_flag:
-                                self.seed_pool.add_testcase_to_pool(packet_name, pkt_constraint, response_constraint)
+                            if action_oracle is None:
+                                self.decoder.compare_packet_with_constraint(response_constraint)
+                                if self.decoder.compare_error_flag:
+                                    self.seed_pool.add_testcase_to_pool(
+                                        packet_name, pkt_constraint, response_constraint)
+                                    self.unexpected_testcase += 1
+                                    self.log_event(
+                                        "unexpected_response",
+                                        packet=packet_name,
+                                        response_constraint=response_constraint,
+                                        response=self.Fuzzing_Var.current_response_pkt,
+                                    )
+                            oracle_failures = self.decoder.compare_server_parameter_oracles(
+                                self.server_parameter_oracles)
+                            if oracle_failures:
                                 self.unexpected_testcase += 1
                                 self.log_event(
-                                    "unexpected_response",
+                                    "server_parameter_oracle_failed",
                                     packet=packet_name,
-                                    response_constraint=response_constraint,
+                                    failures=oracle_failures,
                                     response=self.Fuzzing_Var.current_response_pkt,
                                 )
                         except Exception as exc:
@@ -1072,7 +1163,9 @@ class MQSpecFuzzer:
                     nibble = self._derive_wire_byte(value) & 0x0f
             else:
                 nibble = self._coerce_int(value, default=0) & 0x0f
-            if packet_name in {"PUBREL", "SUBSCRIBE", "UNSUBSCRIBE", "PINGREQ"}:
+            if packet_name in {
+                    "CONNECT", "PUBREL", "SUBSCRIBE", "UNSUBSCRIBE",
+                    "PINGREQ", "DISCONNECT", "AUTH"}:
                 first_byte = int(packet_hex[:2], 16)
                 packet_hex = "{:02x}".format((first_byte & 0xf0) | nibble) + packet_hex[2:]
         if packet_name == "SUBSCRIBE" and "Subscription_Options_Reserved_Bits" in parameter_dict:
@@ -1470,7 +1563,7 @@ class MQSpecFuzzer:
             return 0
 
     def _track_outbound_packet_identifier(self, packet_name, parameter_dict):
-        if packet_name not in {"PUBLISH", "SUBSCRIBE", "UNSUBSCRIBE"}:
+        if packet_name not in {"PUBLISH", "PUBREL", "SUBSCRIBE", "UNSUBSCRIBE"}:
             return
         if packet_name == "PUBLISH" and self._qos_to_int(parameter_dict.get("Qos"), 0) <= 0:
             return
@@ -1478,6 +1571,17 @@ class MQSpecFuzzer:
         if identifier:
             self.Phase_State_Var.setdefault(
                 "In_Flight_Packet_Identifiers", set()).add(identifier)
+            if packet_name == "PUBLISH" and identifier in self.Phase_State_Var.get(
+                    "Completed_QoS2_Packet_Identifiers", set()):
+                self.Phase_State_Var.setdefault(
+                    "New_Process_Packet_Identifiers", set()).add(identifier)
+                self.Phase_State_Var["Completed_QoS2_Packet_Identifiers"].discard(identifier)
+            if packet_name == "PUBLISH":
+                self.Phase_State_Var.setdefault(
+                    "Unacknowledged_PUBLISH_Identifiers", set()).add(identifier)
+            elif packet_name == "PUBREL":
+                self.Phase_State_Var.setdefault(
+                    "Unacknowledged_PUBREL_Identifiers", set()).add(identifier)
 
     @func_set_timeout(10)
     def gain_packet(self, constraint=None, response_constraint=None, generate_mode=False):
@@ -1496,6 +1600,21 @@ class MQSpecFuzzer:
                     constraint.get("PacketInfo", {}).get("Mutation") == "NEGATE"
                     and random.random() < config["mutation-settings"]["sequence_mutation_rate"]
                 )
+                packet_info = constraint.get("PacketInfo", {})
+                packet_variants = packet_info.get("PacketVariants", []) \
+                    if isinstance(packet_info, dict) else []
+                if packet_variants:
+                    constraint = copy.deepcopy(constraint)
+                    packet_info = constraint["PacketInfo"]
+                    selected_packet = random.choice(packet_variants)
+                    packet_info["PacketName"] = selected_packet
+                    masks = packet_info.get("PacketSpecificMasks", {})
+                    if selected_packet in masks and \
+                            packet_info.get("ParameterName") == "Reserved_Bits":
+                        packet_info["Constraint"] = [
+                            packet_info.get("Constraint", ["!="])[0],
+                            copy.deepcopy(masks[selected_packet]),
+                        ]
                 if "ParameterName" not in constraint["PacketInfo"]:
                     packet_name = constraint["PacketInfo"]["PacketName"]
                     if packet_name in ["C_AUTH", "S_AUTH"]:
@@ -1648,6 +1767,10 @@ class MQSpecFuzzer:
 
             pkt = self.apply_constraint_wire_values(pkt, packet_name, parameter_dict)
             pkt = self.apply_wire_flag_mutation(pkt, packet_name)
+            repeat = constraint.get("PacketInfo", {}).get("WireRepeat", 1) \
+                if isinstance(constraint.get("PacketInfo"), dict) else 1
+            if isinstance(repeat, int) and repeat > 1:
+                pkt *= repeat
             return pkt
         else:
             if constraint is None:
@@ -1741,7 +1864,34 @@ class MQSpecFuzzer:
 
                     if current_obj == "CLIENT":
                         response_constraint = None
-                        if index + 1 < len(constraints) and constraints[index + 1].get("Object") == "SERVER":
+                        packet_info = current.get("PacketInfo", {})
+                        expected_action = packet_info.get("ExpectedAction", {}) \
+                            if isinstance(packet_info, dict) else {}
+                        if str(expected_action.get("Object", "")).upper() == "SERVER":
+                            response_constraint = {
+                                "Object": "SERVER",
+                                "Mode": "oracle",
+                                "Qos": current.get("Qos", "Any"),
+                                "PacketInfo": {"Action": expected_action.get("Action")},
+                            }
+                            index += 1
+                        elif isinstance(packet_info, dict) and \
+                                packet_info.get("Action") == "NewProcess" and \
+                                packet_info.get("PacketName") == "PUBLISH":
+                            response_constraint = {
+                                "Object": "SERVER",
+                                "Mode": "oracle",
+                                "Qos": current.get("Qos", 2),
+                                "PacketInfo": {
+                                    "PacketName": "PUBREC",
+                                    "ParameterName": "Packet_Identifier",
+                                    "Property": "Relation",
+                                    "Constraint": ["=", ["PUBLISH", "Packet_Identifier"]],
+                                    "ProcessState": "NEW",
+                                },
+                            }
+                            index += 1
+                        elif index + 1 < len(constraints) and constraints[index + 1].get("Object") == "SERVER":
                             response_constraint = constraints[index + 1]
                             index += 2
                         else:
@@ -1769,6 +1919,7 @@ class MQSpecFuzzer:
           1  connection refused / broker not reachable
         """
         self.last_network_error = None
+        self.last_network_closed_after_response = False
         self.Fuzzing_Var.current_response_pkt = ""
         time.sleep(sleep_time)
         try:
@@ -1828,12 +1979,16 @@ class MQSpecFuzzer:
             while True:
                 ready = select.select([sock], [], [], 0)[0]
                 if not ready and chunks:
-                    break
+                    ready = select.select(
+                        [sock], [], [], min(0.02, max(0.0, delay_time)))[0]
+                    if not ready:
+                        break
                 if not ready:
                     ready = [sock]
                 recv = sock.recv(4096)
                 if not recv:
                     if chunks:
+                        self.last_network_closed_after_response = True
                         break
                     self.last_network_error = "ConnectionClosed"
                     self.Fuzzing_Var.counter["connectionreset"] += 1

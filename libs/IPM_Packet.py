@@ -1189,6 +1189,10 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 qos = spec["Sequence"][index]["Qos"]
 
                 constraint = self.extract_constraint(spec["Sequence"][index])
+                constraint["ExpectedAction"] = {
+                    "Object": spec["Sequence"][index + 1]["Object"],
+                    "Action": "CCASP",
+                }
                 state_list = self.constraint_key_to_packet_obj(from_state, to_state)
 
                 self.add_transition(state_list[0], state_list[1], qos=qos, constraint=constraint, constraint_token=constraint_token)

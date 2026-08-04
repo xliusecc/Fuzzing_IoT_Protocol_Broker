@@ -305,6 +305,15 @@
                         "ParameterName": "Topic",
                         "Property": "Encoding",
                         "Constraint": "UTF-8"
+                    },
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Variable_Header_Order",
+                        "Property": "Order",
+                        "Constraint": [
+                            "=",
+                            ["Topic", "Packet_Identifier", "Properties"]
+                        ]
                     }
                 ]
             }
@@ -341,7 +350,8 @@
                                 "CONNACK",
                                 "Maximum_Packet_Size"
                             ]
-                        ]
+                        ],
+                        "OmissionCandidates": ["Reason_String", "User_Property"]
                     }
                 ],
                 "Pre-Condition": []
@@ -382,7 +392,8 @@
                                 "CONNACK",
                                 "Maximum_Packet_Size"
                             ]
-                        ]
+                        ],
+                        "OmissionCandidates": ["Reason_String", "User_Property"]
                     }
                 ],
                 "Pre-Condition": []
@@ -405,7 +416,8 @@
                                 "CONNACK",
                                 "Maximum_Packet_Size"
                             ]
-                        ]
+                        ],
+                        "OmissionCandidates": ["Reason_String", "User_Property"]
                     }
                 ]
             }
@@ -622,6 +634,7 @@
     },
     {
         "RAW": "Byte 1 is the 'Connect Acknowledge Flags'. Bits 7-1 are reserved and MUST be set to 0.",
+        "Role": "SERVER_ORACLE",
         "Parameter": [
             {
                 "Pre-Condition": [],
@@ -649,9 +662,9 @@
                 "Pre-Condition": [
                     {
                         "PacketName": "PUBLISH",
-                        "ParameterName": "Retransmission",
+                        "ParameterName": "Packet_Identifier",
                         "Property": "Status",
-                        "Constraint": "SET"
+                        "Constraint": "RETRANSMISSION"
                     }
                 ],
                 "Specification": [
@@ -841,6 +854,7 @@
     },
     {
         "RAW": "The Client or Server sending the PUBACK packet MUST use one of the PUBACK Reason Codes.",
+        "Role": "SERVER_ORACLE",
         "Parameter": [
             {
                 "Pre-Condition": [
@@ -867,6 +881,7 @@
     },
     {
         "RAW": "The Client or Server sending the PUBREC packet MUST use one of the PUBREC Reason Codes.",
+        "Role": "SERVER_ORACLE",
         "Parameter": [
             {
                 "Pre-Condition": [
@@ -919,6 +934,7 @@
     },
     {
         "RAW": "The Client or Server sending the PUBCOMP packets MUST use one of the PUBCOMP Reason Codes.",
+        "Role": "SERVER_ORACLE",
         "Parameter": [
             {
                 "Pre-Condition": [
@@ -1767,6 +1783,7 @@
     },
     {
         "RAW": "If a Server sends a CONNACK packet containing a non-zero Reason Code it MUST set Session Present to 0.",
+        "Role": "SERVER_ORACLE",
         "Parameter": [
             {
                 "Pre-Condition": [
@@ -1796,6 +1813,7 @@
     },
     {
         "RAW": "The Server sending the CONNACK packet MUST use one of the Connect Reason Code values.",
+        "Role": "SERVER_ORACLE",
         "Parameter": [
             {
                 "Pre-Condition": [

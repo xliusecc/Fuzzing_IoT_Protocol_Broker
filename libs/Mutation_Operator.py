@@ -395,6 +395,10 @@ class Mutation_Space:
                 print(f"    {parameter_name}: {parameter_energy}")
 
 
+class ConstraintStateUnavailable(ValueError):
+    """A stateful constraint cannot be materialized from the current history."""
+
+
 class Mutation_Operator:
     def __init__(self):
         pass
@@ -581,6 +585,18 @@ class Mutation_Operator:
                 in_flight = getattr(self, "phase_var", {}).get(
                     "In_Flight_Packet_Identifiers", set())
                 return present and identifier not in [None, 0, ""] and identifier not in in_flight
+            if constraint_value == "RETRANSMISSION":
+                identifier = self._encoded_integer(value)
+                in_flight = set(getattr(self, "phase_var", {}).get(
+                    "In_Flight_Packet_Identifiers", set()))
+                history = getattr(self, "phase_var", {}).get(
+                    "Packet_History", {}).get("PUBLISH", [])
+                historical = {
+                    self._encoded_integer(packet.get("Packet_Identifier"))
+                    for packet in history if isinstance(packet, dict)
+                }
+                return present and identifier not in [None, 0, ""] \
+                    and identifier in in_flight and identifier in historical
             if constraint_value == "Unacknowledged":
                 identifier = self._encoded_integer(value)
                 in_flight = getattr(self, "phase_var", {}).get(
@@ -709,9 +725,9 @@ class Mutation_Operator:
                     reused = sorted(identifier for identifier in in_flight if identifier)
                     if reused:
                         return reused[0]
-                    self.phase_var.setdefault(
-                        "In_Flight_Packet_Identifiers", set()).add(1)
-                    return 1
+                    raise ConstraintStateUnavailable(
+                        "NEW_UNUSED violation requires an identifier from a packet "
+                        "that was actually sent and remains in flight")
                 current_identifier = self._encoded_integer(current_value)
                 if current_identifier not in [None, 0, ""] and current_identifier not in in_flight:
                     return current_value
@@ -719,6 +735,20 @@ class Mutation_Operator:
                     if identifier not in in_flight:
                         return identifier
                 raise ValueError("No unused MQTT Packet Identifier remains")
+            if expected == "RETRANSMISSION":
+                in_flight = set(getattr(self, "phase_var", {}).get(
+                    "In_Flight_Packet_Identifiers", set()))
+                history = getattr(self, "phase_var", {}).get(
+                    "Packet_History", {}).get("PUBLISH", [])
+                for packet in reversed(history):
+                    if not isinstance(packet, dict):
+                        continue
+                    candidate = packet.get("Packet_Identifier")
+                    identifier = self._encoded_integer(candidate)
+                    if identifier and identifier in in_flight:
+                        return copy.deepcopy(candidate)
+                raise ConstraintStateUnavailable(
+                    "RETRANSMISSION requires a previously sent, unacknowledged PUBLISH")
             if expected == "Unacknowledged":
                 return self.generate_binary_payload(2) if violate else current_value
             if expected == "NEW_UNIQUE":
@@ -1122,6 +1152,9 @@ class Sequence_Operator(Mutation_Operator):
             if identifier:
                 self.phase_var.setdefault(
                     "In_Flight_Packet_Identifiers", set()).add(identifier)
+                state_name = "Unacknowledged_{}_Identifiers".format(
+                    info.get("PacketName", "PACKET"))
+                self.phase_var.setdefault(state_name, set()).add(identifier)
         else:
             value = self.generate_constraint_value(
                 property_name, operator, expected, current_value=current,
@@ -1158,6 +1191,29 @@ class Sequence_Operator(Mutation_Operator):
                 value[-1] = "02" if str(value[-1]).lower() != "02" else "03"
             else:
                 value = ["00", "02"]
+        elif property_name == "Relation" and operator == "=":
+            relation_packet = info.get("Constraint", [None, [None]])[1][0]
+            value = None
+            if isinstance(relation_packet, str) and relation_packet.endswith("]") \
+                    and "[" in relation_packet:
+                base_name, raw_index = relation_packet[:-1].rsplit("[", 1)
+                history = self.phase_var.get("Packet_History", {}).get(base_name, [])
+                try:
+                    index = int(raw_index)
+                    alternatives = [
+                        packet.get(info["Constraint"][1][1])
+                        for other_index, packet in enumerate(history)
+                        if other_index != index and isinstance(packet, dict)
+                    ]
+                    alternatives = [item for item in alternatives if item not in [None, ""]]
+                    if alternatives:
+                        value = copy.deepcopy(alternatives[0])
+                except (TypeError, ValueError):
+                    pass
+            if value is None:
+                value = self.generate_constraint_value(
+                    property_name, operator, expected, current_value=current,
+                    violate=True, present=parameter in packet_data)
         else:
             value = self.generate_constraint_value(
                 property_name, operator, expected, current_value=current,
@@ -1470,11 +1526,36 @@ class Parameter_Operator(Mutation_Operator):
             value = self._string_with_length(target_length - len(value), separator) + value
         packet_data[parameter] = value[:target_length]
 
+    def _stateful_clause_available(self, rule, specification):
+        in_flight = set(self.phase_var.get("In_Flight_Packet_Identifiers", set()))
+        if specification.get("Property") == "Status" and \
+                specification.get("Constraint") == "NEW_UNUSED" and not in_flight:
+            return False
+        for precondition in rule.get("Pre-Condition", []):
+            if precondition.get("Property") == "Status" and \
+                    precondition.get("Constraint") == "RETRANSMISSION":
+                history = self.phase_var.get("Packet_History", {}).get("PUBLISH", [])
+                if not any(
+                    self._encoded_integer(packet.get("Packet_Identifier")) in in_flight
+                    for packet in history if isinstance(packet, dict)
+                ):
+                    return False
+        return True
+
     def mutate_from_constraint(self, packet_name, test_case_template, constraint=None,
                                specification=None, boundary_offset=None):
         """Satisfy preconditions and violate one clause from a spec rule."""
         if constraint is None:
-            constraint = random.choice(self.parameter_constraint[packet_name])
+            available = [
+                (rule, candidate)
+                for rule in self.parameter_constraint[packet_name]
+                for candidate in rule.get("Specification", [])
+                if self._stateful_clause_available(rule, candidate)
+            ]
+            if not available:
+                raise ConstraintStateUnavailable(
+                    "No parameter constraint is applicable to the current protocol state")
+            constraint, specification = random.choice(available)
 
         for precondition in constraint.get("Pre-Condition", []):
             self.replace_compliance_data_to_templeate(precondition, test_case_template)
@@ -1482,7 +1563,20 @@ class Parameter_Operator(Mutation_Operator):
         candidates = constraint.get("Specification", [])
         if not candidates:
             raise ValueError("Constraint has no Specification: {}".format(constraint))
-        selected = specification if specification is not None else random.choice(candidates)
+        if specification is None:
+            available = [
+                candidate for candidate in candidates
+                if self._stateful_clause_available(constraint, candidate)
+            ]
+            if not available:
+                raise ConstraintStateUnavailable(
+                    "Constraint requires packet history that is not currently available")
+            selected = random.choice(available)
+        else:
+            selected = specification
+            if not self._stateful_clause_available(constraint, selected):
+                raise ConstraintStateUnavailable(
+                    "Selected constraint requires packet history that is not currently available")
         declared_length = None
         if selected.get("Property") == "Length":
             parameter = selected["ParameterName"]
@@ -1677,6 +1771,14 @@ class Parameter_Operator(Mutation_Operator):
             first_index, second_index = order.index(first), order.index(second)
             order[first_index], order[second_index] = order[second_index], order[first_index]
             packet_data[storage_name] = order
+            return packet_data
+        if parameter_name == "Variable_Header_Order" and constraint_property == "Order":
+            packet_data["Qos"] = max(1, self._encoded_integer(packet_data.get("Qos")) or 0)
+            if packet_data.get("Packet_Identifier") is None:
+                packet_data["Packet_Identifier"] = ["00", "01"]
+            packet_data[storage_name] = self.generate_constraint_value(
+                "Order", constraint_operator, constraint_value,
+                current_value=current_value, violate=True)
             return packet_data
         if parameter_name == "Packet_Length" and constraint_property == "Relation":
             relation_value = self._relation_value(

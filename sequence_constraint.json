@@ -303,6 +303,7 @@
                 "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "CONNECT",
+                    "WireRepeat": 2,
                     "ParameterName": "ALL",
                     "Property": "Status",
                     "Constraint": "SET"
@@ -314,6 +315,7 @@
                 "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "CONNECT",
+                    "WireRepeat": 2,
                     "ParameterName": "ALL",
                     "Property": "Status",
                     "Constraint": "SET"
@@ -624,6 +626,24 @@
                 "Object": "Client",
                 "PacketInfo": {
                     "PacketName": "PINGREQ",
+                    "PacketVariants": [
+                        "CONNECT",
+                        "PUBREL",
+                        "SUBSCRIBE",
+                        "UNSUBSCRIBE",
+                        "PINGREQ",
+                        "DISCONNECT",
+                        "AUTH"
+                    ],
+                    "PacketSpecificMasks": {
+                        "CONNECT": [0, 0, 0, 0],
+                        "PUBREL": [0, 0, 1, 0],
+                        "SUBSCRIBE": [0, 0, 1, 0],
+                        "UNSUBSCRIBE": [0, 0, 1, 0],
+                        "PINGREQ": [0, 0, 0, 0],
+                        "DISCONNECT": [0, 0, 0, 0],
+                        "AUTH": [0, 0, 0, 0]
+                    },
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
                     "Constraint": [

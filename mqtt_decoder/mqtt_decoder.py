@@ -341,6 +341,12 @@ class MQTT_Decoder:
         if parameter == "Packet_Length":
             value = len(self.payload) // 2
             present = True
+        elif parameter == "Session_Present" and "Acknowledgement_Flags" in packet_dict:
+            value = int(str(packet_dict["Acknowledgement_Flags"]), 16) & 1
+            present = True
+        elif parameter == "ReturnCode" and "Reason_Code" in packet_dict:
+            value = packet_dict["Reason_Code"]
+            present = value not in [None, ""]
         else:
             value = packet_dict.get(parameter)
             present = parameter in packet_dict and value not in [None, ""]
@@ -372,6 +378,46 @@ class MQTT_Decoder:
         if property_name in {"Length", "Length-Relation"}:
             return self.check_length(operator, value, expected)
         return self.check_relation(operator, value, expected)
+
+    def compare_server_parameter_oracles(self, parameter_rules):
+        """Evaluate all applicable SERVER_ORACLE rules for the decoded packet."""
+        packet_dict = self.parse_pkt_to_dict()
+        packetname = self.parse_pkt_to_pkt_type()
+        if packet_dict is None or packetname is None:
+            self.compare_fail_flag = True
+            return []
+        failures = []
+        for rule_index, rule in enumerate(parameter_rules, 1):
+            if rule.get("Role") != "SERVER_ORACLE":
+                continue
+            for group_index, group in enumerate(rule.get("Parameter", []), 1):
+                specifications = [
+                    item for item in group.get("Specification", [])
+                    if item.get("PacketName") in {packetname, "ALL"}
+                ]
+                if not specifications:
+                    continue
+                preconditions = [
+                    item for item in group.get("Pre-Condition", [])
+                    if item.get("PacketName") in {packetname, "ALL"}
+                ]
+                if not all(self.packet_dict_satisfies_constraint(
+                        {**item, "PacketName": packetname}, packet_dict, packetname)
+                           for item in preconditions):
+                    continue
+                for specification in specifications:
+                    normalized = {**specification, "PacketName": packetname}
+                    if not self.packet_dict_satisfies_constraint(
+                            normalized, packet_dict, packetname):
+                        failures.append({
+                            "rule": rule.get("_RuleId", rule_index),
+                            "group": group_index,
+                            "packet": packetname,
+                            "constraint": specification,
+                        })
+        if failures:
+            self.compare_error_flag = True
+        return failures
 
     def compare_packet_with_constraint(self, constraint_dict):
         if constraint_dict is None:
@@ -456,8 +502,27 @@ class MQTT_Decoder:
                     identifier = int(identifier)
                 self.phase_var.setdefault(
                     "In_Flight_Packet_Identifiers", set()).discard(identifier)
+                if packetname == "PUBCOMP":
+                    self.phase_var.setdefault(
+                        "Completed_QoS2_Packet_Identifiers", set()).add(identifier)
             except (TypeError, ValueError):
                 pass
+        if packetname in {"PUBACK", "PUBREC", "PUBCOMP"}:
+            identifier = packet_dict.get("Packet_Identifier")
+            try:
+                if isinstance(identifier, (list, tuple)):
+                    identifier = int("".join(str(part) for part in identifier), 16)
+                else:
+                    identifier = int(str(identifier), 16)
+            except (TypeError, ValueError):
+                identifier = None
+            if identifier:
+                if packetname in {"PUBACK", "PUBREC"}:
+                    self.phase_var.setdefault(
+                        "Unacknowledged_PUBLISH_Identifiers", set()).discard(identifier)
+                if packetname == "PUBCOMP":
+                    self.phase_var.setdefault(
+                        "Unacknowledged_PUBREL_Identifiers", set()).discard(identifier)
 
         if "ParameterName" not in constraint_dict["PacketInfo"]:
             if packetname == constraint_dict["PacketInfo"]:
@@ -494,6 +559,11 @@ class MQTT_Decoder:
 
         if constraint_parameter == "Packet_Length":
             packet_value = len(self.payload) // 2
+        elif constraint_parameter == "Session_Present" and \
+                "Acknowledgement_Flags" in packet_dict:
+            packet_value = int(str(packet_dict["Acknowledgement_Flags"]), 16) & 1
+        elif constraint_parameter == "ReturnCode" and "Reason_Code" in packet_dict:
+            packet_value = packet_dict["Reason_Code"]
         elif constraint_parameter in packet_dict:
             packet_value = packet_dict[constraint_parameter]
         else:
@@ -536,6 +606,25 @@ class MQTT_Decoder:
                         additional, packet_dict, packetname):
                     self.compare_error_flag = True
                     break
+        if not self.compare_error_flag and \
+                constraint_dict["PacketInfo"].get("ProcessState") == "NEW":
+            identifier = packet_dict.get("Packet_Identifier")
+            try:
+                if isinstance(identifier, (list, tuple)):
+                    identifier = int("".join(str(part) for part in identifier), 16)
+                elif isinstance(identifier, str):
+                    identifier = int(identifier, 16)
+                else:
+                    identifier = int(identifier)
+            except (TypeError, ValueError):
+                self.compare_error_flag = True
+            else:
+                new_process = self.phase_var.get(
+                    "New_Process_Packet_Identifiers", set())
+                if identifier not in new_process:
+                    self.compare_error_flag = True
+                else:
+                    new_process.discard(identifier)
 
     def check_length(self, operator, packet_value, constraint_value):
         if operator == "<":
@@ -567,6 +656,8 @@ class MQTT_Decoder:
                     return value
             if isinstance(value, str):
                 try:
+                    if value.lower().startswith("0x"):
+                        return int(value, 16)
                     return int(value, 16) if all(c in "0123456789abcdefABCDEF" for c in value) else int(value)
                 except Exception:
                     return value
