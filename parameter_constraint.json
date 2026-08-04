@@ -29,11 +29,45 @@
         "RAW": "If there are no properties, this MUST be indicated by including a Property Length of zero.",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "ALL",
                         "ParameterName": "Properties",
+                        "Property": "Length",
+                        "Constraint": [
+                            "=",
+                            0
+                        ]
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "ALL",
+                        "ParameterName": "Property_Length",
+                        "Property": "Value",
+                        "Constraint": [
+                            "=",
+                            0
+                        ]
+                    }
+                ]
+            },
+            {
+                "Pre-Condition": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillProperties",
+                        "Property": "Length",
+                        "Constraint": [
+                            "=",
+                            0
+                        ]
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillProperty_Length",
                         "Property": "Value",
                         "Constraint": [
                             "=",
@@ -194,9 +228,19 @@
                 "Specification": [
                     {
                         "PacketName": "CONNECT",
-                        "ParameterName": "ALL",
-                        "Property": "Encoding",
-                        "Constraint": "UTF-8"
+                        "ParameterName": "Payload_Order",
+                        "Property": "Order",
+                        "Constraint": [
+                            "=",
+                            [
+                                "ClientId",
+                                "WillProperties",
+                                "WillTopic",
+                                "WillPayload",
+                                "Username",
+                                "Password"
+                            ]
+                        ]
                     }
                 ]
             }
@@ -289,10 +333,10 @@
                 "Specification": [
                     {
                         "PacketName": "PUBREL",
-                        "ParameterName": "Properties",
-                        "Property": "Length-Relation",
+                        "ParameterName": "Packet_Length",
+                        "Property": "Relation",
                         "Constraint": [
-                            "<",
+                            "<=",
                             [
                                 "CONNACK",
                                 "Maximum_Packet_Size"
@@ -330,10 +374,10 @@
                 "Specification": [
                     {
                         "PacketName": "DISCONNECT",
-                        "ParameterName": "Properties",
-                        "Property": "Length-Relation",
+                        "ParameterName": "Packet_Length",
+                        "Property": "Relation",
                         "Constraint": [
-                            "<",
+                            "<=",
                             [
                                 "CONNACK",
                                 "Maximum_Packet_Size"
@@ -353,10 +397,10 @@
                 "Specification": [
                     {
                         "PacketName": "AUTH",
-                        "ParameterName": "Properties",
-                        "Property": "Length-Relation",
+                        "ParameterName": "Packet_Length",
+                        "Property": "Relation",
                         "Constraint": [
-                            "<",
+                            "<=",
                             [
                                 "CONNACK",
                                 "Maximum_Packet_Size"
@@ -514,6 +558,7 @@
     },
     {
         "RAW": "The Server MUST allow ClientID's which are between 1 and 23 UTF-8 encoded bytes in length, and that contain only the characters '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.",
+        "Role": "SERVER_CAPABILITY",
         "Parameter": [
             {
                 "Pre-Condition": [],
@@ -553,7 +598,17 @@
         "RAW": "The Will Topic MUST be a UTF-8 Encoded String.",
         "Parameter": [
             {
-                "Pre-Condition": [],
+                "Pre-Condition": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillFlag",
+                        "Property": "Value",
+                        "Constraint": [
+                            "=",
+                            1
+                        ]
+                    }
+                ],
                 "Specification": [
                     {
                         "PacketName": "CONNECT",
@@ -594,7 +649,7 @@
                 "Pre-Condition": [
                     {
                         "PacketName": "PUBLISH",
-                        "ParameterName": "Dup",
+                        "ParameterName": "Retransmission",
                         "Property": "Status",
                         "Constraint": "SET"
                     }
@@ -687,7 +742,14 @@
         "RAW": "A sender MUST NOT send a PUBLISH packet containing a Topic Alias which has the value 0.",
         "Parameter": [
             {
-                "Pre-Condition": [],
+                "Pre-Condition": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Topic_Alias",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    }
+                ],
                 "Specification": [
                     {
                         "PacketName": "PUBLISH",
@@ -706,7 +768,14 @@
         "RAW": "The Response Topic MUST be a UTF-8 Encoded String.",
         "Parameter": [
             {
-                "Pre-Condition": [],
+                "Pre-Condition": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Response_Topic",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    }
+                ],
                 "Specification": [
                     {
                         "PacketName": "PUBLISH",
@@ -722,7 +791,14 @@
         "RAW": "The Response Topic MUST NOT contain wildcard characters.",
         "Parameter": [
             {
-                "Pre-Condition": [],
+                "Pre-Condition": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Response_Topic",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    }
+                ],
                 "Specification": [
                     {
                         "PacketName": "PUBLISH",
@@ -744,7 +820,14 @@
         "RAW": "The Content Type MUST be a UTF-8 Encoded String.",
         "Parameter": [
             {
-                "Pre-Condition": [],
+                "Pre-Condition": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Content_Type",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    }
+                ],
                 "Specification": [
                     {
                         "PacketName": "PUBLISH",
@@ -760,13 +843,23 @@
         "RAW": "The Client or Server sending the PUBACK packet MUST use one of the PUBACK Reason Codes.",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "PUBACK",
                         "ParameterName": "Reason_Code",
                         "Property": "Status",
                         "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "PUBACK",
+                        "ParameterName": "Reason_Code",
+                        "Property": "Value",
+                        "Constraint": [
+                            "in",
+                            ["0x00", "0x10", "0x80", "0x83", "0x87", "0x90", "0x91", "0x97", "0x99"]
+                        ]
                     }
                 ]
             }
@@ -776,13 +869,23 @@
         "RAW": "The Client or Server sending the PUBREC packet MUST use one of the PUBREC Reason Codes.",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "PUBREC",
                         "ParameterName": "Reason_Code",
                         "Property": "Status",
                         "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "PUBREC",
+                        "ParameterName": "Reason_Code",
+                        "Property": "Value",
+                        "Constraint": [
+                            "in",
+                            ["0x00", "0x10", "0x80", "0x83", "0x87", "0x90", "0x91", "0x97", "0x99"]
+                        ]
                     }
                 ]
             }
@@ -792,13 +895,23 @@
         "RAW": "The Client or Server sending the PUBREL packet MUST use one of the PUBREL Reason Codes.",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "PUBREL",
                         "ParameterName": "Reason_Code",
                         "Property": "Status",
                         "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "PUBREL",
+                        "ParameterName": "Reason_Code",
+                        "Property": "Value",
+                        "Constraint": [
+                            "in",
+                            ["0x00", "0x92"]
+                        ]
                     }
                 ]
             }
@@ -808,13 +921,23 @@
         "RAW": "The Client or Server sending the PUBCOMP packets MUST use one of the PUBCOMP Reason Codes.",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "PUBCOMP",
                         "ParameterName": "Reason_Code",
                         "Property": "Status",
                         "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "PUBCOMP",
+                        "ParameterName": "Reason_Code",
+                        "Property": "Value",
+                        "Constraint": [
+                            "in",
+                            ["0x00", "0x92"]
+                        ]
                     }
                 ]
             }
@@ -850,14 +973,12 @@
                 "Specification": [
                     {
                         "PacketName": "SUBSCRIBE",
-                        "ParameterName": "Reserved_Bits",
+                        "ParameterName": "Subscription_Options_Reserved_Bits",
                         "Property": "Value",
                         "Constraint": [
                             "=",
                             [
                                 0,
-                                0,
-                                1,
                                 0
                             ]
                         ]
@@ -886,13 +1007,29 @@
         "RAW": "The Client or Server sending the DISCONNECT packet MUST use one of the DISCONNECT Reason Codes.",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "DISCONNECT",
                         "ParameterName": "Reason_Code",
                         "Property": "Status",
                         "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "DISCONNECT",
+                        "ParameterName": "Reason_Code",
+                        "Property": "Value",
+                        "Constraint": [
+                            "in",
+                            [
+                                "0x00", "0x04", "0x80", "0x81", "0x82", "0x83", "0x87",
+                                "0x89", "0x8b", "0x8d", "0x8e", "0x8f", "0x90", "0x93",
+                                "0x94", "0x95", "0x96", "0x97", "0x98", "0x99", "0x9a",
+                                "0x9b", "0x9c", "0x9d", "0x9e", "0x9f", "0xa0", "0xa1",
+                                "0xa2"
+                            ]
+                        ]
                     }
                 ]
             }
@@ -902,13 +1039,23 @@
         "RAW": "The sender of the AUTH Packet MUST use one of the Authenticate Reason Codes.",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "AUTH",
                         "ParameterName": "Reason_Code",
                         "Property": "Status",
                         "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "AUTH",
+                        "ParameterName": "Reason_Code",
+                        "Property": "Value",
+                        "Constraint": [
+                            "in",
+                            ["0x00", "0x18", "0x19"]
+                        ]
                     }
                 ]
             }
@@ -930,6 +1077,12 @@
                     }
                 ],
                 "Specification": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Packet_Identifier",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    },
                     {
                         "PacketName": "PUBLISH",
                         "ParameterName": "Dup",
@@ -959,6 +1112,12 @@
                     }
                 ],
                 "Specification": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Packet_Identifier",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    },
                     {
                         "PacketName": "PUBLISH",
                         "ParameterName": "Dup",
@@ -1056,6 +1215,15 @@
                             "multi_wildcard_valid",
                             "#"
                         ]
+                    },
+                    {
+                        "PacketName": "UNSUBSCRIBE",
+                        "ParameterName": "Topic",
+                        "Property": "Value",
+                        "Constraint": [
+                            "multi_wildcard_valid",
+                            "#"
+                        ]
                     }
                 ]
             }
@@ -1069,6 +1237,15 @@
                 "Specification": [
                     {
                         "PacketName": "SUBSCRIBE",
+                        "ParameterName": "Topic",
+                        "Property": "Value",
+                        "Constraint": [
+                            "single_wildcard_valid",
+                            "+"
+                        ]
+                    },
+                    {
+                        "PacketName": "UNSUBSCRIBE",
                         "ParameterName": "Topic",
                         "Property": "Value",
                         "Constraint": [
@@ -1124,6 +1301,51 @@
                         ]
                     }
                 ]
+            },
+            {
+                "Pre-Condition": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillFlag",
+                        "Property": "Value",
+                        "Constraint": [
+                            "=",
+                            1
+                        ]
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillTopic",
+                        "Property": "Length",
+                        "Constraint": [
+                            ">=",
+                            1
+                        ]
+                    }
+                ]
+            },
+            {
+                "Pre-Condition": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Response_Topic",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Response_Topic",
+                        "Property": "Length",
+                        "Constraint": [
+                            ">=",
+                            1
+                        ]
+                    }
+                ]
             }
         ]
     },
@@ -1138,8 +1360,10 @@
                         "ParameterName": "Topic",
                         "Property": "Value",
                         "Constraint": [
-                            "!=",
-                            "Null"
+                            "not contains_any",
+                            [
+                                "Null"
+                            ]
                         ]
                     }
                 ]
@@ -1152,8 +1376,10 @@
                         "ParameterName": "Topic",
                         "Property": "Value",
                         "Constraint": [
-                            "!=",
-                            "Null"
+                            "not contains_any",
+                            [
+                                "Null"
+                            ]
                         ]
                     }
                 ]
@@ -1166,8 +1392,59 @@
                         "ParameterName": "Topic",
                         "Property": "Value",
                         "Constraint": [
-                            "!=",
-                            "Null"
+                            "not contains_any",
+                            [
+                                "Null"
+                            ]
+                        ]
+                    }
+                ]
+            },
+            {
+                "Pre-Condition": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillFlag",
+                        "Property": "Value",
+                        "Constraint": [
+                            "=",
+                            1
+                        ]
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillTopic",
+                        "Property": "Value",
+                        "Constraint": [
+                            "not contains_any",
+                            [
+                                "Null"
+                            ]
+                        ]
+                    }
+                ]
+            },
+            {
+                "Pre-Condition": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Response_Topic",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Response_Topic",
+                        "Property": "Value",
+                        "Constraint": [
+                            "not contains_any",
+                            [
+                                "Null"
+                            ]
                         ]
                     }
                 ]
@@ -1218,26 +1495,57 @@
                         ]
                     }
                 ]
+            },
+            {
+                "Pre-Condition": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillFlag",
+                        "Property": "Value",
+                        "Constraint": [
+                            "=",
+                            1
+                        ]
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "CONNECT",
+                        "ParameterName": "WillTopic",
+                        "Property": "Length",
+                        "Constraint": [
+                            "<=",
+                            65535
+                        ]
+                    }
+                ]
+            },
+            {
+                "Pre-Condition": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Response_Topic",
+                        "Property": "Status",
+                        "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "PUBLISH",
+                        "ParameterName": "Response_Topic",
+                        "Property": "Length",
+                        "Constraint": [
+                            "<=",
+                            65535
+                        ]
+                    }
+                ]
             }
         ]
     },
     {
         "RAW": "A Shared Subscription's Topic Filter MUST start with $share/ and MUST contain a ShareName that is at least one character long.",
         "Parameter": [
-            {
-                "Pre-Condition": [],
-                "Specification": [
-                    {
-                        "PacketName": "SUBSCRIBE",
-                        "ParameterName": "Topic",
-                        "Property": "Value",
-                        "Constraint": [
-                            "start",
-                            "$share/"
-                        ]
-                    }
-                ]
-            },
             {
                 "Pre-Condition": [
                     {
@@ -1253,6 +1561,30 @@
                 "Specification": [
                     {
                         "PacketName": "SUBSCRIBE",
+                        "ParameterName": "Topic",
+                        "Property": "Value",
+                        "Constraint": [
+                            "shared_filter_valid",
+                            true
+                        ]
+                    }
+                ]
+            },
+            {
+                "Pre-Condition": [
+                    {
+                        "PacketName": "UNSUBSCRIBE",
+                        "ParameterName": "Topic",
+                        "Property": "Value",
+                        "Constraint": [
+                            "start",
+                            "$share/"
+                        ]
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "UNSUBSCRIBE",
                         "ParameterName": "Topic",
                         "Property": "Value",
                         "Constraint": [
@@ -1277,11 +1609,29 @@
                             "start",
                             "$share/"
                         ]
+                    },
+                    {
+                        "PacketName": "UNSUBSCRIBE",
+                        "ParameterName": "Topic",
+                        "Property": "Value",
+                        "Constraint": [
+                            "start",
+                            "$share/"
+                        ]
                     }
                 ],
                 "Specification": [
                     {
                         "PacketName": "SUBSCRIBE",
+                        "ParameterName": "Topic",
+                        "Property": "Value",
+                        "Constraint": [
+                            "shared_filter_valid",
+                            true
+                        ]
+                    },
+                    {
+                        "PacketName": "UNSUBSCRIBE",
                         "ParameterName": "Topic",
                         "Property": "Value",
                         "Constraint": [
@@ -1295,15 +1645,46 @@
     },
     {
         "RAW": "The Server sending the UNSUBACK packet MUST use one of the UNSUBSCRIBE Reason Code values for each Topic Filter received.",
+        "Role": "SERVER_ORACLE",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "UNSUBACK",
                         "ParameterName": "Reason_Code",
                         "Property": "Status",
                         "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "UNSUBACK",
+                        "ParameterName": "Reason_Code",
+                        "Property": "Length-Relation",
+                        "Constraint": [
+                            "=",
+                            [
+                                "UNSUBSCRIBE",
+                                "TopicNums"
+                            ]
+                        ]
+                    },
+                    {
+                        "PacketName": "UNSUBACK",
+                        "ParameterName": "Reason_Code",
+                        "Property": "Value",
+                        "Constraint": [
+                            "all in",
+                            [
+                                "0x00",
+                                "0x11",
+                                "0x80",
+                                "0x83",
+                                "0x87",
+                                "0x8f",
+                                "0x91"
+                            ]
+                        ]
                     }
                 ]
             }
@@ -1417,13 +1798,46 @@
         "RAW": "The Server sending the CONNACK packet MUST use one of the Connect Reason Code values.",
         "Parameter": [
             {
-                "Pre-Condition": [],
-                "Specification": [
+                "Pre-Condition": [
                     {
                         "PacketName": "CONNACK",
                         "ParameterName": "ReturnCode",
                         "Property": "Status",
                         "Constraint": "SET"
+                    }
+                ],
+                "Specification": [
+                    {
+                        "PacketName": "CONNACK",
+                        "ParameterName": "ReturnCode",
+                        "Property": "Value",
+                        "Constraint": [
+                            "in",
+                            [
+                                "0x00",
+                                "0x80",
+                                "0x81",
+                                "0x82",
+                                "0x83",
+                                "0x84",
+                                "0x85",
+                                "0x86",
+                                "0x87",
+                                "0x88",
+                                "0x89",
+                                "0x8a",
+                                "0x8c",
+                                "0x90",
+                                "0x95",
+                                "0x97",
+                                "0x99",
+                                "0x9a",
+                                "0x9b",
+                                "0x9c",
+                                "0x9d",
+                                "0x9f"
+                            ]
+                        ]
                     }
                 ]
             }

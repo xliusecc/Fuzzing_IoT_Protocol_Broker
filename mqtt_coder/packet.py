@@ -60,7 +60,11 @@ class Packet:
 
     def getAlphanumHexString(self, stringLength, userstring = None):
         if userstring is not None:
-            return ["%.2x" % ord(s) for s in userstring]
+            if isinstance(userstring, bytes):
+                encoded = userstring
+            else:
+                encoded = str(userstring).encode("utf-8", errors="surrogatepass")
+            return ["%.2x" % byte for byte in encoded]
         # if userstring is not None:
         #     return [f"{b:02x}" for b in userstring.encode("utf-8")]
         # if userstring is not None:
@@ -110,7 +114,10 @@ class Packet:
         return ["%.2x" % identifier, self.encodeTwoByteLength(string1Length), self.getAlphanumHexString(string1Length), self.encodeTwoByteLength(string2Length), self.getAlphanumHexString(string2Length)]
 
     def toEncode_String_Pair_with_Value(self, identifier, string1Length, string1value, string2Length, string2value):
-        return ["%.2x" % identifier, self.encodeTwoByteLength(string1Length), self.getAlphanumHexString(string1Length, string1value), self.encodeTwoByteLength(string2Length), self.getAlphanumHexString(string2Length, string2value)]
+        string1 = self.getAlphanumHexString(string1Length, string1value)
+        string2 = self.getAlphanumHexString(string2Length, string2value)
+        return ["%.2x" % identifier, self.encodeTwoByteLength(len(string1)), string1,
+                self.encodeTwoByteLength(len(string2)), string2]
 
     # identifier: a 1-byte integer (may be null)
     # byteLength: a 2-byte integer

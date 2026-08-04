@@ -1,6 +1,14 @@
 from mqtt_coder.packet import Packet
 import random
 
+
+def constraint_declared_property_length(packet_parameters, parameter_name="Property_Length"):
+    context = packet_parameters.get("__constraint_mutation__", {})
+    constraint = context.get("constraint", {}) if isinstance(context, dict) else {}
+    if isinstance(constraint, dict) and constraint.get("ParameterName") == parameter_name:
+        return packet_parameters.get(parameter_name, context.get("declared_length"))
+    return None
+
 class Properties(Packet):
 
     def conditionalAppend(self, whitelist, code, packet):
@@ -10,7 +18,8 @@ class Properties(Packet):
             else:
                 self.appendPayloadRandomly(packet)
 
-    def __init__(self, whitelist = None, parameter_dict = None, generate_mode = None):
+    def __init__(self, whitelist = None, parameter_dict = None, generate_mode = None,
+                 declared_length = None):
         super().__init__()
         self.generate_mode = generate_mode
         # if parameter_dict is not None:
@@ -450,4 +459,7 @@ class Properties(Packet):
             self.shared_subscription_available = self.toBinaryData(0x2a, 1, True, 1)
             self.conditionalAppend(whitelist, 0x2a, self.shared_subscription_available)
 
-        self.prependPayloadLength()
+        if declared_length is None:
+            self.prependPayloadLength()
+        else:
+            self.payload.insert(0, self.toVariableByte("%x" % max(0, int(declared_length))))

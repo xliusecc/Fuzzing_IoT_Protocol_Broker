@@ -4,7 +4,7 @@ import string
 
 from mqtt_coder.packet import Packet
 from mqtt_coder.packet import packetTest
-from mqtt_coder.properties import Properties
+from mqtt_coder.properties import Properties, constraint_declared_property_length
 
 
 def _constraint_targets(packet_parameters, parameter_name):
@@ -166,7 +166,9 @@ class ConnectVariableHeader(Packet):
         #         white_list.append(value)
         # self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16], packet_parameters, fuzz_mode)
         if fuzz_mode == 'state_fuzz':
-            self.properties = Properties(None, packet_parameters["Property"], fuzz_mode)
+            self.properties = Properties(
+                None, packet_parameters["Property"], fuzz_mode,
+                constraint_declared_property_length(packet_parameters))
         else:
             self.properties = Properties([0x11, 0x21, 0x27, 0x22, 0x19, 0x17, 0x26, 0x15, 0x16], None, fuzz_mode)
 
@@ -214,18 +216,26 @@ class ConnectPayload(Packet):
 
         # self.will_properties = Properties([0x18, 0x01, 0x02, 0x03, 0x08, 0x09, 0x26], packet_parameters, fuzz_mode)
         if fuzz_mode == 'state_fuzz':
-            self.will_properties = Properties(None, packet_parameters["WillProperty"], fuzz_mode)
+            self.will_properties = Properties(
+                None, packet_parameters["WillProperty"], fuzz_mode,
+                constraint_declared_property_length(
+                    packet_parameters, "WillProperty_Length"))
         else:
             self.will_properties = Properties([0x18, 0x01, 0x02, 0x03, 0x08, 0x09, 0x26], None, fuzz_mode)
 
         if fuzz_mode == 'state_fuzz':
+            self.will_topic = None
+            self.will_payload = None
             if "WillTopic" in packet_parameters:
                 will_topic = packet_parameters['WillTopic']
                 if will_topic is None or len(will_topic) == 0:
                     self.will_topic = None
                 else:
                     self.will_topic_length = len(will_topic)
-                    self.will_topic = self.toEncodedString(None, self.will_topic_length, will_topic)
+                    self.will_topic = self.toEncodedString(
+                        None, self.will_topic_length, will_topic,
+                        declaredLength=_constraint_declared_length(
+                            packet_parameters, "WillTopic"))
             if "WillPayload" in packet_parameters:
                 will_payload = packet_parameters['WillPayload']
                 if will_payload is None or len(will_payload) == 0:
@@ -302,26 +312,28 @@ class ConnectPayload(Packet):
         #         self.password_length = random.randint(0, 30)
         #         self.password = self.toEncodedString(None, self.password_length)
 
-        self.payload = []
-        if self.clientid is not None:
-            self.payload.append(self.clientid)
-
-        if header.flags.will_flag == 1:
-            if int(header.protocol_version[0]) == 5 and not _constraint_targets(packet_parameters, "WillProperties"):
-                self.payload.append(self.will_properties.toList())
-            if self.will_topic is not None:
-                self.payload.append(self.will_topic)
-            # self.payload.append(self.will_topic)
-            if self.will_payload is not None:
-                self.payload.append(self.will_payload)
-            
-        if self.username is not None and (
-                header.flags.username_flag == 1 or _constraint_targets(packet_parameters, "Username")):
-            self.payload.append(self.username)
-        
-        if self.password is not None and (
-                header.flags.password_flag == 1 or _constraint_targets(packet_parameters, "Password")):
-            self.payload.append(self.password)
+        fields = {
+            "ClientId": self.clientid,
+            "WillProperties": self.will_properties.toList()
+            if header.flags.will_flag == 1
+            and int(header.protocol_version[0]) == 5
+            and not _constraint_targets(packet_parameters, "WillProperties") else None,
+            "WillTopic": self.will_topic if header.flags.will_flag == 1 else None,
+            "WillPayload": self.will_payload if header.flags.will_flag == 1 else None,
+            "Username": self.username if self.username is not None and (
+                header.flags.username_flag == 1
+                or _constraint_targets(packet_parameters, "Username")) else None,
+            "Password": self.password if self.password is not None and (
+                header.flags.password_flag == 1
+                or _constraint_targets(packet_parameters, "Password")) else None,
+        }
+        canonical_order = [
+            "ClientId", "WillProperties", "WillTopic", "WillPayload",
+            "Username", "Password",
+        ]
+        requested_order = packet_parameters.get("Payload_Order", canonical_order)
+        order = requested_order if isinstance(requested_order, list) else canonical_order
+        self.payload = [fields[name] for name in order if name in fields and fields[name] is not None]
 
 class Connect(Packet):
     def __init__(self, fuzz_mode, packet_parameters, protocol_version = None):

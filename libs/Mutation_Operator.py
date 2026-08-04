@@ -462,8 +462,12 @@ class Mutation_Operator:
         except ValueError:
             return False
 
-    @staticmethod
-    def _normalize_constraint_scalar(value):
+    @classmethod
+    def _normalize_constraint_scalar(cls, value):
+        if isinstance(value, list):
+            return [cls._normalize_constraint_scalar(item) for item in value]
+        if isinstance(value, tuple):
+            return tuple(cls._normalize_constraint_scalar(item) for item in value)
         if isinstance(value, str) and value.startswith(("0x", "0X")):
             return int(value, 16)
         if value == "Null":
@@ -497,18 +501,21 @@ class Mutation_Operator:
             for name, item in value.items():
                 if name == "User_Property" and isinstance(item, dict):
                     total += sum(
-                        5 + len(str(key)) + len(str(property_value))
+                        5 + len(str(key).encode("utf-8"))
+                        + len(str(property_value).encode("utf-8"))
                         for key, property_value in item.items()
                     )
                 elif isinstance(item, dict):
                     total += 1 + cls._constraint_length(item)
                 elif isinstance(item, str):
-                    total += 3 + len(item)
+                    total += 3 + len(item.encode("utf-8"))
                 elif isinstance(item, (list, tuple, bytes, bytearray)):
                     total += 1 + len(item)
                 else:
                     total += 2
             return total
+        if isinstance(value, str):
+            return len(value.encode("utf-8"))
         try:
             return len(value)
         except TypeError:
@@ -516,7 +523,7 @@ class Mutation_Operator:
 
     @staticmethod
     def _string_with_length(length, current_value=None, character=None):
-        """Build an exact-length value while retaining structure from the seed.
+        """Build an exact UTF-8 byte-length value while retaining seed structure.
 
         Repeating the current value is important for structured fields such as
         MQTT topics: a seed containing level separators remains a deep topic at
@@ -528,8 +535,12 @@ class Mutation_Operator:
         pattern = current_value if isinstance(current_value, str) and current_value else None
         if pattern is None:
             pattern = character if isinstance(character, str) and character else "A"
-        repeats = (length + len(pattern) - 1) // len(pattern)
-        return (pattern * repeats)[:length]
+        encoded_pattern = pattern.encode("utf-8")
+        repeats = (length + len(encoded_pattern) - 1) // len(encoded_pattern)
+        raw = (encoded_pattern * repeats)[:length]
+        value = raw.decode("utf-8", errors="ignore")
+        missing = length - len(value.encode("utf-8"))
+        return value + ("A" * missing)
 
     @staticmethod
     def _is_multi_wildcard_valid(value, wildcard="#"):
@@ -566,9 +577,19 @@ class Mutation_Operator:
             if constraint_value == "UNSET":
                 return not present or value is None
             if constraint_value == "NEW_UNUSED":
-                return present and value not in [None, 0, "", ["00", "00"]]
+                identifier = self._encoded_integer(value)
+                in_flight = getattr(self, "phase_var", {}).get(
+                    "In_Flight_Packet_Identifiers", set())
+                return present and identifier not in [None, 0, ""] and identifier not in in_flight
             if constraint_value == "Unacknowledged":
-                return present and value is not None
+                identifier = self._encoded_integer(value)
+                in_flight = getattr(self, "phase_var", {}).get(
+                    "In_Flight_Packet_Identifiers", set())
+                return present and identifier in in_flight
+            if constraint_value == "NEW_UNIQUE":
+                assigned = getattr(self, "phase_var", {}).get(
+                    "Assigned_Client_Identifiers", set())
+                return present and value not in [None, ""] and value not in assigned
             if constraint_value == "ERROR":
                 return False
             return False
@@ -581,6 +602,9 @@ class Mutation_Operator:
                 return True
             except UnicodeError:
                 return False
+
+        if constraint_property == "Order":
+            return list(value or []) == list(self._normalize_constraint_scalar(constraint_value))
 
         if constraint_property in {"Length", "Length-Relation"}:
             try:
@@ -619,6 +643,9 @@ class Mutation_Operator:
                 if isinstance(expected, str) and isinstance(value, str):
                     return all(char in expected for char in value)
                 return value in expected
+            if operator == "all in":
+                return isinstance(value, (list, tuple)) and all(
+                    item in expected for item in value)
             if operator == "not in":
                 if isinstance(expected, str) and isinstance(value, str):
                     return all(char not in expected for char in value)
@@ -676,9 +703,35 @@ class Mutation_Operator:
             if expected == "UNSET":
                 return (current_value if current_value is not None else 1) if violate else None
             if expected == "NEW_UNUSED":
-                return 0 if violate else (current_value if current_value not in [None, 0, ""] else 1)
+                in_flight = set(getattr(self, "phase_var", {}).get(
+                    "In_Flight_Packet_Identifiers", set()))
+                if violate:
+                    reused = sorted(identifier for identifier in in_flight if identifier)
+                    if reused:
+                        return reused[0]
+                    self.phase_var.setdefault(
+                        "In_Flight_Packet_Identifiers", set()).add(1)
+                    return 1
+                current_identifier = self._encoded_integer(current_value)
+                if current_identifier not in [None, 0, ""] and current_identifier not in in_flight:
+                    return current_value
+                for identifier in range(1, 0x10000):
+                    if identifier not in in_flight:
+                        return identifier
+                raise ValueError("No unused MQTT Packet Identifier remains")
             if expected == "Unacknowledged":
                 return self.generate_binary_payload(2) if violate else current_value
+            if expected == "NEW_UNIQUE":
+                assigned = self.phase_var.setdefault(
+                    "Assigned_Client_Identifiers", set())
+                if violate:
+                    return sorted(assigned)[0] if assigned else "existing-client"
+                candidate = str(current_value or "assigned-client")
+                suffix = 1
+                while candidate in assigned:
+                    candidate = "assigned-client-{}".format(suffix)
+                    suffix += 1
+                return candidate
             if expected == "ERROR":
                 return self.radamsa_fuzz(str(current_value or "MQTT")) if not violate else current_value
             raise ValueError("Unsupported Status constraint: {}".format(expected))
@@ -689,6 +742,12 @@ class Mutation_Operator:
                 return base + "\x00" if "\x00" not in base else base
             base = current_value if isinstance(current_value, str) else "MQTT"
             return base.replace("\x00", "")
+
+        if constraint_property == "Order":
+            order = list(expected)
+            if violate and len(order) > 1:
+                order[0], order[1] = order[1], order[0]
+            return order
 
         if constraint_property in {"Length", "Length-Relation"}:
             boundary = int(expected)
@@ -712,7 +771,12 @@ class Mutation_Operator:
                 }
             if constraint_operator not in target_lengths:
                 raise ValueError("Unsupported length operator: {}".format(constraint_operator))
-            return self._string_with_length(target_lengths[constraint_operator], current_value)
+            target_length = target_lengths[constraint_operator]
+            if constraint_property == "Length-Relation":
+                fill = current_value[0] if isinstance(current_value, (list, tuple)) \
+                    and current_value else 0
+                return [copy.deepcopy(fill) for _ in range(target_length)]
+            return self._string_with_length(target_length, current_value)
 
         operator = constraint_operator
         if violate:
@@ -729,9 +793,22 @@ class Mutation_Operator:
             if operator == "<=":
                 return expected + 1
             if operator == "in":
+                if isinstance(expected, (list, tuple)) and expected and all(
+                        isinstance(item, int) for item in expected):
+                    candidate = 0
+                    while candidate in expected:
+                        candidate += 1
+                    return candidate
                 excluded = expected if isinstance(expected, str) else "".join(map(str, expected))
                 return self._string_with_length(max(1, len(str(current_value or ""))), "!", "!") \
                     if "!" not in excluded else "~"
+            if operator == "all in":
+                values = list(current_value) if isinstance(current_value, (list, tuple)) else [0]
+                candidate = 0
+                while candidate in expected:
+                    candidate += 1
+                values[-1] = candidate
+                return values
             if operator == "not in":
                 return expected[0] if expected else ""
             if operator == "contains_any":
@@ -765,6 +842,9 @@ class Mutation_Operator:
                 return expected
             if operator == "in":
                 return expected[0] if expected else ""
+            if operator == "all in":
+                size = len(current_value) if isinstance(current_value, (list, tuple)) else 1
+                return [copy.deepcopy(expected[0]) for _ in range(size)] if expected else []
             if operator == "not in":
                 return "!" if "!" not in expected else "~"
             if operator == "contains_any":
@@ -914,6 +994,11 @@ class Mutation_Operator:
                                 constraint_relation_packetname, constraint_relation_parametername)
                         else:
                             raise
+                    if constraint_value in [None, ""] and hasattr(
+                            self, "_get_phase_parameter_value"):
+                        constraint_value = self._get_phase_parameter_value(
+                            constraint_relation_packetname,
+                            constraint_relation_parametername)
 
                     return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
                 else:
@@ -931,6 +1016,11 @@ class Mutation_Operator:
                             constraint_relation_packetname, constraint_relation_parametername)
                     else:
                         raise
+                if constraint_value in [None, ""] and hasattr(
+                        self, "_get_phase_parameter_value"):
+                    constraint_value = self._get_phase_parameter_value(
+                        constraint_relation_packetname,
+                        constraint_relation_parametername)
 
                 return constraint_operator, constraint_value, constraint_relation_packetname, constraint_relation_parametername
 
@@ -974,6 +1064,9 @@ class Sequence_Operator(Mutation_Operator):
             return 1
         if parameter_name in ["Maximum_Qos", "Maximum_QoS"]:
             return self.phase_var.get("Qos", 0) if self.phase_var.get("Qos") in [0, 1, 2] else 1
+        if parameter_name == "Maximum_Will_Qos":
+            return self.phase_var.get("SUT_Capabilities", {}).get(
+                "Maximum_Will_Qos", 2)
         if parameter_name == "Maximum_Packet_Size":
             return 65535
         if parameter_name in ["Receive_Maximum"]:
@@ -981,6 +1074,16 @@ class Sequence_Operator(Mutation_Operator):
         return self.generate_random_num()
 
     def _get_phase_parameter_value(self, packet_name, parameter_name):
+        if isinstance(packet_name, str) and packet_name.endswith("]") and "[" in packet_name:
+            base_name, raw_index = packet_name[:-1].rsplit("[", 1)
+            try:
+                indexed_packet = self.phase_var.get(
+                    "Packet_History", {}).get(base_name, [])[int(raw_index)]
+                value = indexed_packet.get(parameter_name)
+                if value not in [None, ""]:
+                    return value
+            except (ValueError, IndexError, TypeError):
+                packet_name = base_name
         pkt_dict = self.phase_var.get("Pkt_Parameter_Dict", {})
         value = pkt_dict.get(packet_name, {}).get(parameter_name)
         if value in [None, ""] and parameter_name == "Maximum_Qos":
@@ -998,6 +1101,9 @@ class Sequence_Operator(Mutation_Operator):
         parameter = info["ParameterName"]
         if parameter == "ALL":
             packet_data["__packet_status_constraint__"] = info["Constraint"]
+            for additional in info.get("AdditionalConstraints", []):
+                self.replace_compliance_data_to_templeate(
+                    {"PacketInfo": additional}, packet_data)
             return 0
         property_name = info["Property"]
         current = packet_data.get(parameter)
@@ -1012,16 +1118,26 @@ class Sequence_Operator(Mutation_Operator):
             value = copy.deepcopy(
                 self.phase_var.get("Packet_Identifier")
                 or self._default_relation_value(info["PacketName"], parameter))
+            identifier = self._encoded_integer(value)
+            if identifier:
+                self.phase_var.setdefault(
+                    "In_Flight_Packet_Identifiers", set()).add(identifier)
         else:
             value = self.generate_constraint_value(
                 property_name, operator, expected, current_value=current,
                 violate=False, present=parameter in packet_data)
         packet_data[parameter] = value
+        for additional in info.get("AdditionalConstraints", []):
+            self.replace_compliance_data_to_templeate(
+                {"PacketInfo": additional}, packet_data)
         return 0
 
     def mutate_data_to_template(self, constraint_dict, packet_data):
         info = constraint_dict["PacketInfo"]
         parameter = info["ParameterName"]
+        for additional in info.get("AdditionalConstraints", []):
+            self.replace_compliance_data_to_templeate(
+                {"PacketInfo": additional}, packet_data)
         if parameter == "ALL":
             packet_data["__packet_status_constraint__"] = (
                 "SET" if info["Constraint"] == "ERROR" else "ERROR")
@@ -1097,8 +1213,9 @@ class Parameter_Operator(Mutation_Operator):
         name for names in PACKET_PROPERTY_SUPPORT.values() for name in names
     )
 
-    def __init__(self, config):
+    def __init__(self, config, phase_var=None):
         super().__init__()
+        self.phase_var = phase_var if phase_var is not None else {}
         self.parameter_constraint = {
             "CONNECT": [],
             "CONNACK": [],
@@ -1141,6 +1258,8 @@ class Parameter_Operator(Mutation_Operator):
         #     parameter_constraints = {}
 
         for constraint in parameter_constraints:
+            if str(constraint.get("Role", "")).startswith("SERVER_"):
+                continue
             for raw_spec in constraint["Parameter"]:
                 target_names = {
                     item["PacketName"]
@@ -1149,8 +1268,9 @@ class Parameter_Operator(Mutation_Operator):
                 expanded_names = set(self.parameter_constraint) if "ALL" in target_names else target_names
                 if any(
                     item.get("PacketName") == "ALL"
-                    and item.get("ParameterName") == "Properties"
+                    and item.get("ParameterName") in {"Properties", "Property_Length"}
                     for item in raw_spec.get("Specification", [])
+                    + raw_spec.get("Pre-Condition", [])
                 ):
                     expanded_names &= set(self.PACKET_PROPERTY_SUPPORT)
                 for packet_name in expanded_names:
@@ -1228,14 +1348,19 @@ class Parameter_Operator(Mutation_Operator):
     def _storage_parameter_name(cls, parameter_name):
         # WillProperties also needs an explicit model-side absence marker;
         # ConnectPayload uses mutation context to omit its wire field.
-        if parameter_name == "Properties":
-            return cls.COLLECTION_ALIASES[parameter_name]
-        return parameter_name
+        return cls.COLLECTION_ALIASES.get(parameter_name, parameter_name)
 
     def _property_candidates(self, packet_name, packet_data):
         supported = self.PACKET_PROPERTY_SUPPORT.get(packet_name, ())
         from_template = [name for name in supported if name in packet_data]
         return from_template or list(supported)
+
+    def _relation_value(self, packet_name, parameter_name):
+        packet_values = self.phase_var.get("Pkt_Parameter_Dict", {}).get(packet_name, {})
+        value = packet_values.get(parameter_name)
+        if value in [None, ""] and parameter_name == "Maximum_Packet_Size":
+            return 65535
+        return self._encoded_integer(value)
 
     def _nonempty_property_collection(self, packet_name, packet_data):
         candidates = self._property_candidates(packet_name, packet_data)
@@ -1442,7 +1567,7 @@ class Parameter_Operator(Mutation_Operator):
                             current_value=current, violate=False)
             return packet_data
         constraint_property = constraint["Property"]
-        if constraint_property == "Value" or constraint_property == "Length":
+        if constraint_property in {"Value", "Length", "Order"}:
             constraint_operator = constraint["Constraint"][0]
             constraint_value = constraint["Constraint"][1]
         elif constraint_property == "Status":
@@ -1462,6 +1587,10 @@ class Parameter_Operator(Mutation_Operator):
 
         storage_name = self._storage_parameter_name(parameter_name)
         current_value = packet_data.get(storage_name)
+        if parameter_name in self.COLLECTION_ALIASES and constraint_property == "Length":
+            packet_data[storage_name] = {}
+            packet_data.pop(parameter_name, None)
+            return packet_data
         if parameter_name == "Properties" and constraint_property == "Value":
             packet_data[storage_name] = {}
             packet_data.pop(parameter_name, None)
@@ -1470,7 +1599,7 @@ class Parameter_Operator(Mutation_Operator):
             packet_data[storage_name] = {}
             packet_data.pop(parameter_name, None)
             return packet_data
-        if constraint_property in {"Value", "Length"}:
+        if constraint_property in {"Value", "Length", "Order"}:
             value = self.generate_constraint_value(
                 constraint_property, constraint_operator, constraint_value,
                 current_value=current_value, violate=False,
@@ -1481,7 +1610,10 @@ class Parameter_Operator(Mutation_Operator):
                 current_value=current_value, violate=False,
                 present=parameter_name in packet_data)
         elif constraint_property in {"Relation", "Length-Relation"}:
-            relation_default = 65535 if constraint_relation_value == "Maximum_Packet_Size" else 1
+            relation_default = self._relation_value(
+                constraint_relation_parameter, constraint_relation_value)
+            if relation_default in [None, ""]:
+                relation_default = 65535 if constraint_relation_value == "Maximum_Packet_Size" else 1
             value = self.generate_constraint_value(
                 constraint_property, constraint_operator, relation_default,
                 current_value=current_value, violate=False)
@@ -1509,7 +1641,7 @@ class Parameter_Operator(Mutation_Operator):
                     current_value=packet_data.get(selected, ""), violate=True)
             return packet_data
         constraint_property = constraint["Property"]
-        if constraint_property == "Value" or constraint_property == "Length":
+        if constraint_property in {"Value", "Length", "Order"}:
             constraint_operator = constraint["Constraint"][0]
             constraint_value = constraint["Constraint"][1]
         elif constraint_property == "Status":
@@ -1526,6 +1658,36 @@ class Parameter_Operator(Mutation_Operator):
 
         storage_name = self._storage_parameter_name(parameter_name)
         current_value = packet_data.get(storage_name)
+        if parameter_name == "Payload_Order" and constraint_property == "Order":
+            order = list(self._normalize_constraint_scalar(constraint_value))
+            present = ["ClientId"] if packet_data.get("ClientId") is not None else []
+            if packet_data.get("WillFlag") in {1, "1"}:
+                present.extend(["WillProperties", "WillTopic", "WillPayload"])
+            if packet_data.get("UsernameFlag") in {1, "1"} and \
+                    packet_data.get("Username") is not None:
+                present.append("Username")
+            if packet_data.get("PasswordFlag") in {1, "1"} and \
+                    packet_data.get("Password") is not None:
+                present.append("Password")
+            if len(present) < 2:
+                packet_data["UsernameFlag"] = 1
+                packet_data["Username"] = packet_data.get("Username") or "user"
+                present.append("Username")
+            first, second = present[:2]
+            first_index, second_index = order.index(first), order.index(second)
+            order[first_index], order[second_index] = order[second_index], order[first_index]
+            packet_data[storage_name] = order
+            return packet_data
+        if parameter_name == "Packet_Length" and constraint_property == "Relation":
+            relation_value = self._relation_value(
+                constraint_relation_parameter, constraint_relation_value)
+            if relation_value in [None, ""]:
+                relation_value = 65535
+            packet_data["Property"] = self._oversized_property_collection(
+                packet_name or self.current_packet_name, packet_data,
+                int(relation_value) + 1)
+            packet_data[parameter_name] = int(relation_value) + 1
+            return packet_data
         if parameter_name == "Properties" and constraint_property == "Value":
             packet_data[storage_name] = self._nonempty_property_collection(
                 packet_name or self.current_packet_name, packet_data)
@@ -1537,7 +1699,7 @@ class Parameter_Operator(Mutation_Operator):
                 packet_name or self.current_packet_name, packet_data, relation_default)
             packet_data.pop(parameter_name, None)
             return packet_data
-        if constraint_property in {"Value", "Length"}:
+        if constraint_property in {"Value", "Length", "Order"}:
             value = self.generate_constraint_value(
                 constraint_property, constraint_operator, constraint_value,
                 current_value=current_value, violate=True,
@@ -1548,7 +1710,10 @@ class Parameter_Operator(Mutation_Operator):
                 current_value=current_value, violate=True,
                 present=parameter_name in packet_data)
         elif constraint_property in {"Relation", "Length-Relation"}:
-            relation_default = 65535 if constraint_relation_value == "Maximum_Packet_Size" else 1
+            relation_default = self._relation_value(
+                constraint_relation_parameter, constraint_relation_value)
+            if relation_default in [None, ""]:
+                relation_default = 65535 if constraint_relation_value == "Maximum_Packet_Size" else 1
             value = self.generate_constraint_value(
                 constraint_property, constraint_operator, relation_default,
                 current_value=current_value, violate=True)

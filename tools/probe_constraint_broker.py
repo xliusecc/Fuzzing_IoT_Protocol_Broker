@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send one model-derived constraint violation to an already running broker."""
+"""Send one model-derived boundary case to an already running broker."""
 
 from __future__ import annotations
 
@@ -54,12 +54,16 @@ def build_packets(boundary_offset=128):
 
     rule = next(
         item for item in operator.parameter_constraint["SUBSCRIBE"]
-        if any(operator._is_empty_collection_constraint(spec)
+        if any(spec.get("ParameterName") == "Topic"
+               and spec.get("Property") == "Length"
+               and spec.get("Constraint") == ["<=", 65535]
                for spec in item["Specification"])
     )
     specification = next(
         spec for spec in rule["Specification"]
-        if operator._is_empty_collection_constraint(spec)
+        if spec.get("ParameterName") == "Topic"
+        and spec.get("Property") == "Length"
+        and spec.get("Constraint") == ["<=", 65535]
     )
     subscribe_data = copy.deepcopy(templates["SUBSCRIBE"])
     subscribe_data.update({
@@ -70,11 +74,23 @@ def build_packets(boundary_offset=128):
         "RetainAsPublished": 0,
         "RetainHandling": 0,
         "Packet_Identifier": ["00", "01"],
+        "Subscription_Identifier": 1,
         "Property": {},
     })
-    context = operator.mutate_from_constraint(
-        "SUBSCRIBE", subscribe_data, constraint=rule,
-        specification=specification, boundary_offset=boundary_offset)
+    if boundary_offset < 0 or boundary_offset > 65534:
+        raise ValueError("boundary_offset must be between 0 and 65534")
+    maximum = specification["Constraint"][1]
+    pattern = operator._structural_pattern_for(
+        "SUBSCRIBE", "Topic", subscribe_data["Topic"])
+    subscribe_data["Topic"] = operator._string_with_length(
+        maximum - boundary_offset, pattern)
+    context = {
+        "kind": "model_boundary_probe",
+        "packet": "SUBSCRIBE",
+        "constraint": copy.deepcopy(specification),
+        "boundary_offset": boundary_offset,
+        "value": subscribe_data["Topic"],
+    }
     subscribe_data = fuzzer.sanitize_packet_parameters(
         "SUBSCRIBE", subscribe_data, mutation_context=context)
     subscribe_packet = bytes.fromhex(
@@ -121,18 +137,9 @@ def main() -> int:
 
     connect_packet, subscribe_packet, data, context = build_packets(args.boundary_offset)
     wire = inspect_subscribe_wire(subscribe_packet)
-    companions = [
-        {
-            "constraint": item["constraint"],
-            "parameter": item["parameter"],
-            "boundary_offset": item["boundary_offset"],
-            "value_length": item["value_length"],
-        }
-        for item in context.get("companions", [])
-    ]
     result = {
         "constraint": context["constraint"],
-        "companions": companions,
+        "classification": "compliant_topic_boundary_with_legal_property",
         "properties": sorted(data["Property"]),
         "property_length": wire["property_length"],
         "property_hex": wire["property_hex"],

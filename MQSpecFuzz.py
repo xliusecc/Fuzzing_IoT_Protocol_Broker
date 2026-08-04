@@ -148,6 +148,7 @@ class MQSpecFuzzer:
         self.seed_pool = Seeds_Pool()
         # self.parameter_constraint = Parameter_Operator().load_parameter_constraint(config["parameter_constraints_json_path"])
         self.sequence_constraint_dict = {}
+        self.load_sequence_constraint("./sequence_constraint.json")
 
         self.packet_identifier_list = []
         self.client_id_list = []
@@ -188,7 +189,14 @@ class MQSpecFuzzer:
         self.Phase_State_Var = {
             "Qos": None,
             "Packet_Identifier": None,
-            "Pkt_Parameter_Dict": { }
+            "Pkt_Parameter_Dict": {},
+            "Packet_History": {},
+            "In_Flight_Packet_Identifiers": set(),
+            "Assigned_Client_Identifiers": set(),
+            "SUT_Capabilities": {
+                "Maximum_Will_Qos": config.get("sut-info", {}).get(
+                    "maximum_will_qos", 2),
+            },
             # "Pkt_Parameter_List": []
         }
         self.parameter_mutation_space = Mutation_Space()
@@ -386,6 +394,8 @@ class MQSpecFuzzer:
 
         self.Socket_Var["ClientId"] = self.generate_mqtt_id("ClientId")
         self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
+        self.Phase_State_Var["Packet_History"] = {}
+        self.Phase_State_Var["In_Flight_Packet_Identifiers"] = set()
         for matched_dict in pkt_and_response_list:
             QoS = list(matched_dict.keys())[0]
             pair_list = matched_dict[QoS]
@@ -470,6 +480,8 @@ class MQSpecFuzzer:
         self.Fuzzing_Var.total_fuzzing_times += 1
         self.Fuzzing_Var.current_pkt_template = []
         self.Phase_State_Var["Pkt_Parameter_Dict"] = {}
+        self.Phase_State_Var["Packet_History"] = {}
+        self.Phase_State_Var["In_Flight_Packet_Identifiers"] = set()
 
         phase_list = self.generate_interaction_sequence()
         self.current_sequence_repr = self.serialize_phase_list(phase_list)
@@ -513,9 +525,10 @@ class MQSpecFuzzer:
                     expect_response = self.packet_expects_response(
                         packet_name, QoS, response_constraint)
 
-                    pkt = self.sequence_mutator() if packet_name == "DISCONNECT" else ""
                     try:
-                        pkt += self.gain_packet(pkt_constraint, response_constraint)
+                        pkt = self.gain_packet(pkt_constraint, response_constraint)
+                        if packet_name in {"DISCONNECT", "PUBREL"}:
+                            pkt += self.sequence_mutator(packet_name)
                         pkt_bytearray = binascii.unhexlify(pkt)
                     except FunctionTimedOut as exc:
                         self.log_event("packet_generation_timeout", packet=packet_name, error=repr(exc), constraint=pkt_constraint)
@@ -703,18 +716,18 @@ class MQSpecFuzzer:
 
         tmp_seed_list = []
         if packet_name not in ["CONNECT", "DISCONNECT", "PUBREL"]:
-            for seed_template in self.seed_pool.pool[packet_name]:
+            for seed_template in self.seed_pool.pool.get(packet_name, []):
                 # 找到列表中qos相符的种子
                 if self.is_valid_seed_entry(seed_template) and seed_template.get("Qos") == qos:
                     tmp_seed_list.append(seed_template)
         else:
             tmp_seed_list = [
-                seed_template for seed_template in self.seed_pool.pool[packet_name]
+                seed_template for seed_template in self.seed_pool.pool.get(packet_name, [])
                 if self.is_valid_seed_entry(seed_template)
             ]
 
         with open(config["mqtt_template_file"], "r") as f:
-            template = copy.deepcopy(json.load(f)[packet_name])
+            template = copy.deepcopy(json.load(f).get(packet_name, {}))
 
         if len(tmp_seed_list) == 0:
             # Some packet types (notably AUTH in the current seed file) have a
@@ -758,23 +771,28 @@ class MQSpecFuzzer:
 
         return selected_test_case
 
-    def sequence_mutator(self):
+    def sequence_mutator(self, after_packet=None):
         sequence_mutation_rate = config["mutation-settings"]["sequence_mutation_rate"]
-        # mutator = Sequence_Operator(self.Phase_State_Var)
-
-        if random.random() < sequence_mutation_rate:
-            inserted_packets_list = ["CONNECT", "PUBREC", "PUBREL", "PUBCOMP", "SUBACK", "UNSUBACK", "PINGRESP",
-                                     "CONNACK", "PUBLISH", "SUBSCRIBE", "UNSUBSCRIBE", "AUTH"]
-            packet_name = random.choice(inserted_packets_list)
-
-            return self.gain_packet({"PacketName": packet_name}, generate_mode=True)
-        else:
+        if random.random() >= sequence_mutation_rate:
             return ''
-            # self.terminal_fuzzing_flag = True
-        # if mutator.mutate_data_to_template(constraint, parameter_dict) == -1:
-        #     self.Fuzzing_Var.radamsa_fuzz_flag = True
-        # else:
-        #     mutator.replace_compliance_data_to_templeate(constraint, parameter_dict)
+        for rule in self.sequence_constraint_dict:
+            sequence = rule.get("Sequence", [])
+            for index, step in enumerate(sequence[:-1]):
+                info = step.get("PacketInfo", {})
+                following = sequence[index + 1]
+                if info.get("PacketName") != after_packet or \
+                        following.get("Action") != "StopSending":
+                    continue
+                forbidden = following.get("PacketInfo")
+                if isinstance(forbidden, dict):
+                    return self.gain_packet({
+                        "Object": "CLIENT",
+                        "Mode": "constraint",
+                        "Qos": step.get("Qos", "Any"),
+                        "PacketInfo": copy.deepcopy(forbidden),
+                    })
+                return self.gain_packet({"PacketName": "PINGREQ"}, generate_mode=True)
+        return ''
 
     def parameter_mutator(self, parameter_dict, packet_name):
         parameter_mutation_rate = config["mutation-settings"]["parameter_mutation_rate"]
@@ -784,7 +802,7 @@ class MQSpecFuzzer:
         add_fields_rate = config["mutation-settings"]["parameter_mutator_select_rate"]["add_fields"]
         # 根据概率决定是否进行参数变异
         if random.random() < parameter_mutation_rate:
-            mutator = Parameter_Operator(config)
+            mutator = Parameter_Operator(config, self.Phase_State_Var)
             if random.random() < parameter_constraint_mutation_rate:
                 self.terminal_fuzzing_flag = True
                 mutation_context = mutator.mutate_from_constraint(packet_name, parameter_dict)
@@ -1043,19 +1061,34 @@ class MQSpecFuzzer:
 
     def apply_constraint_wire_values(self, packet_hex, packet_name, parameter_dict):
         """Materialize modeled fixed-header fields that packet coders hard-code."""
-        if not isinstance(parameter_dict, dict) or "Reserved_Bits" not in parameter_dict:
+        if not isinstance(parameter_dict, dict):
             return packet_hex
-        value = parameter_dict["Reserved_Bits"]
-        if isinstance(value, (list, tuple)):
-            try:
-                nibble = int("".join(str(int(bit) & 1) for bit in value[-4:]), 2)
-            except (TypeError, ValueError):
-                nibble = self._derive_wire_byte(value) & 0x0f
-        else:
-            nibble = self._coerce_int(value, default=0) & 0x0f
-        if packet_name in {"PUBREL", "SUBSCRIBE", "UNSUBSCRIBE"}:
-            first_byte = int(packet_hex[:2], 16)
-            return "{:02x}".format((first_byte & 0xf0) | nibble) + packet_hex[2:]
+        if "Reserved_Bits" in parameter_dict:
+            value = parameter_dict["Reserved_Bits"]
+            if isinstance(value, (list, tuple)):
+                try:
+                    nibble = int("".join(str(int(bit) & 1) for bit in value[-4:]), 2)
+                except (TypeError, ValueError):
+                    nibble = self._derive_wire_byte(value) & 0x0f
+            else:
+                nibble = self._coerce_int(value, default=0) & 0x0f
+            if packet_name in {"PUBREL", "SUBSCRIBE", "UNSUBSCRIBE", "PINGREQ"}:
+                first_byte = int(packet_hex[:2], 16)
+                packet_hex = "{:02x}".format((first_byte & 0xf0) | nibble) + packet_hex[2:]
+        if packet_name == "SUBSCRIBE" and "Subscription_Options_Reserved_Bits" in parameter_dict:
+            value = parameter_dict["Subscription_Options_Reserved_Bits"]
+            if isinstance(value, (list, tuple)):
+                try:
+                    reserved = int("".join(str(int(bit) & 1) for bit in value[-2:]), 2)
+                except (TypeError, ValueError):
+                    reserved = self._derive_wire_byte(value) & 0x03
+            else:
+                reserved = self._coerce_int(value, default=0) & 0x03
+            offset = self._first_subscribe_options_offset(packet_hex)
+            if offset is not None:
+                old = int(packet_hex[offset * 2:offset * 2 + 2], 16)
+                packet_hex, _ = self._replace_hex_byte(
+                    packet_hex, offset, (old & 0x3f) | (reserved << 6))
         return packet_hex
 
     def _coerce_string(self, value, default="", max_len=512, allow_empty=True):
@@ -1065,14 +1098,12 @@ class MQSpecFuzzer:
             value = json.dumps(value, default=str, ensure_ascii=False)
         elif not isinstance(value, str):
             value = str(value)
-        # The packet encoders assume one byte per character ("%.2x" % ord(c)).
-        # Restricting to printable ASCII prevents malformed Python-side hex
-        # strings from Unicode code points wider than one byte.
-        value = value.encode("ascii", errors="ignore").decode("ascii", errors="ignore")
+        value = value.encode("utf-8", errors="ignore").decode("utf-8", errors="ignore")
         if not allow_empty and value == "":
             value = default or "x"
-        if len(value) > max_len:
-            value = value[:max_len]
+        encoded = value.encode("utf-8")
+        if len(encoded) > max_len:
+            value = encoded[:max_len].decode("utf-8", errors="ignore")
         return value
 
     def _coerce_packet_identifier(self, value, allow_zero=False):
@@ -1118,7 +1149,7 @@ class MQSpecFuzzer:
 
     def _is_property_collection_target(self, mutation_context):
         return self._mutation_constraint(mutation_context).get("ParameterName") in {
-            "Properties", "WillProperties",
+            "Properties", "WillProperties", "Packet_Length",
         }
 
     def _normalize_property_name(self, name):
@@ -1164,7 +1195,9 @@ class MQSpecFuzzer:
             "Authentication_Method", "Authentication_Data", "Response_Information",
             "Server_Reference", "Reason_String", "Correlation_Data"
         }:
-            return self._coerce_string(value, "", 512, allow_empty=True)
+            limit = 65536 if self._is_mutation_target(
+                mutation_context, name, "Length") else 512
+            return self._coerce_string(value, "", limit, allow_empty=True)
         return value
 
     def _sanitize_properties(self, properties, mutation_context=None):
@@ -1288,7 +1321,7 @@ class MQSpecFuzzer:
 
             if parameter_dict["WillFlag"] == 1:
                 for field, default, max_len in [
-                    ("WillTopic", "will/topic", 65535),
+                    ("WillTopic", "will/topic", 65536),
                     ("WillPayload", "will", 65535),
                 ]:
                     if self._is_mutation_target(mutation_context, field, "Status") and parameter_dict.get(field) is None:
@@ -1296,7 +1329,8 @@ class MQSpecFuzzer:
                     else:
                         parameter_dict[field] = self._coerce_string(
                             parameter_dict.get(field, default), default, max_len,
-                            allow_empty=False)
+                            allow_empty=self._is_mutation_target(
+                                mutation_context, field, "Length"))
             else:
                 parameter_dict["WillTopic"] = self._coerce_string(parameter_dict.get("WillTopic", ""), "", 256)
                 parameter_dict["WillPayload"] = self._coerce_string(parameter_dict.get("WillPayload", ""), "", 1024)
@@ -1325,9 +1359,14 @@ class MQSpecFuzzer:
                 else:
                     parameter_dict[bit_field] = self._coerce_bit(
                         parameter_dict.get(bit_field, 0), 0)
-            parameter_dict["Packet_Identifier"] = self._coerce_packet_identifier(
-                parameter_dict.get("Packet_Identifier", self.Phase_State_Var.get("Packet_Identifier")),
-                allow_zero=self._is_mutation_target(mutation_context, "Packet_Identifier"))
+            if self._is_mutation_target(
+                    mutation_context, "Packet_Identifier", "Status") and \
+                    parameter_dict.get("Packet_Identifier") is None:
+                parameter_dict["Packet_Identifier"] = None
+            else:
+                parameter_dict["Packet_Identifier"] = self._coerce_packet_identifier(
+                    parameter_dict.get("Packet_Identifier", self.Phase_State_Var.get("Packet_Identifier")),
+                    allow_zero=self._is_mutation_target(mutation_context, "Packet_Identifier"))
 
         elif packet_name == "SUBSCRIBE":
             parameter_dict["Topic"] = self._coerce_string(parameter_dict.get("Topic", "mqspec/topic"),
@@ -1401,12 +1440,15 @@ class MQSpecFuzzer:
                 #     self.client_id_list.append(client_id)
                 #     return client_id
 
-    def sequence_parameter_replace(self, parameter_dict, constraint):
+    def sequence_parameter_replace(self, parameter_dict, constraint, negate=False):
         """
         根据约束条件替换参数
         """
         replacer = Sequence_Operator(self.Phase_State_Var)
-        replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
+        if negate:
+            replacer.mutate_data_to_template(constraint, parameter_dict)
+        else:
+            replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
         # TODO: Debug!!!
         # try:
         #     replacer.replace_compliance_data_to_templeate(constraint, parameter_dict)
@@ -1414,6 +1456,28 @@ class MQSpecFuzzer:
         #     print(e)
         #     print("line 535")
         #     exit()
+
+    @staticmethod
+    def _packet_identifier_value(value):
+        if isinstance(value, (list, tuple)):
+            try:
+                return int("".join(str(part) for part in value), 16)
+            except (TypeError, ValueError):
+                return 0
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return 0
+
+    def _track_outbound_packet_identifier(self, packet_name, parameter_dict):
+        if packet_name not in {"PUBLISH", "SUBSCRIBE", "UNSUBSCRIBE"}:
+            return
+        if packet_name == "PUBLISH" and self._qos_to_int(parameter_dict.get("Qos"), 0) <= 0:
+            return
+        identifier = self._packet_identifier_value(parameter_dict.get("Packet_Identifier"))
+        if identifier:
+            self.Phase_State_Var.setdefault(
+                "In_Flight_Packet_Identifiers", set()).add(identifier)
 
     @func_set_timeout(10)
     def gain_packet(self, constraint=None, response_constraint=None, generate_mode=False):
@@ -1428,6 +1492,10 @@ class MQSpecFuzzer:
                 parameter_dict = self.select_seed(packet_name)
                 mutation_context = self.parameter_mutator(parameter_dict, packet_name)
             else:
+                sequence_negate = (
+                    constraint.get("PacketInfo", {}).get("Mutation") == "NEGATE"
+                    and random.random() < config["mutation-settings"]["sequence_mutation_rate"]
+                )
                 if "ParameterName" not in constraint["PacketInfo"]:
                     packet_name = constraint["PacketInfo"]["PacketName"]
                     if packet_name in ["C_AUTH", "S_AUTH"]:
@@ -1438,10 +1506,22 @@ class MQSpecFuzzer:
                         isinstance(response_constraint.get("PacketInfo"), dict) and \
                         response_constraint["PacketInfo"].get("Action") == "CCASP":
                     packet_name = constraint["PacketInfo"]["PacketName"]
+                    packet_index_violation = (
+                        sequence_negate
+                        and constraint["PacketInfo"].get("PacketIndex") == 0
+                        and packet_name == "CONNECT"
+                    )
+                    if packet_index_violation:
+                        packet_name = random.choice([
+                            "PUBLISH", "PUBREL", "SUBSCRIBE", "UNSUBSCRIBE",
+                            "PINGREQ", "DISCONNECT", "AUTH",
+                        ])
                     if packet_name in ["C_AUTH", "S_AUTH"]:
                         packet_name = "AUTH"
                     parameter_dict = self.select_seed(packet_name, constraint)
-                    self.sequence_parameter_replace(parameter_dict, constraint)
+                    if not packet_index_violation:
+                        self.sequence_parameter_replace(
+                            parameter_dict, constraint, negate=sequence_negate)
                     mutation_context = {
                         "kind": "sequence_constraint",
                         "packet": packet_name,
@@ -1450,12 +1530,24 @@ class MQSpecFuzzer:
                     # self.sequence_mutator(parameter_dict, constraint)
                 else:
                     packet_name = constraint["PacketInfo"]["PacketName"]
+                    packet_index_violation = (
+                        sequence_negate
+                        and constraint["PacketInfo"].get("PacketIndex") == 0
+                        and packet_name == "CONNECT"
+                    )
+                    if packet_index_violation:
+                        packet_name = random.choice([
+                            "PUBLISH", "PUBREL", "SUBSCRIBE", "UNSUBSCRIBE",
+                            "PINGREQ", "DISCONNECT", "AUTH",
+                        ])
                     if packet_name in ["C_AUTH", "S_AUTH"]:
                         packet_name = "AUTH"
                     parameter_dict = self.select_seed(packet_name)
                     # 根据约束条件进行变异
                     # self.sequence_mutator(parameter_dict, constraint)
-                    self.sequence_parameter_replace(parameter_dict, constraint)
+                    if not packet_index_violation:
+                        self.sequence_parameter_replace(
+                            parameter_dict, constraint, negate=sequence_negate)
                     mutation_context = {
                         "kind": "sequence_constraint",
                         "packet": packet_name,
@@ -1491,6 +1583,9 @@ class MQSpecFuzzer:
                 parameter_dict["TopicNums"] = 1000000
 
             self.Phase_State_Var["Pkt_Parameter_Dict"].update({packet_name: parameter_dict})
+            self.Phase_State_Var.setdefault("Packet_History", {}).setdefault(
+                packet_name, []).append(copy.deepcopy(parameter_dict))
+            self._track_outbound_packet_identifier(packet_name, parameter_dict)
 
             # pprint(f"packetname: {packet_name} \n parameter_dict:\n{parameter_dict}")
             if parameter_dict is None:

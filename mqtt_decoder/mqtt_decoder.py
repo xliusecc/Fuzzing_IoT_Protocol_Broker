@@ -301,6 +301,78 @@ class MQTT_Decoder:
 
         return packetname
 
+    def packet_types_in_payload(self):
+        packet_names = {
+            1: "CONNECT", 2: "CONNACK", 3: "PUBLISH", 4: "PUBACK",
+            5: "PUBREC", 6: "PUBREL", 7: "PUBCOMP", 8: "SUBSCRIBE",
+            9: "SUBACK", 10: "UNSUBSCRIBE", 11: "UNSUBACK",
+            12: "PINGREQ", 13: "PINGRESP", 14: "DISCONNECT", 15: "AUTH",
+        }
+        try:
+            payload = bytes.fromhex(self.payload)
+        except (TypeError, ValueError):
+            return []
+        result = []
+        offset = 0
+        while offset < len(payload):
+            result.append(packet_names.get(payload[offset] >> 4, "UNKNOWN"))
+            cursor = offset + 1
+            multiplier = 1
+            remaining = 0
+            for _ in range(4):
+                if cursor >= len(payload):
+                    return result
+                byte = payload[cursor]
+                cursor += 1
+                remaining += (byte & 0x7f) * multiplier
+                if byte & 0x80 == 0:
+                    break
+                multiplier *= 128
+            else:
+                return result
+            offset = cursor + remaining
+        return result
+
+    def packet_dict_satisfies_constraint(self, packet_info, packet_dict, packetname):
+        if packet_info.get("PacketName") != packetname:
+            return False
+        parameter = packet_info["ParameterName"]
+        property_name = packet_info["Property"]
+        if parameter == "Packet_Length":
+            value = len(self.payload) // 2
+            present = True
+        else:
+            value = packet_dict.get(parameter)
+            present = parameter in packet_dict and value not in [None, ""]
+        wrapper = {"PacketInfo": packet_info}
+        if property_name in {"Value", "Length"}:
+            operator, expected = self.gain_constraint_var(wrapper)
+            expected = self.process_hex_and_list(expected)
+        elif property_name in {"Relation", "Length-Relation"}:
+            operator, expected, _, _ = self.gain_constraint_var(wrapper)
+            expected = self.process_hex_and_list(expected)
+        elif property_name == "Status":
+            expected = self.gain_constraint_var(wrapper)
+            if expected == "SET":
+                return present
+            if expected == "UNSET":
+                return not present
+            if expected == "NEW_UNIQUE":
+                assigned = self.phase_var.setdefault(
+                    "Assigned_Client_Identifiers", set())
+                if not present or value in assigned:
+                    return False
+                assigned.add(value)
+                return True
+            return False
+        else:
+            return False
+        if not present:
+            return False
+        if property_name in {"Length", "Length-Relation"}:
+            return self.check_length(operator, value, expected)
+        return self.check_relation(operator, value, expected)
+
     def compare_packet_with_constraint(self, constraint_dict):
         if constraint_dict is None:
             return
@@ -328,6 +400,12 @@ class MQTT_Decoder:
 
         # packet_dict = dict(packet_dict_H.items() + packet_dict_G.items())
         packet_dict = {**packet_dict_H, **packet_dict_G}
+        packet_info = constraint_dict.get("PacketInfo", {})
+        prohibited = packet_info.get("ProhibitedPackets", []) \
+            if isinstance(packet_info, dict) else []
+        if any(name in prohibited for name in self.packet_types_in_payload()):
+            self.compare_error_flag = True
+            return
 
         # return packet_dict
         # 没有变异的情况下，仅判断数据包类型
@@ -365,6 +443,21 @@ class MQTT_Decoder:
 
         # 将解析结果添加进全局测试变量
         self.phase_var["Pkt_Parameter_Dict"].update({packetname: packet_dict})
+        self.phase_var.setdefault("Packet_History", {}).setdefault(
+            packetname, []).append(dict(packet_dict))
+        if packetname in {"PUBACK", "PUBCOMP", "SUBACK", "UNSUBACK"}:
+            identifier = packet_dict.get("Packet_Identifier")
+            try:
+                if isinstance(identifier, (list, tuple)):
+                    identifier = int("".join(str(part) for part in identifier), 16)
+                elif isinstance(identifier, str):
+                    identifier = int(identifier, 16)
+                else:
+                    identifier = int(identifier)
+                self.phase_var.setdefault(
+                    "In_Flight_Packet_Identifiers", set()).discard(identifier)
+            except (TypeError, ValueError):
+                pass
 
         if "ParameterName" not in constraint_dict["PacketInfo"]:
             if packetname == constraint_dict["PacketInfo"]:
@@ -399,7 +492,9 @@ class MQTT_Decoder:
         else:
             exit(f"compare_packet_with_constraint constraint_property error:\n {constraint_dict}")
 
-        if constraint_parameter in packet_dict:
+        if constraint_parameter == "Packet_Length":
+            packet_value = len(self.payload) // 2
+        elif constraint_parameter in packet_dict:
             packet_value = packet_dict[constraint_parameter]
         else:
             self.compare_fail_flag = True
@@ -433,6 +528,14 @@ class MQTT_Decoder:
                 self.compare_error_flag = False
             else:
                 self.compare_error_flag = True
+
+        if not self.compare_error_flag:
+            for additional in constraint_dict["PacketInfo"].get(
+                    "AdditionalConstraints", []):
+                if not self.packet_dict_satisfies_constraint(
+                        additional, packet_dict, packetname):
+                    self.compare_error_flag = True
+                    break
 
     def check_length(self, operator, packet_value, constraint_value):
         if operator == "<":
@@ -468,6 +571,13 @@ class MQTT_Decoder:
                 except Exception:
                     return value
             return value
+
+        if operator in {"in", "all in"}:
+            allowed = [normalize(item) for item in constraint_value]
+            if operator == "in":
+                return normalize(packet_value) in allowed
+            return isinstance(packet_value, (list, tuple)) and all(
+                normalize(item) in allowed for item in packet_value)
 
         packet_value = normalize(packet_value)
         constraint_value = normalize(constraint_value)

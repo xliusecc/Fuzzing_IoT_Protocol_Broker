@@ -111,10 +111,13 @@
                 "PacketInfo": {
                     "PacketName": "CONNECT",
                     "ParameterName": "Willqos",
-                    "Property": "Value",
+                    "Property": "Relation",
                     "Constraint": [
                         ">",
-                        2
+                        [
+                            "SUT_CAPABILITY",
+                            "Maximum_Will_Qos"
+                        ]
                     ]
                 },
                 "Qos": "Any",
@@ -152,7 +155,8 @@
                     "Constraint": [
                         "!=",
                         1
-                    ]
+                    ],
+                    "Mutation": "NEGATE"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -185,7 +189,8 @@
                             "CONNACK",
                             "Topic_Alias_Maximum"
                         ]
-                    ]
+                    ],
+                    "Mutation": "NEGATE"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -212,7 +217,8 @@
                     "PacketName": "PUBLISH",
                     "ParameterName": "Topic_Alias",
                     "Property": "Status",
-                    "Constraint": "UNSET"
+                    "Constraint": "UNSET",
+                    "Mutation": "NEGATE"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -261,6 +267,29 @@
             },
             {
                 "Object": "Client",
+                "Action": "CCASP"
+            }
+        ]
+    },
+    {
+        "RAW": "The CONNACK and DISCONNECT packets allow a Reason Code of 0x80 or greater to indicate that the Network Connection will be closed. If a Reason Code of 0x80 or greater is specified, then the Network Connection MUST be closed whether or not the CONNACK or DISCONNECT is sent. [SERVER DISCONNECT]",
+        "Sequence": [
+            {
+                "Object": "Server",
+                "Qos": "Any",
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "DISCONNECT",
+                    "ParameterName": "Reason_Code",
+                    "Property": "Value",
+                    "Constraint": [
+                        ">=",
+                        "0x80"
+                    ]
+                }
+            },
+            {
+                "Object": "Server",
                 "Action": "CCASP"
             }
         ]
@@ -372,7 +401,8 @@
                             "PUBLISH",
                             "Packet_Identifier"
                         ]
-                    ]
+                    ],
+                    "Mutation": "NEGATE"
                 },
                 "Qos": 2,
                 "Action": "SendingPacket"
@@ -472,7 +502,8 @@
                     "ParameterName": "ALL",
                     "Property": "Status",
                     "Constraint": "SET",
-                    "PacketIndex": 0
+                    "PacketIndex": 0,
+                    "Mutation": "NEGATE"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -534,6 +565,37 @@
                             "UNSUBSCRIBE",
                             "Packet_Identifier"
                         ]
+                    ],
+                    "AdditionalConstraints": [
+                        {
+                            "PacketName": "UNSUBACK",
+                            "ParameterName": "Reason_Code",
+                            "Property": "Length-Relation",
+                            "Constraint": [
+                                "=",
+                                [
+                                    "UNSUBSCRIBE",
+                                    "TopicNums"
+                                ]
+                            ]
+                        },
+                        {
+                            "PacketName": "UNSUBACK",
+                            "ParameterName": "Reason_Code",
+                            "Property": "Value",
+                            "Constraint": [
+                                "all in",
+                                [
+                                    "0x00",
+                                    "0x11",
+                                    "0x80",
+                                    "0x83",
+                                    "0x87",
+                                    "0x8f",
+                                    "0x91"
+                                ]
+                            ]
+                        }
                     ]
                 }
             }
@@ -541,16 +603,37 @@
     },
     {
         "RAW": "The Client or Server MUST validate that reserved bits are set to 0. If they are not zero it sends a DISCONNECT packet with a Reason code of 0x81 (Malformed Packet).",
+        "PacketSpecificMasks": {
+            "CONNECT": [0, 0, 0, 0],
+            "CONNACK": [0, 0, 0, 0],
+            "PUBACK": [0, 0, 0, 0],
+            "PUBREC": [0, 0, 0, 0],
+            "PUBREL": [0, 0, 1, 0],
+            "PUBCOMP": [0, 0, 0, 0],
+            "SUBSCRIBE": [0, 0, 1, 0],
+            "SUBACK": [0, 0, 0, 0],
+            "UNSUBSCRIBE": [0, 0, 1, 0],
+            "UNSUBACK": [0, 0, 0, 0],
+            "PINGREQ": [0, 0, 0, 0],
+            "PINGRESP": [0, 0, 0, 0],
+            "DISCONNECT": [0, 0, 0, 0],
+            "AUTH": [0, 0, 0, 0]
+        },
         "Sequence": [
             {
                 "Object": "Client",
                 "PacketInfo": {
-                    "PacketName": "ALL",
+                    "PacketName": "PINGREQ",
                     "ParameterName": "Reserved_Bits",
                     "Property": "Value",
                     "Constraint": [
                         "!=",
-                        0
+                        [
+                            0,
+                            0,
+                            0,
+                            0
+                        ]
                     ]
                 },
                 "Qos": "Any",
@@ -622,12 +705,9 @@
                 "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "PUBLISH",
-                    "ParameterName": "Qos",
-                    "Property": "Value",
-                    "Constraint": [
-                        "=",
-                        1
-                    ]
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constraint": "Unacknowledged"
                 }
             },
             {
@@ -652,12 +732,9 @@
                 "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "PUBLISH",
-                    "ParameterName": "Qos",
-                    "Property": "Value",
-                    "Constraint": [
-                        "=",
-                        2
-                    ]
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constraint": "Unacknowledged"
                 }
             },
             {
@@ -716,7 +793,8 @@
                             "PUBLISH",
                             "Packet_Identifier"
                         ]
-                    ]
+                    ],
+                    "Mutation": "NEGATE"
                 },
                 "Qos": 2,
                 "Action": "SendingPacket"
@@ -804,7 +882,8 @@
                             "PUBREL",
                             "Packet_Identifier"
                         ]
-                    ]
+                    ],
+                    "Scope": "MatchingPacketIdentifier"
                 },
                 "Qos": 2,
                 "Action": "StopSending"
@@ -919,9 +998,22 @@
                 "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "PUBREC",
-                    "ParameterName": "ALL",
+                    "ParameterName": "Packet_Identifier",
                     "Property": "Status",
-                    "Constraint": "SET"
+                    "Constraint": "SET",
+                    "PacketIndex": 0
+                }
+            },
+            {
+                "Object": "Server",
+                "Qos": 2,
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBREC",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Status",
+                    "Constraint": "SET",
+                    "PacketIndex": 1
                 }
             },
             {
@@ -930,9 +1022,36 @@
                 "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "PUBREL",
-                    "ParameterName": "ALL",
-                    "Property": "Status",
-                    "Constraint": "SET"
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constraint": [
+                        "=",
+                        [
+                            "PUBREC[0]",
+                            "Packet_Identifier"
+                        ]
+                    ],
+                    "PacketIndex": 0,
+                    "Mutation": "NEGATE"
+                }
+            },
+            {
+                "Object": "Client",
+                "Qos": 2,
+                "Action": "SendingPacket",
+                "PacketInfo": {
+                    "PacketName": "PUBREL",
+                    "ParameterName": "Packet_Identifier",
+                    "Property": "Relation",
+                    "Constraint": [
+                        "=",
+                        [
+                            "PUBREC[1]",
+                            "Packet_Identifier"
+                        ]
+                    ],
+                    "PacketIndex": 1,
+                    "Mutation": "NEGATE"
                 }
             }
         ]
@@ -959,7 +1078,10 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Authentication_Method",
                     "Property": "Status",
-                    "Constraint": "UNSET"
+                    "Constraint": "UNSET",
+                    "ProhibitedPackets": [
+                        "AUTH"
+                    ]
                 }
             }
         ]
@@ -975,7 +1097,7 @@
                     "PacketName": "CONNECT",
                     "ParameterName": "ALL",
                     "Property": "Status",
-                    "Constraint": "SET"
+                    "Constraint": "VALID"
                 }
             },
             {
@@ -1020,7 +1142,8 @@
                             "CONNACK",
                             "Maximum_Qos"
                         ]
-                    ]
+                    ],
+                    "Mutation": "NEGATE"
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -1039,6 +1162,17 @@
                     "Constraint": [
                         "=",
                         0
+                    ],
+                    "AdditionalConstraints": [
+                        {
+                            "PacketName": "CONNECT",
+                            "ParameterName": "CleanStart",
+                            "Property": "Value",
+                            "Constraint": [
+                                "=",
+                                1
+                            ]
+                        }
                     ]
                 },
                 "Qos": "Any",
@@ -1050,7 +1184,24 @@
                     "PacketName": "CONNACK",
                     "ParameterName": "Assigned_Client_Identifier",
                     "Property": "Status",
-                    "Constraint": "SET"
+                    "Constraint": "SET",
+                    "AdditionalConstraints": [
+                        {
+                            "PacketName": "CONNACK",
+                            "ParameterName": "Assigned_Client_Identifier",
+                            "Property": "Length",
+                            "Constraint": [
+                                ">=",
+                                1
+                            ]
+                        },
+                        {
+                            "PacketName": "CONNACK",
+                            "ParameterName": "Assigned_Client_Identifier",
+                            "Property": "Status",
+                            "Constraint": "NEW_UNIQUE"
+                        }
+                    ]
                 },
                 "Qos": "Any",
                 "Action": "SendingPacket"
@@ -1077,14 +1228,18 @@
                 "Action": "SendingPacket",
                 "PacketInfo": {
                     "PacketName": "CONNACK",
-                    "ParameterName": "ALL",
-                    "Property": "Length-Relation",
+                    "ParameterName": "Packet_Length",
+                    "Property": "Relation",
                     "Constraint": [
                         "<=",
                         [
                             "CONNECT",
                             "Maximum_Packet_Size"
                         ]
+                    ],
+                    "OmissionCandidates": [
+                        "Reason_String",
+                        "User_Property"
                     ]
                 }
             }
@@ -1116,6 +1271,17 @@
                     "Constraint": [
                         "=",
                         0
+                    ],
+                    "AdditionalConstraints": [
+                        {
+                            "PacketName": "CONNACK",
+                            "ParameterName": "ReturnCode",
+                            "Property": "Value",
+                            "Constraint": [
+                                "=",
+                                "0x00"
+                            ]
+                        }
                     ]
                 },
                 "Qos": "Any",

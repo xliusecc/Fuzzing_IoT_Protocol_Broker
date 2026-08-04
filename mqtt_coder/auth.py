@@ -1,7 +1,7 @@
 from mqtt_coder.connect import Connect
 from mqtt_coder.packet import Packet
 from mqtt_coder.packet import packetTest
-from mqtt_coder.properties import Properties
+from mqtt_coder.properties import Properties, constraint_declared_property_length
 
 
 class AuthVariableHeader(Packet):
@@ -19,7 +19,9 @@ class AuthVariableHeader(Packet):
             self.payload.append(self.reason_code)
 
         if fuzz_mode == "state_fuzz":
-            self.properties = Properties(None, packet_parameters.get("Property", {}), fuzz_mode)
+            self.properties = Properties(
+                None, packet_parameters.get("Property", {}), fuzz_mode,
+                constraint_declared_property_length(packet_parameters))
         else:
             self.properties = Properties([0x15, 0x16, 0x1f, 0x26])
         self.payload.append(self.properties.toString())

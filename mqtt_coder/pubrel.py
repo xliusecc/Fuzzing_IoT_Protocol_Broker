@@ -1,7 +1,7 @@
 from mqtt_coder.connect import Connect
 from mqtt_coder.packet import Packet
 from mqtt_coder.packet import packetTest
-from mqtt_coder.properties import Properties
+from mqtt_coder.properties import Properties, constraint_declared_property_length
 import random
 
 class PubrelVariableHeader(Packet):
@@ -29,7 +29,9 @@ class PubrelVariableHeader(Packet):
 
         # self.properties = Properties([0x1f, 0x26], packet_parameters, fuzz_mode)
         if fuzz_mode == "state_fuzz":
-            self.properties = Properties(None, packet_parameters["Property"], fuzz_mode)
+            self.properties = Properties(
+                None, packet_parameters["Property"], fuzz_mode,
+                constraint_declared_property_length(packet_parameters))
         else:
             self.properties = Properties([0x1f, 0x26], None, fuzz_mode)
 

@@ -1,7 +1,7 @@
 from mqtt_coder.connect import Connect
 from mqtt_coder.packet import Packet
 from mqtt_coder.packet import packetTest
-from mqtt_coder.properties import Properties
+from mqtt_coder.properties import Properties, constraint_declared_property_length
 import random
 import binascii
 from mqtt_coder import global_var
@@ -92,7 +92,8 @@ class PublishVariableHeader(Packet):
         # self.payload.append(self.packet_id)
 
         # self.packet_id = self.toBinaryData(None, 2, True, 8)
-        if qos > 0 or _constraint_targets(packet_parameters, "Packet_Identifier"):
+        if self.packet_id is not None and (
+                qos > 0 or _constraint_targets(packet_parameters, "Packet_Identifier")):
             self.payload.append(self.packet_id)
 
         if fuzz_mode == 'state_fuzz':
@@ -105,7 +106,8 @@ class PublishVariableHeader(Packet):
             if _constraint_targets(packet_parameters, "Subscription_Identifier"):
                 allowed_properties.append(0x0b)
             self.properties = Properties(allowed_properties,
-                                         packet_parameters["Property"], fuzz_mode)
+                                         packet_parameters["Property"], fuzz_mode,
+                                         constraint_declared_property_length(packet_parameters))
         else:
             self.properties = Properties([0x01, 0x02, 0x23, 0x08, 0x09, 0x26, 0x0b, 0x03], None, fuzz_mode)
 
