@@ -1103,6 +1103,11 @@ class Sequence_Operator(Mutation_Operator):
             return 1
         return self.generate_random_num()
 
+    def _default_status_value(self, packet_name, parameter_name):
+        if parameter_name == "Maximum_Packet_Size":
+            return self._default_relation_value(packet_name, parameter_name)
+        return 1
+
     def _get_phase_parameter_value(self, packet_name, parameter_name):
         if isinstance(packet_name, str) and packet_name.endswith("]") and "[" in packet_name:
             base_name, raw_index = packet_name[:-1].rsplit("[", 1)
@@ -1155,6 +1160,8 @@ class Sequence_Operator(Mutation_Operator):
                 state_name = "Unacknowledged_{}_Identifiers".format(
                     info.get("PacketName", "PACKET"))
                 self.phase_var.setdefault(state_name, set()).add(identifier)
+        elif property_name == "Status" and expected == "SET" and current in [None, ""]:
+            value = self._default_status_value(info["PacketName"], parameter)
         else:
             value = self.generate_constraint_value(
                 property_name, operator, expected, current_value=current,
