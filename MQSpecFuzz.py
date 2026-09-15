@@ -539,6 +539,7 @@ class MQSpecFuzzer:
 
         phase_list = self.generate_interaction_sequence()
         self.current_sequence_repr = self.serialize_phase_list(phase_list)
+        self.current_traversed_icm_edges = list(getattr(self.ipm_obj, "traversed_edges", []))
         self.current_trigger_tokens = [
             trigger.get("token")
             for phase in self.current_sequence_repr
@@ -778,7 +779,11 @@ class MQSpecFuzzer:
         #         for trigger_obj in trigger_obj_list:
         #             constraint = trigger_obj.get_trigger_constraint()
         #             # pprint(constraint)
+        self.current_traversed_icm_edges = list(getattr(self.ipm_obj, "traversed_edges", []))
         return phase_obj_list
+
+    def get_traversed_icm_edges(self):
+        return list(getattr(self.ipm_obj, "traversed_edges", []))
 
     def multi_arm_bandit(self, response_parser_result):
         pass

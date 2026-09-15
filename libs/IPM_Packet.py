@@ -1232,6 +1232,11 @@ class MQTT_Interprocedual(Basic_Phase_Model):
         """
         in_phase_mqtt_messages = []
         in_phase_state = phase_state_obj.get_phase()
+        scope_name = None
+        for attr in ["Auth_Phase", "Publish_Phase", "Subscribe_Phase", "Unsubscribe_Phase", "Disconnect_Phase", "Ping_Phase"]:
+            if getattr(self, attr).get_phase() is in_phase_state:
+                scope_name = attr
+                break
 
         if in_phase_state.__class__.__name__ in ["MQTT_Auth_Phase", "MQTT_Disconnect_Phase"]:
             in_phase_state.in_phase_qos = "Any"
@@ -1271,6 +1276,19 @@ class MQTT_Interprocedual(Basic_Phase_Model):
                 duplicate_flag=duplicate_flag,
             )
 
+            src = in_phase_state.current_state.state_name()
+            dst = trigger.to_state.state_name()
+            if hasattr(self, "traversed_edges"):
+                self.traversed_edges.append({
+                    "scope": scope_name,
+                    "src": src,
+                    "dst": dst,
+                    "trigger": trigger.trigger_name(),
+                    "trigger_num": getattr(trigger, "trigger_num", None),
+                    "token": getattr(trigger, "constraint_token", None),
+                    "mode": getattr(trigger, "mode", None),
+                })
+
             if trigger.to_state.state_name() != "Phase_Exit":
                 in_phase_mqtt_messages.append(trigger)
 
@@ -1292,6 +1310,7 @@ class MQTT_Interprocedual(Basic_Phase_Model):
 
     def generate_mqtt_sequence(self):
         """Generate an ordered list of intra-phase packet trigger sequences."""
+        self.traversed_edges = []
         self.set_state("Phase_Init")
         mqtt_messages = []
         pending_phase_token = None
@@ -1299,6 +1318,17 @@ class MQTT_Interprocedual(Basic_Phase_Model):
 
         # Enter the mandatory Authentication phase.
         trigger = self.get_next_trigger(self.current_state)
+        src = self.current_state.state_name()
+        dst = self.transitions[self.current_state][trigger.trigger_name()].state_name()
+        self.traversed_edges.append({
+            "scope": "inter_phase",
+            "src": src,
+            "dst": dst,
+            "trigger": trigger.trigger_name(),
+            "trigger_num": getattr(trigger, "trigger_num", None),
+            "token": getattr(trigger, "constraint_token", None),
+            "mode": getattr(trigger, "mode", None),
+        })
         self.trigger(trigger)
 
         while self.current_state != self.states["Phase_Exit"]:
@@ -1327,6 +1357,18 @@ class MQTT_Interprocedual(Basic_Phase_Model):
             mqtt_messages.append(
                 self.generate_mqtt_in_phase_interaction(current_phase, forced_token=forced_token)
             )
+
+            src = self.current_state.state_name()
+            dst = self.transitions[self.current_state][outgoing_trigger.trigger_name()].state_name()
+            self.traversed_edges.append({
+                "scope": "inter_phase",
+                "src": src,
+                "dst": dst,
+                "trigger": outgoing_trigger.trigger_name(),
+                "trigger_num": getattr(outgoing_trigger, "trigger_num", None),
+                "token": getattr(outgoing_trigger, "constraint_token", None),
+                "mode": getattr(outgoing_trigger, "mode", None),
+            })
 
             pending_phase_token = outgoing_trigger.constraint_token if outgoing_trigger.mode == "phase_to_packet" else None
             self.trigger(outgoing_trigger)
