@@ -11,7 +11,7 @@ def Access_OpenAI(server="api2d"):
         url = "https://openai.api2d.net/v1/chat/completions"
         headers = {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer fk195208-yf1fRKrpEX7OQyvN3NaOEfMQTWpu23YP',  # <-- 把 fkxxxxx 替换成你自己的 Forward Key，注意前面的 Bearer 要保留，并且和 Key 中间有一个空格。
+          'Authorization': 'Bearer YOUR_API2D_FORWARD_KEY',  # <-- 把 fkxxxxx 替换成你自己的 Forward Key，注意前面的 Bearer 要保留，并且和 Key 中间有一个空格。
           'x-api2d-no-cache': '1'
         }
     elif server == "openai":
@@ -19,7 +19,7 @@ def Access_OpenAI(server="api2d"):
         # url = "https://gateway.ai.cloudflare.com/e9c400fce33ad0a6069278ac9455308e/open-ai/openai/v1/chat/completions"
         headers = {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer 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',
+          'Authorization': 'Bearer YOUR_OPENAI_API_KEY',
           'Connection': 'close'
         }
 
@@ -71,7 +71,7 @@ def Access_OpenAI(server="api2d"):
         }
 
         # client = OpenAI(
-        #     api_key = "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"
+        #     api_key = "YOUR_OPENAI_API_KEY"
         # )
         # completion = client.chat.completions.create(
         #     model= model_name,

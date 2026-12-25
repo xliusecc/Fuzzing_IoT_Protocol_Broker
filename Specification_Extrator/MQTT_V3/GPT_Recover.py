@@ -5,7 +5,7 @@ url = "https://openai.api2d.net/v1/chat/completions"
 
 headers = {
   'Content-Type': 'application/json',
-  'Authorization': 'Bearer fk195208-yf1fRKrpEX7OQyvN3NaOEfMQTWpu23YP' # <-- 把 fkxxxxx 替换成你自己的 Forward Key，注意前面的 Bearer 要保留，并且和 Key 中间有一个空格。
+  'Authorization': 'Bearer YOUR_API2D_FORWARD_KEY' # <-- 把 fkxxxxx 替换成你自己的 Forward Key，注意前面的 Bearer 要保留，并且和 Key 中间有一个空格。
 }
 
 with open('constraint_fix_ssp.txt') as spec_fd:

@@ -3,8 +3,7 @@ from dashscope import Generation
 from http import HTTPStatus
 import json
 
-#sk-03ca176d42de473a90726f2b8322d70e
-dashscope.api_key = "sk-03ca176d42de473a90726f2b8322d70e"
+dashscope.api_key = "YOUR_DASHSCOPE_API_KEY"
 with open('specification.txt') as specification_fd:
     specification = specification_fd.read()
 with open('prompt.txt') as prompt_fd:
